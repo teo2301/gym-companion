@@ -39,7 +39,13 @@ class WatchLink private constructor(private val app: Context) {
         val op = try { WatchOps.clean(JSONObject(json), System.currentTimeMillis()) } catch (e: Exception) { null } ?: return false
         val list = load()
         if (list.any { it.optString("id") == op.optString("id") }) return false
-        if (list.size >= MAX_QUEUE) list.removeAt(0)
+        // A heart-rate reading is a sample, not progress: keep only the newest pending one, so hours of
+        // readings cannot crowd out the sets that actually make up the workout.
+        if (op.optString("op") == "hr") list.removeAll { it.optString("op") == "hr" }
+        while (list.size >= MAX_QUEUE) {
+            val hr = list.indexOfFirst { it.optString("op") == "hr" }
+            if (hr >= 0) list.removeAt(hr) else list.removeAt(0)
+        }
         list.add(op)
         save(list)
         return true
@@ -82,7 +88,8 @@ class WatchLink private constructor(private val app: Context) {
     }
 
     companion object {
-        private const val MAX_QUEUE = 400
+        /** Ops are ~200 bytes each; this is a week of offline logging, not a limit anyone should reach. */
+        private const val MAX_QUEUE = 2000
         private const val ACK_TTL = 15 * 60 * 1000L
         @Volatile private var inst: WatchLink? = null
         fun get(ctx: Context): WatchLink = inst ?: synchronized(this) { inst ?: WatchLink(ctx.applicationContext).also { inst = it } }

@@ -76,9 +76,13 @@ object Store {
     }
     fun now() = System.currentTimeMillis() + clockSkew
 
+    /**
+     * Synchronous on purpose: the queue is the only record of a set until the phone acknowledges it, so a
+     * crash or a dead battery right after the tap must not lose it. The payload is a few KB.
+     */
     private fun persist() {
         prefs.edit().putString("session", session?.toString()).putString("queue", queue.toString())
-            .putInt("version", version).putBoolean("live_seen", liveSeen).apply()
+            .putInt("version", version).putBoolean("live_seen", liveSeen).commit()
     }
 
     private fun recomputeSync() {
@@ -335,6 +339,15 @@ object Store {
 
     /** The phone republishes progress after a workout; just re-read it. */
     fun refreshProgress(done: (Boolean) -> Unit = {}) = readAll { done(progress != null) }
+
+    /** Actions still waiting for the phone to acknowledge them. */
+    fun pending(): Int = synchronized(this) { queue.length() }
+
+    /** True when the phone is on the network (so pending work means "phone app not running"). */
+    fun phoneReachable(): Boolean = phoneNear
+
+    /** Push the queue again and re-read the phone's state (the "N waiting" chip). */
+    fun resend() { flush(); checkPhone(); readAll(); changed() }
 
     /** Called when a screen or the workout service starts: resend the queue and pick up what the phone sent. */
     fun startLoop() { flush(); checkPhone(); readAll() }

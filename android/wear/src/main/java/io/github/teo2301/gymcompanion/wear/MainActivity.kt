@@ -191,10 +191,23 @@ class MainActivity : ComponentActivity() {
     private fun buzz(ms: Long) = getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(ms, 200))
 
     private fun syncDot() {
-        val col = when (Store.sync) { Store.Sync.OK -> C.OK; Store.Sync.PENDING -> C.PR; Store.Sync.OFFLINE -> C.HR; else -> C.DIM2 }
-        val d = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(col) } }
-        val s = (W * 0.022f).toInt()
-        content.addView(d, FrameLayout.LayoutParams(s, s).apply { leftMargin = W / 2 - s / 2; topMargin = (W * 0.045f).toInt() })
+        val n = Store.pending()
+        if (n == 0) {
+            val col = when (Store.sync) { Store.Sync.OK -> C.OK; Store.Sync.PENDING -> C.PR; Store.Sync.OFFLINE -> C.HR; else -> C.DIM2 }
+            val d = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(col) } }
+            val s = (W * 0.022f).toInt()
+            content.addView(d, FrameLayout.LayoutParams(s, s).apply { leftMargin = W / 2 - s / 2; topMargin = (W * 0.045f).toInt() })
+            return
+        }
+        // Something is queued: say how much and why, and let a tap push it again.
+        val why = if (Store.phoneReachable()) "phone app closed" else "no phone"
+        val chip = pill("$n waiting · $why", C.CARD2, C.VOLT, 9f) { buzz(25); Store.resend() }
+        val px = (W * 0.045f).toInt()
+        chip.setPadding(px, (W * 0.012f).toInt(), px, (W * 0.012f).toInt())
+        content.addView(chip, FrameLayout.LayoutParams(-2, -2).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            topMargin = (W * 0.02f).toInt()
+        })
     }
 
     private fun fmt(w: Double) = if (w == w.toLong().toDouble()) w.toLong().toString() else ("%.2f".format(w)).trimEnd('0').trimEnd('.')
@@ -237,6 +250,7 @@ class MainActivity : ComponentActivity() {
             card.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
             col.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
         }
+        weekGlance()?.let { col.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 }) }
         if (plan == null) {
             col.addView(tv("Open Gym Companion on your phone to load your routines", 12f, C.DIM).apply { setPadding(14, 30, 14, 0); gravity = Gravity.CENTER })
             col.addView(pill("Retry", C.CARD2, Color.WHITE) { Store.refreshPlan() }.apply { setPadding(40, 18, 40, 18) },
@@ -263,6 +277,36 @@ class MainActivity : ComponentActivity() {
         }
         syncDot()
         scroll.requestFocus()
+    }
+
+    /**
+     * "This week · N sets" plus the streak of consecutive active weeks, from progress.weeks (one entry per
+     * Monday, current week last). The set counts are the phone's own muscle sets, so they match Growth.
+     */
+    private fun weekGlance(): View? {
+        val weeks = Store.progress?.optJSONArray("weeks") ?: return null
+        if (weeks.length() == 0) return null
+        fun setsAt(i: Int): Int {
+            val sets = weeks.optJSONObject(i)?.optJSONObject("sets") ?: return 0
+            var total = 0.0
+            sets.keys().forEach { k -> total += sets.optDouble(k, 0.0) }
+            return Math.round(total).toInt()
+        }
+        val thisWeek = setsAt(weeks.length() - 1)
+        var streak = 0
+        var i = if (thisWeek > 0) weeks.length() - 1 else weeks.length() - 2
+        while (i >= 0 && setsAt(i) > 0) { streak++; i-- }
+        if (thisWeek == 0 && streak == 0) return null
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(12, 10, 12, 10)
+            background = GradientDrawable().apply { cornerRadius = 50f; setColor(C.CARD) }
+        }
+        row.addView(tv(if (thisWeek > 0) "THIS WEEK · $thisWeek sets" else "THIS WEEK · not started",
+            9f, Color.WHITE, true).apply { letterSpacing = 0.1f })
+        if (streak > 0) row.addView(tv("$streak-week streak", 8.5f, C.VOLT),
+            LinearLayout.LayoutParams(-2, -2).apply { topMargin = 4 })
+        return row
     }
 
     // =================================================================== GROWTH / EVOLUTION
@@ -388,13 +432,17 @@ class MainActivity : ComponentActivity() {
         if (warmK >= 0) { wView.alpha = 0.75f; rView.alpha = 0.75f }
 
         val last = ex.optJSONArray("last")
+        val showDone = warmK < 0 && done.length() > 0
         val hint = when {
             warmK >= 0 -> "then " + setStr(target(ex)) + " × ${nTarget} sets"
-            done.length() > 0 -> "done: " + setsStr(done)
+            showDone -> "done: " + setsStr(done)
             last != null && last.length() > 0 -> "last: " + setsStr(last)
             else -> ex.optString("why")
         }
-        place(tv(hint, 10f, C.DIM), .5f, .55f, .74f)
+        val alsoLast = showDone && last != null && last.length() > 0
+        place(tv(hint, 10f, C.DIM), .5f, if (alsoLast) .515f else .55f, .74f)
+        // while logging, last session's numbers stay on screen so each set has something to beat
+        if (alsoLast) place(tv("last: " + setsStr(last, 3), 8.5f, C.DIM2), .5f, .585f, .74f)
 
         // ✓ log (outlined while warming up)
         val check = if (warmK >= 0) circleBtn("✓", C.CARD2, C.VOLT, 26f) { buzz(25); Store.warm(idx, warmK) }
@@ -586,27 +634,62 @@ class MainActivity : ComponentActivity() {
         content.removeAllViews()
         val s = session() ?: return
         val sum = s.optJSONObject("summary") ?: Store.summary(s)
+        // One scrolling column (bezel scrolls it): every block gets its own row, so nothing can overlap
+        // however many stat lines there are.
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFocusableInTouchMode = true }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(W / 8, (W * 0.10f).toInt(), W / 8, (W * 0.22f).toInt())
+        }
+        scroll.addView(col)
+        content.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        fun gap(f: Float) = LinearLayout.LayoutParams(-2, -2).apply { topMargin = (W * f).toInt() }
+
         val check = circleBtn("✓", C.VOLT, C.BG, 20f) {}
-        place(check, .5f, .17f, .15f, .15f)
+        col.addView(check, LinearLayout.LayoutParams((W * 0.15f).toInt(), (W * 0.15f).toInt()))
         check.scaleX = 0f; check.scaleY = 0f
         check.animate().scaleX(1f).scaleY(1f).setDuration(600).setInterpolator(OvershootInterpolator(3f)).start()
-        place(tv(s.getString("routine") + " done", 14f, Color.WHITE, true), .5f, .26f, .76f)
+        col.addView(tv(s.getString("routine") + " done", 14f, Color.WHITE, true, 2), gap(0.03f))
+
         val prs = sum.optJSONArray("prs")?.length() ?: 0
         val lines = mutableListOf("${sum.optInt("minutes")}" to "min", "%,d".format(sum.optInt("volume")) to "kg", "${sum.optInt("sets")}" to "sets")
         if (prs > 0) lines.add("$prs" to if (prs == 1) "PR" else "PRs")
         if (!sum.isNull("hr_avg")) lines.add("${sum.optInt("hr_avg")}" to "avg bpm")
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         lines.forEachIndexed { i, (v, u) ->
-            val t = tv("", if (lines.size > 4) 13f else 15f, if (u.startsWith("PR")) C.PR else Color.WHITE, true)
-            col.addView(t)
+            val t = tv("", 14f, if (u.startsWith("PR")) C.PR else Color.WHITE, true)
+            col.addView(t, gap(if (i == 0) 0.03f else 0.005f))
             countUp(t, v, u, 250L + i * 120)
         }
-        place(col, .5f, .355f, .8f)
+
+        // Level in its own card: label above, XP bar below, clear of the stats.
         (Store.progress?.optJSONObject("overall") ?: Store.lifter)?.let { l ->
-            place(tv("LV ${l.optInt("lv")} · ${l.optString("tier")}", 11f, C.VOLT, true), .5f, .55f, .8f)
-            place(XpBar(this).apply { progress = l.optDouble("xp", 0.0).toFloat() }, .5f, .60f, .46f, .018f)
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                val p = (W * 0.04f).toInt(); setPadding(p * 2, p, p * 2, p + 2)
+                background = GradientDrawable().apply { cornerRadius = 40f; setColor(C.CARD) }
+            }
+            card.addView(tv("LV ${l.optInt("lv")} · ${l.optString("tier")}", 11f, C.VOLT, true))
+            card.addView(XpBar(this).apply { progress = l.optDouble("xp", 0.0).toFloat() },
+                LinearLayout.LayoutParams(-1, (W * 0.022f).toInt()).apply { topMargin = (W * 0.025f).toInt() })
+            col.addView(card, LinearLayout.LayoutParams((W * 0.62f).toInt(), -2).apply { topMargin = (W * 0.05f).toInt() })
         }
-        place(pill("Done", C.CARD2, Color.WHITE) { Store.close() }, .5f, .83f, .34f, .13f)
+
+        // Muscle heatmap: worked muscles in red, deeper red = more sets.
+        val worked = Muscles.setsFor(s, Store.plan)
+        if (worked.isNotEmpty()) {
+            col.addView(tv("MUSCLES WORKED", 9f, C.DIM, true).apply { letterSpacing = 0.15f }, gap(0.07f))
+            val mw = (W * 0.74f).toInt()
+            col.addView(BodyMapView(this).apply { sets = worked },
+                LinearLayout.LayoutParams(mw, (mw * 420f / 400f).toInt()).apply { topMargin = (W * 0.02f).toInt() })
+            val top = worked.entries.sortedByDescending { it.value }.take(4).joinToString(" · ") { (m, n) ->
+                m.replace('_', ' ').replaceFirstChar { c -> c.uppercase() } + " " + fmt(Math.round(n * 2) / 2.0)
+            }
+            col.addView(tv(top, 9f, C.DIM, false, 3), gap(0.015f))
+        }
+
+        col.addView(pill("Done", C.CARD2, Color.WHITE) { Store.close() }.apply { setPadding(0, 22, 0, 22) },
+            LinearLayout.LayoutParams((W * 0.4f).toInt(), -2).apply { topMargin = (W * 0.06f).toInt() })
+        scroll.requestFocus()
         if (prs > 0) burst.postDelayed({ burst.fire() }, 500)
         maybeRefreshProgress(s)
     }
