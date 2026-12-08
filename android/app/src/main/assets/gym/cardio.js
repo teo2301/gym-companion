@@ -202,7 +202,7 @@ function analyze(w, ctx) {
   }
   if (sets) {
     var top = mus.sort(function (a, b) { return muscles[b] - muscles[a]; }).slice(0, 4).map(function (m) { return names[m] || m; });
-    benefits.push('Strength and muscle: ' + sets + ' working sets' + (top.length ? ' mainly for ' + top.join(', ') : '') + ' — the stimulus that builds strength and size.');
+    benefits.push('Strength and muscle: ' + sets + (sets === 1 ? ' working set' : ' working sets') + (top.length ? ' mainly for ' + top.join(', ') : '') + ' — the stimulus that builds strength and size.');
     benefits.push('Bones and metabolism: loading strengthens bones and joints, and extra muscle raises the calories you burn at rest.');
     if (prs) benefits.push(prs + ' personal record' + (prs > 1 ? 's' : '') + ': clear proof of progressive overload.');
   }
@@ -210,8 +210,8 @@ function analyze(w, ctx) {
   var how = [];
   if (cardio.length) how.push(['Cardio vs weekly goal', Math.min(100, Math.round(100 * eqMin / 150)), Math.round(eqMin) + ' of 150 min']);
   if (cardio.length) how.push(['Intensity', Math.round(100 * (cMin ? vigMin / cMin : 0)), w.hr_avg ? 'avg ' + w.hr_avg + ' bpm' : (hasSprint ? 'sprints' : vigMin ? 'running pace' : 'easy pace')]);
-  if (sets) how.push(['Training volume', Math.min(100, Math.round(100 * sets / 15)), sets + ' sets']);
-  if (sets) how.push(['Muscles covered', Math.min(100, Math.round(100 * mus.length / 6)), mus.length + ' groups']);
+  if (sets) how.push(['Training volume', Math.min(100, Math.round(100 * sets / 15)), sets + (sets === 1 ? ' set' : ' sets')]);
+  if (sets) how.push(['Muscles covered', Math.min(100, Math.round(100 * mus.length / 6)), mus.length + (mus.length === 1 ? ' group' : ' groups')]);
   if (ctx.weekAvg != null) how.push(['Consistency', Math.min(100, Math.round(100 * ctx.weekAvg / 3)), ctx.weekAvg + '/week']);
 
   var next;

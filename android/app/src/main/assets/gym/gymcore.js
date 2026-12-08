@@ -255,49 +255,91 @@ function asArray(v) { return Array.isArray(v) ? v : []; }
 // rounded like Python's round(x, 1) (half to even), so records and PRs match the server exactly
 function e1rm(w, r) { w = num(w); r = num(r); return w <= 0 || r <= 0 ? 0 : pyRound(w * (1 + r / 30) * 10) / 10; }
 
-function step(name) {
-  var n = String(name || '').toLowerCase();
-  if (n.indexOf('barbell') >= 0 || n.indexOf('smith') >= 0 || n.indexOf('weighted') >= 0) return 2.5;
-  if (n.indexOf('dumbbell') >= 0) return 2;
-  return 5;
+function step(name) {   // 0.5 kg for every exercise (progression + +/- buttons), owner request 2026-12-08
+  return 0.5;
 }
 function goalReps(name) { return COMPOUND.test(String(name || '')) ? 8 : 12; }
 
-// Double progression. Returns the target array; `why` is available as a (hidden) property.
+// Average effort rating (RPE 1-10) of the rated sets, to the nearest 0.5; null when nothing was rated (as gym_api._rpe_of).
+function rpeOf(sets) {
+  var vals = [];
+  asArray(sets).forEach(function (x) {
+    var v = x && x.rpe != null && x.rpe !== '' ? Number(x.rpe) : NaN;
+    if (isFinite(v) && v >= 1 && v <= 10) vals.push(v);
+  });
+  if (!vals.length) return null;
+  return pyRound(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length * 2) / 2;
+}
+
+// Coach: double progression steered by RPE, exactly as gym_api._target (see the rules there).
+// Returns the target array; `why` is available as a (hidden) property.
 function target(name, lastSets, stepSize) {
   var work = asArray(lastSets).filter(function (s) { return (s.set_type || 'normal') !== 'warmup'; });
   if (!work.length) work = asArray(lastSets);
-  if (!work.length) {
-    var none = [];
-    Object.defineProperty(none, 'why', {value: '', writable: true, configurable: true});
-    return none;
+  var out, why;
+  function fin() {
+    Object.defineProperty(out, 'why', {value: why, writable: true, configurable: true});
+    Object.defineProperty(out, 'target', {value: out});
+    return out;
   }
+  if (!work.length) { out = []; why = ''; return fin(); }
   var top = 0, i;
   for (i = 0; i < work.length; i++) top = Math.max(top, setW(work[i]));
-  var goal = goalReps(name), out, why, x;
+  var goal = goalReps(name);
   if (top <= 0) {
     out = work.map(function (s) { return {w: 0, r: setR(s) + 1}; });
     why = '+1 rep each set';
-  } else {
-    var atTop = work.filter(function (s) { return setW(s) === top; });
-    if (atTop.every(function (s) { return setR(s) >= goal; })) {
-      var low = COMPOUND.test(String(name || '')) ? 6 : 8;
-      var reps = Math.max(low, Math.min.apply(null, atTop.map(setR)) - 4);
-      out = work.map(function (s) {
-        return setW(s) === top ? {w: r2(top + num(stepSize)), r: reps} : {w: setW(s), r: setR(s)};
-      });
-      why = 'add ' + fmtKg(stepSize) + ' kg';
-    } else {
-      out = work.map(function (s) {
-        x = setR(s);
-        return setW(s) === top ? {w: top, r: Math.min(x + 1, Math.max(goal, x))} : {w: setW(s), r: x};
-      });
-      why = '+1 rep at ' + fmtKg(top) + ' kg';
-    }
+    return fin();
   }
-  Object.defineProperty(out, 'why', {value: why, writable: true, configurable: true});
-  Object.defineProperty(out, 'target', {value: out});
-  return out;
+  var atTop = work.filter(function (s) { return setW(s) === top; });
+  var low = COMPOUND.test(String(name || '')) ? 6 : 8, step = num(stepSize);
+  var rpe = rpeOf(atTop), felt = rpe === null ? '' : 'RPE ' + fmtKg(rpe) + ' · ';
+  var hit = atTop.every(function (s) { return setR(s) >= goal; });
+  var minR = Math.min.apply(null, atTop.map(setR));
+  function others(s) { return {w: setW(s), r: setR(s)}; }
+  function moreReps(n) {
+    return work.map(function (s) {
+      var x = setR(s);
+      return setW(s) === top ? {w: top, r: Math.min(x + n, Math.max(goal, x))} : others(s);
+    });
+  }
+  if (hit && (rpe === null || rpe <= 8.5)) {
+    var inc = rpe !== null && rpe <= 6 ? step * 2 : step, reps = Math.max(low, minR - 4);
+    out = work.map(function (s) { return setW(s) === top ? {w: r2(top + inc), r: reps} : others(s); });
+    why = felt + (rpe !== null && rpe <= 6 ? 'felt easy · ' : '') + 'add ' + fmtKg(inc) + ' kg';
+  } else if (hit) {
+    out = work.map(function (s) { return setW(s) === top ? {w: top, r: setR(s)} : others(s); });
+    why = felt + 'tough · repeat ' + fmtKg(top) + ' kg to own it';
+  } else if (rpe !== null && rpe >= 9.5 && minR < low && dropTo(top, step) > 0) {
+    var nw = dropTo(top, step);
+    out = work.map(function (s) { return setW(s) === top ? {w: nw, r: low} : others(s); });
+    why = felt + 'too heavy · drop to ' + fmtKg(nw) + ' kg for more reps';
+  } else if (rpe !== null && rpe <= 7) {
+    out = moreReps(2); why = felt + 'more in the tank · +2 reps at ' + fmtKg(top) + ' kg';
+  } else {
+    out = moreReps(1); why = felt + '+1 rep at ' + fmtKg(top) + ' kg';
+  }
+  return fin();
+}
+
+function dropTo(w, step) { var nw = roundTo(w * 0.9, step); return nw >= w ? r2(w - step) : nw; }   // ~10% lighter
+
+// In-session coach line after rating a set: what to do on the NEXT set of the same exercise.
+// Returns {text, short, w, r} (short = watch-sized; w/r = the suggested next set) or null when "same again" is right.
+function coachTip(ex, setIndex, rpe) {
+  var d = asArray(ex && ex.done)[setIndex]; rpe = Number(rpe);
+  if (!d || !isFinite(rpe) || isCardioSet(d)) return null;
+  var tg = asArray(ex.target), t = tg[Math.min(setIndex, tg.length - 1)] || {w: d.w, r: d.r};
+  var step = num(ex.step) || 0.5, w = num(d.w), r = num(d.r), want = num(t.r) || r;
+  var low = COMPOUND.test(String(ex.name || '')) ? 6 : 8, nw;
+  if (w > 0 && r >= want && rpe <= 6) return {text: 'Felt easy · try ' + fmtKg(r2(w + 2 * step)) + ' kg next set', short: 'Easy · try ' + fmtKg(r2(w + 2 * step)) + ' kg', w: r2(w + 2 * step), r: r};
+  if (w > 0 && rpe >= 9.5 && r < Math.min(want, low) && dropTo(w, step) > 0) {
+    nw = dropTo(w, step);
+    return {text: 'Too heavy · drop to ' + fmtKg(nw) + ' kg and aim for ' + want + ' reps', short: 'Heavy · ' + fmtKg(nw) + ' kg × ' + want, w: nw, r: want};
+  }
+  if (r < want && rpe <= 7) return {text: 'More in the tank · go for ' + want + ' reps', short: 'Go for ' + want + ' reps', w: w, r: want};
+  if (rpe >= 9 && r >= want) return {text: 'Tough set · keep ' + fmtKg(w) + ' kg, a rep less is fine', short: 'Tough · keep ' + fmtKg(w) + ' kg', w: w, r: Math.max(1, r - 1)};
+  return null;
 }
 
 // Python's round() is round-half-to-even (8.5 -> 8); match it so warm-ups equal the server's.
@@ -1044,6 +1086,7 @@ function applyOp(state, op, ctx) {
     ex.done = asArray(ex.done);
     var w = num(op.w), r = num(op.r);
     ex.done.push({w: w, r: r, t: t, pr: markPr(ex, w, r)});
+    delete ex.tip;                 // the coach tip was about this set; it is done now
     s.current = i;
     secs = num(op.rest, ex.rest || REST_ACCESSORY);
     s.rest_until = t + secs * 1000; s.rest_total = secs;
@@ -1075,6 +1118,14 @@ function applyOp(state, op, ctx) {
       var d = ex.done[k];
       d.w = num(op.w, d.w); d.r = num(op.r, d.r);
       d.pr = markPr({best: ex.best, done: ex.done.slice(0, k)}, d.w, d.r);
+    }
+  } else if (kind === 'rate' && ex) {             // how hard a set felt, 1-10 (phone only); tip = coach line for the watch
+    k = num(op.i, -1);
+    if (k >= 0 && k < asArray(ex.done).length) {
+      var rv = op.rpe == null || op.rpe === '' ? NaN : Number(op.rpe);
+      if (isFinite(rv)) ex.done[k].rpe = Math.max(1, Math.min(10, pyRound(rv * 2) / 2)); else delete ex.done[k].rpe;
+      var tip = String(op.tip || '').slice(0, 100);
+      if (tip) ex.tip = tip; else delete ex.tip;
     }
   } else if (kind === 'warm' && ex) {
     k = num(op.i, -1); wd = ex.warm_done || (ex.warm_done = []);
@@ -1136,7 +1187,8 @@ function csvRows(session) {
       warm.concat(d.map(function (x) { return {d: x, kind: 'normal'}; })).forEach(function (row) {
         var out = {title: title, start_time: s0, end_time: s1, description: 'Gym Companion',
           exercise_title: e.name, superset_id: '', exercise_notes: '', set_index: k++, set_type: row.kind,
-          weight_kg: fmtKg(row.d.w), reps: num(row.d.r), distance_km: '', duration_seconds: '', rpe: ''};
+          weight_kg: fmtKg(row.d.w), reps: num(row.d.r), distance_km: '', duration_seconds: '',
+          rpe: row.kind === 'normal' && row.d.rpe != null && row.d.rpe !== '' ? fmtG(row.d.rpe) : ''};
         if (isCardioSet(row.d)) {       // Hevy-style cardio row, as gym_api._write_csv
           out.weight_kg = ''; out.reps = ''; out.distance_km = row.d.km ? fmtG(row.d.km) : '';
           out.duration_seconds = row.d.sec ? String(row.d.sec) : ''; out.exercise_notes = cardioNotes(row.d);
@@ -1179,7 +1231,7 @@ global.GymCore = {
   MUSCLES: MUSCLES, LEVELS: LEVELS, MUSCLE_LIFTS: MUSCLE_LIFTS, APPROX: APPROX,
   STRENGTH_STANDARDS: STRENGTH_STANDARDS, BODYWEIGHT_LOADED: BODYWEIGHT_LOADED, FIELDS: FIELDS,
   FEMALE_ABS: FEMALE_ABS, standardsFor: standardsFor,
-  e1rm: e1rm, step: step, goalReps: goalReps, target: target, warmup: warmup,
+  e1rm: e1rm, step: step, goalReps: goalReps, target: target, warmup: warmup, rpeOf: rpeOf, coachTip: coachTip,
   musclesFor: musclesFor, alternatives: alternatives, classify: classify, setPresets: setPresets,
   presets: function () { return PRESET_NAMES.slice(); },
   rateLift: rateLift, score: score, muscleLevels: muscleLevels, overall: overall, progress: progress,

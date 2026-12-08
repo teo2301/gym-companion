@@ -51,6 +51,7 @@ object Store {
         app = ctx.applicationContext
         session = prefs.getString("session", null)?.let { JSONObject(it) }
         plan = prefs.getString("plan", null)?.let { JSONObject(it) }
+        C.apply(plan?.optJSONObject("theme"))
         lifter = prefs.getString("lifter", null)?.let { JSONObject(it) }
         progress = prefs.getString("progress", null)?.let { JSONObject(it) }
         queue = JSONArray(prefs.getString("queue", "[]"))
@@ -171,6 +172,7 @@ object Store {
                 val w = op.getDouble("w"); val r = op.getInt("r")
                 val pr = markPr(ex, w, r)
                 ex.getJSONArray("done").put(JSONObject().put("w", w).put("r", r).put("t", t).put("pr", pr ?: JSONObject.NULL))
+                ex.remove("tip")                      // the phone's coach tip was about this set (as gym_api / gymcore)
                 s.put("current", i)
                 val secs = ex.optInt("rest", 90)
                 s.put("rest_until", t + secs * 1000L).put("rest_total", secs)
@@ -293,6 +295,7 @@ object Store {
         p.optJSONObject("progress")?.let { progress = it; prefs.edit().putString("progress", it.toString()).apply() }
         p.remove("progress")
         plan = p
+        C.apply(p.optJSONObject("theme"))
         p.optJSONObject("lifter")?.let { lifter = it }
         progress?.optJSONObject("overall")?.let { lifter = it }
         prefs.edit().putString("plan", p.toString()).putString("lifter", lifter?.toString()).apply()

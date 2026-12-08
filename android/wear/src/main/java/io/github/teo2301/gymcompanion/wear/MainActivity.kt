@@ -1,5 +1,8 @@
 package io.github.teo2301.gymcompanion.wear
 
+import kotlin.math.ceil
+import kotlin.math.floor
+import android.os.SystemClock
 import android.Manifest
 import android.animation.ValueAnimator
 import android.content.pm.PackageManager
@@ -124,7 +127,7 @@ class MainActivity : ComponentActivity() {
         val key = want.name + "|" + (s?.toString()?.hashCode() ?: 0) + "|" + Store.sync + "|" +
             (Store.lifter?.optInt("lv") ?: 0) + "|" +
             (Store.progress?.optJSONObject("overall")?.optInt("lv") ?: 0) + "|" +
-            (if (want == Screen.HOME) Store.plan?.optLong("generated") else "") + ambient
+            (if (want == Screen.HOME) Store.plan?.optLong("generated") else "") + ambient + "|" + C.version
         if (key == shownKey && want == screen) return
         val changedScreen = want != screen
         shownKey = key
@@ -211,7 +214,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun fmt(w: Double) = if (w == w.toLong().toDouble()) w.toLong().toString() else ("%.2f".format(w)).trimEnd('0').trimEnd('.')
-    private fun setStr(o: JSONObject) = (if (o.optDouble("w") > 0) fmt(o.optDouble("w")) + "×" else "") + o.optInt("r")
+    private fun setStr(o: JSONObject) = (if (o.optDouble("w") > 0) fmt(o.optDouble("w")) + "×" else "") + o.optInt("r") +
+        (if (o.has("rpe") && !o.isNull("rpe")) "@" + fmt(o.optDouble("rpe")) else "")   // @8 = rated RPE 8 on the phone
     private fun setsStr(a: JSONArray?, max: Int = 4): String {
         if (a == null) return ""
         return (0 until minOf(a.length(), max)).joinToString(" ") { setStr(a.getJSONObject(it)) }
@@ -268,9 +272,9 @@ class MainActivity : ComponentActivity() {
                 background = GradientDrawable().apply { cornerRadius = 60f; setColor(if (first) C.VOLT else C.CARD) }
                 setOnClickListener { haptic(this); pressAnim(this); startRoutine(r) }
             }
-            if (first) box.addView(tv("UP NEXT", 9f, C.BG, true).apply { letterSpacing = 0.18f })
-            box.addView(tv(r.getString("name"), if (first) 19f else 15f, if (first) C.BG else Color.WHITE, true))
-            box.addView(tv("${r.getJSONArray("exercises").length()} exercises · ${ago(r.optString("last_date"))}", 10f, if (first) Color.parseColor("#3A4515") else C.DIM))
+            if (first) box.addView(tv("UP NEXT", 9f, C.ON_ACCENT, true).apply { letterSpacing = 0.18f })
+            box.addView(tv(r.getString("name"), if (first) 19f else 15f, if (first) C.ON_ACCENT else Color.WHITE, true))
+            box.addView(tv("${plural(r.getJSONArray("exercises").length(), "exercise")} · ${ago(r.optString("last_date"))}", 10f, if (first) C.VOLT_INK else C.DIM))
             col.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (first) 14 else 8 })
             box.alpha = 0f; box.translationY = 30f
             box.animate().alpha(1f).translationY(0f).setStartDelay(60L * i).setDuration(380).setInterpolator(DecelerateInterpolator(2f)).start()
@@ -302,7 +306,7 @@ class MainActivity : ComponentActivity() {
             setPadding(12, 10, 12, 10)
             background = GradientDrawable().apply { cornerRadius = 50f; setColor(C.CARD) }
         }
-        row.addView(tv(if (thisWeek > 0) "THIS WEEK · $thisWeek sets" else "THIS WEEK · not started",
+        row.addView(tv(if (thisWeek > 0) "THIS WEEK · ${plural(thisWeek, "set")}" else "THIS WEEK · not started",
             9f, Color.WHITE, true).apply { letterSpacing = 0.1f })
         if (streak > 0) row.addView(tv("$streak-week streak", 8.5f, C.VOLT),
             LinearLayout.LayoutParams(-2, -2).apply { topMargin = 4 })
@@ -434,19 +438,22 @@ class MainActivity : ComponentActivity() {
         val last = ex.optJSONArray("last")
         val showDone = warmK < 0 && done.length() > 0
         val hint = when {
-            warmK >= 0 -> "then " + setStr(target(ex)) + " × ${nTarget} sets"
+            warmK >= 0 -> "then " + setStr(target(ex)) + " × ${plural(nTarget, "set")}"
             showDone -> "done: " + setsStr(done)
             last != null && last.length() > 0 -> "last: " + setsStr(last)
             else -> ex.optString("why")
         }
-        val alsoLast = showDone && last != null && last.length() > 0
-        place(tv(hint, 10f, C.DIM), .5f, if (alsoLast) .515f else .55f, .74f)
+        // coach tip from the phone's RPE rating ("Felt easy · try 102.5 kg next set") beats last session's numbers
+        val tip = if (warmK < 0 && done.length() < nTarget) ex.optString("tip", "") else ""
+        val alsoLast = tip.isEmpty() && showDone && last != null && last.length() > 0
+        place(tv(hint, 10f, C.DIM), .5f, if (alsoLast || tip.isNotEmpty()) .53f else .555f, .74f)
         // while logging, last session's numbers stay on screen so each set has something to beat
-        if (alsoLast) place(tv("last: " + setsStr(last, 3), 8.5f, C.DIM2), .5f, .585f, .74f)
+        if (alsoLast) place(tv("last: " + setsStr(last, 3), 8.5f, C.DIM2), .5f, .598f, .74f)
+        if (tip.isNotEmpty()) place(tv("↗ $tip", 8.5f, C.ACCENT_TEXT, false, 2), .5f, .598f, .5f)
 
         // ✓ log (outlined while warming up)
         val check = if (warmK >= 0) circleBtn("✓", C.CARD2, C.VOLT, 26f) { buzz(25); Store.warm(idx, warmK) }
-                    else circleBtn("✓", C.VOLT, C.BG, 26f) { logSet(idx) }
+                    else circleBtn("✓", C.VOLT, C.ON_ACCENT, 26f) { logSet(idx) }
         place(check, .5f, .78f, .25f, .25f)
         check.elevation = 8f
         // left: undo (or skip warm-ups) · right: list
@@ -470,6 +477,8 @@ class MainActivity : ComponentActivity() {
         content.setOnTouchListener { _, ev -> gd.onTouchEvent(ev) }
     }
     private var lastRing = 0f
+    private var lastTick = 0L
+    private var fastTicks = 0
 
     private fun paintFocus() {
         if (!::wView.isInitialized) return
@@ -512,7 +521,7 @@ class MainActivity : ComponentActivity() {
     private fun showNote(note: String) {
         val box = tv(note, 13f, Color.WHITE, false, 6).apply {
             setPadding(W / 10, W / 14, W / 10, W / 14)
-            background = GradientDrawable().apply { cornerRadius = W * 0.08f; setColor(Color.parseColor("#EE1F2430")); setStroke(3, C.VOLT) }
+            background = GradientDrawable().apply { cornerRadius = W * 0.08f; setColor(C.withAlpha(C.CARD2, 0xEE)); setStroke(3, C.VOLT) }
         }
         root.addView(box, FrameLayout.LayoutParams((W * 0.78f).toInt(), -2).apply { gravity = Gravity.CENTER })
         box.alpha = 0f; box.scaleX = 0.9f; box.scaleY = 0.9f
@@ -579,7 +588,7 @@ class MainActivity : ComponentActivity() {
         place(tv("${if (t.optDouble("w") > 0) fmt(t.optDouble("w")) + " kg × " else ""}${t.optInt("r")}", 15f, Color.WHITE, true), .5f, .60f, .7f)
         ex.optString("note", "").takeIf { it.isNotEmpty() }?.let { place(tv("✎ $it", 9.5f, C.VOLT, false, 1), .5f, .685f, .62f) }
         place(pill("+30", C.CARD2, Color.WHITE) { Store.restAdd(30) }, .33f, .80f, .24f, .13f)
-        place(pill("Skip", C.VOLT, C.BG) { Store.restSkip() }, .67f, .80f, .24f, .13f)
+        place(pill("Skip", C.VOLT, C.ON_ACCENT) { Store.restSkip() }, .67f, .80f, .24f, .13f)
         ui.removeCallbacks(restTick); restRing.postOnAnimation(restTick)
     }
 
@@ -612,7 +621,7 @@ class MainActivity : ComponentActivity() {
             rowv.alpha = 0f; rowv.animate().alpha(1f).setStartDelay(30L * i).setDuration(250).start()
         }
         col.addView(pill("Back", C.CARD2, Color.WHITE) { go(Screen.EXERCISE) }.apply { setPadding(0, 22, 0, 22) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
-        col.addView(pill("Finish workout", C.VOLT, C.BG) { go(Screen.CONFIRM) }.apply { setPadding(0, 22, 0, 22) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
+        col.addView(pill("Finish workout", C.VOLT, C.ON_ACCENT) { go(Screen.CONFIRM) }.apply { setPadding(0, 22, 0, 22) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
         col.addView(tv("Hold to discard", 9.5f, C.DIM2).apply {
             setPadding(0, 22, 0, 0)
             setOnLongClickListener { buzz(200); Store.discard(); true }
@@ -624,8 +633,8 @@ class MainActivity : ComponentActivity() {
         content.removeAllViews()
         place(tv("Finish & save?", 16f, Color.WHITE, true), .5f, .28f, .8f)
         val sum = Store.summary(session()!!)
-        place(tv("${sum.optInt("sets")} sets · ${"%,d".format(sum.optInt("volume"))} kg", 11f, C.DIM), .5f, .40f, .8f)
-        place(circleBtn("✓", C.VOLT, C.BG, 24f) { buzz(120); screen = Screen.SUMMARY; Store.finish() }, .62f, .66f, .22f, .22f)
+        place(tv("${plural(sum.optInt("sets"), "set")} · ${"%,d".format(sum.optInt("volume"))} kg", 11f, C.DIM), .5f, .40f, .8f)
+        place(circleBtn("✓", C.VOLT, C.ON_ACCENT, 24f) { buzz(120); screen = Screen.SUMMARY; Store.finish() }, .62f, .66f, .22f, .22f)
         place(circleBtn("✕", C.CARD2, Color.WHITE, 18f) { go(Screen.LIST) }, .36f, .66f, .18f, .18f)
     }
 
@@ -645,14 +654,14 @@ class MainActivity : ComponentActivity() {
         content.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         fun gap(f: Float) = LinearLayout.LayoutParams(-2, -2).apply { topMargin = (W * f).toInt() }
 
-        val check = circleBtn("✓", C.VOLT, C.BG, 20f) {}
+        val check = circleBtn("✓", C.VOLT, C.ON_ACCENT, 20f) {}
         col.addView(check, LinearLayout.LayoutParams((W * 0.15f).toInt(), (W * 0.15f).toInt()))
         check.scaleX = 0f; check.scaleY = 0f
         check.animate().scaleX(1f).scaleY(1f).setDuration(600).setInterpolator(OvershootInterpolator(3f)).start()
         col.addView(tv(s.getString("routine") + " done", 14f, Color.WHITE, true, 2), gap(0.03f))
 
         val prs = sum.optJSONArray("prs")?.length() ?: 0
-        val lines = mutableListOf("${sum.optInt("minutes")}" to "min", "%,d".format(sum.optInt("volume")) to "kg", "${sum.optInt("sets")}" to "sets")
+        val lines = mutableListOf("${sum.optInt("minutes")}" to "min", "%,d".format(sum.optInt("volume")) to "kg", "${sum.optInt("sets")}" to (if (sum.optInt("sets") == 1) "set" else "sets"))
         if (prs > 0) lines.add("$prs" to if (prs == 1) "PR" else "PRs")
         if (!sum.isNull("hr_avg")) lines.add("${sum.optInt("hr_avg")}" to "avg bpm")
         lines.forEachIndexed { i, (v, u) ->
@@ -723,7 +732,7 @@ class MainActivity : ComponentActivity() {
         val oldTier = ((a - 1) / 10).coerceIn(0, 4)
         val newTier = ((b - 1) / 10).coerceIn(0, 4)
         val overlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#EE0C0E12"))
+            setBackgroundColor(C.withAlpha(C.BG, 0xEE))
             isClickable = true
             alpha = 0f
             animate().alpha(1f).setDuration(260).start()
@@ -769,7 +778,16 @@ class MainActivity : ComponentActivity() {
                 Screen.EXERCISE -> {
                     val ex = curEx() ?: return true
                     if (focusWeight) {
-                        dW = maxOf(0.0, ((dW + dir * ex.optDouble("step", 2.5)) * 100).roundToInt() / 100.0)
+                        // slow turns move one step (0.5 kg); a fast spin (ticks < 70 ms apart, 3+ in a row)
+                        // jumps 2.5 kg and lands on a 2.5 multiple, so big changes don't take 80 clicks
+                        val now = SystemClock.uptimeMillis()
+                        fastTicks = if (now - lastTick < 70) fastTicks + 1 else 0
+                        lastTick = now
+                        val step = ex.optDouble("step", 0.5).let { if (it <= 0) 0.5 else it }
+                        dW = if (fastTicks >= 3 && step < 2.5) {
+                            val snapped = if (dir > 0) floor(dW / 2.5 + 1e-9) * 2.5 + 2.5 else ceil(dW / 2.5 - 1e-9) * 2.5 - 2.5
+                            maxOf(0.0, snapped)
+                        } else maxOf(0.0, ((dW + dir * step) * 100).roundToInt() / 100.0)
                         bumpView(wView, fmt(dW), dir > 0)
                     } else {
                         dR = (dR + dir).coerceIn(0, 100); bumpView(rView, dR.toString(), dir > 0)

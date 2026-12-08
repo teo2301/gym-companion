@@ -52,6 +52,17 @@ function publishLive(s) {
   });
 }
 
+/* the phone's current colours, so the watch matches whatever theme / custom colours are picked */
+function themeColors() {
+  if (!g.getComputedStyle || !g.document) return null;
+  var cs = g.getComputedStyle(g.document.documentElement), out = {}, ok = false;
+  [['accent', '--volt'], ['text', '--accent-text'], ['bg', '--bg'], ['card', '--card']].forEach(function (k) {
+    var v = (cs.getPropertyValue(k[1]) || '').trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(v)) { out[k[0]] = v; ok = true; }
+  });
+  return ok ? out : null;
+}
+
 function publishPlan(s) {
   return Promise.all([s.plan(), s.progress()]).then(function (v) {
     var p = v[0] || {}, q = v[1] || {};
@@ -59,7 +70,7 @@ function publishPlan(s) {
     var level = 0, out, str;
     do {
       out = {routines: slimRoutines(p.routines, level), suggested: p.suggested || '', week: p.week || null,
-        lifter: p.lifter || q.overall || null, generated: 0, progress: {overall: q.overall || p.lifter || null, weeks: weeks}};
+        lifter: p.lifter || q.overall || null, generated: 0, theme: themeColors(), progress: {overall: q.overall || p.lifter || null, weeks: weeks}};
       str = JSON.stringify(out);
       level++;
     } while (str.length > MAX_ITEM && level <= 2);

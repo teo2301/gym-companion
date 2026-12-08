@@ -84,7 +84,7 @@ function ago(ms) {
 function kg(w) { return (Math.round(w * 100) / 100).toString(); }
 function workoutCard(w) {
   if (!w) return '';
-  var bits = [w.minutes ? w.minutes + ' min' : '', w.sets ? w.sets + ' sets' : '', w.volume ? w.volume.toLocaleString() + ' kg' : ''].filter(Boolean);
+  var bits = [w.minutes ? w.minutes + ' min' : '', w.sets ? w.sets + (w.sets === 1 ? ' set' : ' sets') : '', w.volume ? w.volume.toLocaleString() + ' kg' : ''].filter(Boolean);
   return '<div class="swk"><div class="swkh"><b>' + e(w.title) + '</b>' + (w.lv ? '<span class="slv">LV ' + w.lv + '</span>' : '') + '</div>' +
     (bits.length ? '<div class="swks">' + e(bits.join(' · ')) + '</div>' : '') +
     (w.lifts || []).map(function (l) { return '<div class="swkl"><span>' + e(l.name) + '</span><b class="num">' + (l.w ? kg(l.w) + ' kg × ' : '') + l.r + (l.sets > 1 ? ' · ' + l.sets + ' sets' : '') + '</b></div>'; }).join('') +

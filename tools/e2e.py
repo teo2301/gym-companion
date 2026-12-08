@@ -13,6 +13,7 @@ import shutil
 import tempfile
 import http.server
 import json
+import os
 import sys
 import traceback
 import threading
@@ -143,9 +144,47 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     tap(page, "#goSug")
     page.wait_for_selector("#work.on", timeout=10000)
     page.wait_for_timeout(500)
+    # Weight steps are 0.5 kg; tapping the kg / reps number lets you type an exact value
+    w0, r0 = page.inner_text("#wVal"), page.inner_text("#rVal")
+    page.tap("#wPlus"); page.wait_for_timeout(150)   # the steppers listen for touches
+    if abs(float(page.inner_text("#wVal")) - float(w0) - 0.5) > 1e-9:
+        problems.append(f"+ moved kg {w0} -> {page.inner_text('#wVal')}, expected +0.5")
+    page.click("#wVal"); page.fill("#wVal input", "61.5"); page.keyboard.press("Enter"); page.wait_for_timeout(150)
+    if page.inner_text("#wVal") != "61.5":
+        problems.append(f"typing 61.5 kg gave {page.inner_text('#wVal')!r}")
+    page.click("#rVal"); page.fill("#rVal input", "7"); page.locator("#wTitle").click(); page.wait_for_timeout(150)
+    if page.inner_text("#rVal") != "7":
+        problems.append(f"typing 7 reps (then tapping away) gave {page.inner_text('#rVal')!r}")
+    page.click("#wVal"); page.screenshot(path=SHOTS / f"{tag}-3a-type-kg.png"); page.keyboard.press("Escape")
+    page.click("#wVal"); page.fill("#wVal input", w0); page.keyboard.press("Enter")       # back to the suggestion
+    page.click("#rVal"); page.fill("#rVal input", r0); page.keyboard.press("Enter"); page.wait_for_timeout(150)
+    page.screenshot(path=SHOTS / f"{tag}-3b-exercise.png")
+    page.evaluate("applyTheme('violet')"); page.wait_for_timeout(300)
+    page.screenshot(path=SHOTS / f"{tag}-3c-violet-exercise.png")
+    page.evaluate("applyTheme('volt')")
     tap(page, "#logBtn")
     page.wait_for_timeout(800)
     page.screenshot(path=SHOTS / f"{tag}-3-workout.png")
+    # Coach: rate the set on the rest screen -> tip + "Use" button sets the next set; the rating is stored
+    page.wait_for_selector("#restRate [data-v='5']", timeout=5000)
+    page.click("#restRate [data-v='5']"); page.wait_for_timeout(400)
+    tip = page.inner_text("#restRate .tip") if page.locator("#restRate .tip").count() else ""
+    if "easy" not in tip.lower():
+        problems.append(f"RPE 5 on a full set gave tip {tip!r}")
+    page.screenshot(path=SHOTS / f"{tag}-3d-rate.png")
+    if page.locator("#restRate [data-apply]").count():
+        page.click("#restRate [data-apply]"); page.wait_for_timeout(200)
+    else:
+        problems.append("no 'Use' button on the coach tip")
+    tap(page, "#restSkip"); page.wait_for_timeout(400)
+    if abs(float(page.inner_text("#wVal")) - float(w0) - 1.0) > 1e-9:
+        problems.append(f"applying the tip set kg to {page.inner_text('#wVal')}, expected {w0}+1")
+    rpe = page.evaluate("Store.live(-1).then(function (st) { return st.session.exercises[st.session.current].done[0].rpe; })")
+    if rpe != 5:
+        problems.append(f"stored RPE {rpe!r}, expected 5")
+    if "RPE 5" not in page.inner_text("#exSets"):
+        problems.append("logged set does not show its RPE")
+    page.screenshot(path=SHOTS / f"{tag}-3e-tip-applied.png")
     tap(page, "#finishBtn")
     page.wait_for_selector("#fYes", state="visible", timeout=5000)
     tap(page, "#fYes")
@@ -154,6 +193,9 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.screenshot(path=SHOTS / f"{tag}-4-summary.png")
     tap(page, "#homeBtn")
     page.wait_for_timeout(1500)
+    page.evaluate("applyTheme('violet')"); page.wait_for_timeout(300)
+    page.screenshot(path=SHOTS / f"{tag}-4v-violet-home.png")
+    page.evaluate("applyTheme('volt')")
 
     # Progress & charts: opens offline, counts the workout, logs bodyweight, exercise detail, table view, Back
     page.locator("#openProg").scroll_into_view_if_needed(); page.click("#openProg")
@@ -599,7 +641,10 @@ def main() -> int:
     srv, url = serve()
     failed = []
     with sync_playwright() as pw:
+        only = os.environ.get("E2E_ENGINES")   # e.g. E2E_ENGINES=chromium when WebKit's system libs are missing
         for engine, device in (("webkit", "iPhone 15"), ("chromium", "Pixel 7")):
+            if only and engine not in only.split(","):
+                print(f"  {engine}: SKIPPED (E2E_ENGINES={only})"); continue
             try:
                 problems = run(pw, engine, device, url)
             except Exception as e:  # a timeout means a step never happened

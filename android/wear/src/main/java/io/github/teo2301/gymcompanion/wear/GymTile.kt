@@ -85,7 +85,7 @@ class GymTile : TileService() {
             wk?.let {
                 val last = it.optString("last_date", "")
                 col.addContent(txt("Last: " + ago(last) + (if (it.optString("last_title").isNotEmpty()) " · " + it.optString("last_title") else ""), 12f, C.DIM))
-                    .addContent(txt("This week: ${it.optInt("workouts")} workouts · ${it.optInt("sets")} sets", 12f, C.DIM))
+                    .addContent(txt("This week: ${plural(it.optInt("workouts"), "workout")} · ${plural(it.optInt("sets"), "set")}", 12f, C.DIM))
             }
             col.addContent(gap(10f)).addContent(chip("Start"))
         } else {
@@ -104,7 +104,7 @@ class GymTile : TileService() {
         .setModifiers(ModifiersBuilders.Modifiers.Builder().setBackground(
             ModifiersBuilders.Background.Builder().setColor(argb(C.VOLT))
                 .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(19f)).build()).build()).build())
-        .addContent(txt(label, 15f, C.BG, true)).build()
+        .addContent(txt(label, 15f, C.ON_ACCENT, true)).build()
 
     private fun ago(d: String): String = try {
         val days = ((System.currentTimeMillis() - SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(d)!!.time) / 86400000L).toInt()

@@ -301,7 +301,7 @@ function render() {
     var list = W.filter(function (w) { return w[key] > 0; }).slice().sort(function (a, b) { return b[key] - a[key] || (a.date < b.date ? 1 : -1); }).slice(0, 5);
     q('pg_best').innerHTML = list.length ? list.map(function (w, i) {
       return '<div class="pgrow pgbest"><span class="pgrank">' + (i + 1) + '</span><div><b>' + e(w.title) + '</b><small>' + e(niceDate(w.date)) + ' · ' +
-        w.sets + ' sets · ' + (w.minutes ? w.minutes + ' min' : 'untimed') + '</small></div><span class="v">' + (key === 'volume' ? w.volume.toLocaleString() : w[key]) + '<small>' + unit + '</small></span></div>';
+        w.sets + (w.sets === 1 ? ' set · ' : ' sets · ') + (w.minutes ? w.minutes + ' min' : 'untimed') + '</small></div><span class="v">' + (key === 'volume' ? w.volume.toLocaleString() : w[key]) + '<small>' + unit + '</small></span></div>';
     }).join('') : '<p class="cempty">No workouts in this period yet.</p>';
   }
   drawBest();

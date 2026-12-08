@@ -27,9 +27,13 @@ html[data-theme="ember"]{--bg:#100c0a;--bg2:#18110e;--card:#211813;--card2:#2c20
   --volt:#ff9d5c;--volt2:#e4752f;--accent-text:#3ee08f;--volt-rgb:255,157,92;--volt-dark:#4a2718;--volt-dim:#8a4a24;--voltglow:rgba(255,157,92,.35)}
 html[data-theme="bloom"]{--bg:#120c16;--bg2:#1a1020;--card:#24182b;--card2:#30203a;--line:#3d2a48;
   --volt:#e879f9;--volt2:#b84fd0;--accent-text:#38e8c6;--volt-rgb:232,121,249;--volt-dark:#4a1f56;--volt-dim:#7c368f;--voltglow:rgba(232,121,249,.35)}
+html[data-theme="violet"]{--bg:#0d0a14;--bg2:#130f1d;--card:#1a1526;--card2:#241d34;--line:#342a4a;
+  --volt:#a98bff;--volt2:#8462f0;--accent-text:#d4c4ff;--volt-rgb:169,139,255;--volt-dark:#2c2052;--volt-dim:#4d3a8c;--voltglow:rgba(169,139,255,.38)}
 html[data-theme="midnight"] .hero{background:linear-gradient(135deg,#101c2a 0%,#0e1520 45%,#13161c 100%);box-shadow:0 0 0 1px #1d3348 inset,0 20px 50px -20px var(--voltglow)}
 html[data-theme="ember"] .hero{background:linear-gradient(135deg,#2a1a10 0%,#1c1410 45%,#13161c 100%);box-shadow:0 0 0 1px #40291c inset,0 20px 50px -20px var(--voltglow)}
 html[data-theme="bloom"] .hero{background:linear-gradient(135deg,#2a1730 0%,#1c1220 45%,#13161c 100%);box-shadow:0 0 0 1px #41284c inset,0 20px 50px -20px var(--voltglow)}
+html[data-theme="violet"] .hero{background:linear-gradient(135deg,#251a3f 0%,#18122a 45%,#141119 100%);box-shadow:0 0 0 1px #3a2c5e inset,0 20px 50px -20px var(--voltglow)}
+html[data-theme="violet"] .hero p{color:#b9aed6}
 html[data-theme="midnight"] .hero p{color:#9fb4c9}
 html[data-theme="ember"] .hero p{color:#c9ac98}
 html[data-theme="bloom"] .hero p{color:#c9aed0}
@@ -194,6 +198,9 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
 .stp button:active{transform:scale(.9);background:var(--line)}
 .stp .val{font-size:32px;font-weight:780;letter-spacing:-.02em;flex:1;min-width:0;overflow:hidden}
 .val.bump{animation:bump .25s var(--ease)}
+.stp .val{cursor:text}
+.stp .val input{width:100%;font:inherit;letter-spacing:inherit;text-align:center;color:inherit;background:var(--card2);border:0;border-radius:12px;padding:0;outline:2px solid var(--volt);-moz-appearance:textfield}
+.stp .val input::-webkit-inner-spin-button,.stp .val input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 @keyframes bump{50%{transform:scale(1.12)}}
 .log{margin-top:14px;width:100%;height:60px;border-radius:20px;background:var(--volt);color:#0c0e12;font-size:18px;font-weight:800;letter-spacing:.01em;
   box-shadow:0 12px 34px -10px var(--voltglow);transition:transform .15s var(--ease),box-shadow .2s;position:relative;overflow:hidden}
@@ -212,15 +219,15 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
 .danger{width:100%;height:44px;color:var(--dim2);font-size:14px;margin-top:6px}
 
 /* rest overlay */
-.rest{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  background:radial-gradient(circle at 50% 40%,rgba(30,38,14,.97),rgba(10,12,15,.985) 70%);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+.rest{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-y:auto;
+  background:radial-gradient(circle at 50% 40%,rgba(var(--volt-rgb),.10),transparent 70%),var(--bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
   opacity:0;pointer-events:none;transition:opacity .4s var(--ease)}
 .rest.on{opacity:1;pointer-events:auto}
 .rest .cap{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);font-weight:700}
 .ringwrap{position:relative;width:270px;height:270px;margin:18px 0 10px;transform:scale(.85);transition:transform .6s var(--spring)}
 .rest.on .ringwrap{transform:scale(1)}
 .ringwrap svg{width:100%;height:100%;transform:rotate(-90deg)}
-.ringwrap .bg{stroke:#232a1a}
+.ringwrap .bg{stroke:var(--card2)}
 .ringwrap .fg{stroke:var(--accent-text);transition:stroke .4s}
 .ringwrap:before{content:"";position:absolute;inset:8%;border-radius:50%;box-shadow:0 0 50px 4px var(--voltglow);transition:box-shadow .4s}
 .rest.ending .ringwrap:before{box-shadow:0 0 50px 4px rgba(255,90,110,.4)}
@@ -233,6 +240,23 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
 .rest .btns{display:flex}
 .rest .btns button{height:52px;padding:0 26px;border-radius:18px;background:var(--card2);font-weight:700;margin:0 6px}
 .rest .btns .skip{background:var(--volt);color:#0c0e12}
+/* how hard was that set (RPE 1-10) + coach tip */
+.rpe{margin:0 0 18px;text-align:center;width:min(350px,92vw)}
+.rpe .q{font-size:13px;color:var(--dim);margin-bottom:8px}
+.rpe .q b{color:var(--text)}
+.rpe .row{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+.rpe .row button{height:40px;border-radius:11px;background:var(--card2);font-weight:750;font-size:15px;color:var(--text);transition:transform .12s var(--ease),background .2s}
+.rpe .row button:active{transform:scale(.9)}
+.rpe .row button.on{background:var(--volt);color:#0c0e12}
+.rpe .ends{display:flex;justify-content:space-between;font-size:11px;color:var(--dim2);margin-top:5px}
+.tip{display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:10px 12px;border-radius:14px;text-align:left;font-size:14px;line-height:1.35;
+  background:rgba(var(--volt-rgb),.10);box-shadow:0 0 0 1px rgba(var(--volt-rgb),.32) inset;color:var(--text)}
+.tip .ic{flex:none;font-size:15px;color:var(--accent-text);font-weight:800}
+.tip span{flex:1}
+.tip button{flex:none;background:var(--volt);color:#0c0e12;border-radius:10px;padding:8px 11px;font-weight:750;font-size:13px}
+.tip button.ok{background:var(--card2);color:var(--dim)}
+.set .rp{font-size:12px;color:var(--accent-text);font-weight:750;margin-right:4px;white-space:nowrap}
+.set.done{cursor:pointer}
 
 /* summary */
 .big{display:grid;grid-template-columns:1fr 1fr;grid-gap:10px;margin-top:10px}
@@ -291,7 +315,7 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
 .chart{width:100%;height:auto;display:block;margin:6px 0 4px}
 .chart .ln{fill:none;stroke:var(--accent-text);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .chart .ar{fill:url(#cg)}
-.chart .gd{stroke:#232830;stroke-width:1}
+.chart .gd{stroke:var(--line);stroke-width:1}
 .chart text{fill:#5d6470;font:600 10px Inter,system-ui,sans-serif}
 .kpis{display:grid;grid-template-columns:1fr 1fr 1fr;grid-gap:8px;margin:10px 0 14px}
 .kpi{background:var(--card);border-radius:14px;padding:10px}
@@ -308,7 +332,7 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
 textarea.txt{min-height:96px;resize:none}
 
 /* lifter card */
-.lcard{display:flex;align-items:center;background:linear-gradient(135deg,#171b22,#12151b);border-radius:26px;padding:12px 16px 12px 6px;margin-bottom:14px;box-shadow:0 0 0 1px #20252e inset;opacity:0;animation:rise .5s var(--ease) forwards}
+.lcard{display:flex;align-items:center;background:linear-gradient(135deg,var(--card),var(--bg2));border-radius:26px;padding:12px 16px 12px 6px;margin-bottom:14px;box-shadow:0 0 0 1px var(--card2) inset;opacity:0;animation:rise .5s var(--ease) forwards}
 .lfig{width:118px;flex:none;cursor:pointer}
 .lifter{width:100%;height:auto;display:block;overflow:visible}
 .lifter .torso,.lifter .head{animation:breathe 3.2s ease-in-out infinite;transform-origin:100px 150px}
@@ -448,6 +472,7 @@ textarea.txt{min-height:96px;resize:none}
     <circle class="fg" id="ringFg" cx="60" cy="60" r="52" fill="none" stroke-width="8" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/></svg>
     <div class="t"><b class="num" id="restTime">0:00</b><small id="restOf"></small></div></div>
   <div class="next" id="restNext"></div>
+  <div class="rpe" id="restRate"></div>
   <div class="btns"><button id="restAdd">+30s</button><button class="skip" id="restSkip">Skip</button></div>
 </div>
 
@@ -649,7 +674,7 @@ var HELP_TOPICS = [
     '<li>No account is needed. Your workouts stay on your device.</li></ul>'],
   ['Doing a workout',
     '<ul><li>On Home, tap a routine to preview it, then start it. <b>Quick cardio</b> is for runs, bike, rowing and similar.</li>' +
-    '<li>For each exercise you get a suggested weight and reps. Adjust them with the steppers, then log the set. A rest timer starts. <b>Undo</b> removes the last set.</li>' +
+    '<li>For each exercise you get a suggested weight and reps. Adjust them with the steppers (or tap the number to type it), then log the set. While you rest, rate how hard it felt from 1 (very easy) to 10 (max effort): the coach suggests your next set and uses the ratings to plan next time (add weight, add reps, or drop the weight). Tap a logged set to change its rating. A rest timer starts. <b>Undo</b> removes the last set.</li>' +
     '<li>A <b>PR</b> badge appears when you beat a personal record. Warm-up sets are suggested for heavy lifts.</li>' +
     '<li>Under each exercise: <b>History</b> (that lift’s past sessions), <b>Swap</b> (pick an alternative), <b>Note</b> (add a note to remember).</li>' +
     '<li>Finish when you are done. You see a summary, and a level-up screen if you earned one.</li></ul>'],
@@ -724,7 +749,8 @@ var THEMES = [
   {id: 'volt', name: 'Volt', color: '#d7ff3e'},
   {id: 'midnight', name: 'Midnight', color: '#63d7ff'},
   {id: 'ember', name: 'Ember', color: '#ff9d5c'},
-  {id: 'bloom', name: 'Bloom', color: '#e879f9'}
+  {id: 'bloom', name: 'Bloom', color: '#e879f9'},
+  {id: 'violet', name: 'Violet', color: '#a98bff'}
 ];
 var ACCENT = '#d7ff3e', ACCENT_DARK = '#3a4718', ACCENT_DIM = '#5e7420';
 var ACCENT_VARS = ['--volt', '--volt2', '--volt-rgb', '--volt-dark', '--volt-dim', '--voltglow', '--accent-text'];
@@ -739,6 +765,9 @@ function refreshAccent() {
 }
 function afterAccentChange() {
   refreshAccent();
+  if (typeof window !== 'undefined' && window.GymWatch && GymWatch.poke) {   // the watch follows the theme (debounced: colour pickers fire per pixel)
+    clearTimeout(afterAccentChange.t); afterAccentChange.t = setTimeout(GymWatch.poke, 800);
+  }
   if (typeof prog !== 'undefined' && prog && typeof renderLifter === 'function') renderLifter();
   if (typeof window !== 'undefined' && window.Progress && Progress.invalidate) Progress.invalidate();
 }
@@ -1192,8 +1221,8 @@ function render() {
     var d = ex.done[i], t2 = tg[i] || tg[tg.length - 1] || {w: 0, r: 0};
     if (d) {
       var key = idx + ':' + i;
-      html += '<div class="set done' + (d.t > Date.now() - 1500 + clockSkew && !shownPRs['n' + key] ? ' new' : '') + '"><span class="n">✓</span><span class="v num">' +
-        (d.w ? fmtW(d.w) + ' kg × ' : '') + d.r + '</span>' + (d.pr ? '<span class="badge">PR</span>' : '') +
+      html += '<div class="set done' + (d.t > Date.now() - 1500 + clockSkew && !shownPRs['n' + key] ? ' new' : '') + '" data-rate="' + i + '"><span class="n">✓</span><span class="v num">' +
+        (d.w ? fmtW(d.w) + ' kg × ' : '') + d.r + '</span>' + (d.rpe != null ? '<span class="rp num">RPE ' + d.rpe + '</span>' : '') + (d.pr ? '<span class="badge">PR</span>' : '') +
         (i === ex.done.length - 1 ? '<button class="x" data-undo="1" aria-label="Undo">↺</button>' : '') + '</div>';
       shownPRs['n' + key] = 1;
       if (d.pr && !shownPRs[key]) { shownPRs[key] = 1; if (d.t > now() - 10000) celebrate(ex.name, d); }
@@ -1203,7 +1232,11 @@ function render() {
       html += '<div class="set todo"><span class="n">' + (i + 1) + '</span><span class="v num">' + (t2.w ? fmtW(t2.w) + ' kg × ' : '') + t2.r + '</span></div>';
     }
   }
+  if (ex.tip && ex.done.length < tg.length) html += '<div class="tip"><span class="ic">↗</span><span>' + esc(ex.tip) + '</span></div>';
   $('exSets').innerHTML = html;
+  Array.prototype.forEach.call($('exSets').querySelectorAll('[data-rate]'), function (row) {
+    row.onclick = function (e) { if (e.target.closest('[data-undo]')) return; buzz(8); rateSheet(idx, +row.getAttribute('data-rate')); };
+  });
   Array.prototype.forEach.call($('exSets').querySelectorAll('[data-w]'), function (row) {
     row.onclick = function () { buzz(8); op({op: 'warm', ex: idx, i: +row.getAttribute('data-w')}); };
   });
@@ -1218,7 +1251,7 @@ function render() {
     var f = Math.min(e.done.length / tl, 1);
     var b = document.createElement('button');
     b.className = 'it' + (j === idx ? ' curx' : '') + (f >= 1 ? ' fin' : '');
-    b.innerHTML = '<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="#2a303a" stroke-width="3.5"/>' +
+    b.innerHTML = '<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" style="stroke:var(--line)" stroke-width="3.5"/>' +
       '<circle cx="18" cy="18" r="15" fill="none" stroke="' + (f >= 1 ? '#3ee08f' : ACCENT) + '" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="' +
       (94.2 * (1 - f)) + '" transform="rotate(-90 18 18)" style="transition:stroke-dashoffset .6s"/></svg>' +
       '<div><b>' + esc(e.name) + '</b><small class="num">' + (e.cardio ? e.done.length + (e.done.length === 1 ? ' interval' : ' intervals') +
@@ -1235,10 +1268,16 @@ function render() {
   // rest
   if (live.rest_until && live.rest_until > now()) showRest(); else hideRest();
 }
+function fitVal(el, text) {   // long weights like 102.5 shrink instead of being clipped
+  var n = String(text).length;
+  el.style.fontSize = n >= 6 ? '20px' : n === 5 ? '24px' : n === 4 ? '28px' : '';
+}
 function showDraft() {
   bump($('wVal'), fmtW(draft.w)); bump($('rVal'), draft.r);
+  fitVal($('wVal'), fmtW(draft.w)); fitVal($('rVal'), draft.r);
 }
 function bump(el, v) {
+  if (el.querySelector('input')) return;            // being typed into: leave it alone
   if (el.textContent === String(v)) return;
   el.textContent = v; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
 }
@@ -1249,10 +1288,39 @@ function stepper(id, fn) {
   el.addEventListener('touchend', stop); el.addEventListener('touchcancel', stop);
   el.addEventListener('click', function () { if (!('ontouchstart' in window)) fn(); });
 }
-stepper('wPlus', function () { var e = curEx(); draft.w = Math.round((draft.w + (e ? e.step : 2.5)) * 100) / 100; showDraft(); });
-stepper('wMinus', function () { var e = curEx(); draft.w = Math.max(0, Math.round((draft.w - (e ? e.step : 2.5)) * 100) / 100); showDraft(); });
+stepper('wPlus', function () { var e = curEx(); draft.w = Math.round((draft.w + (e ? e.step : 0.5)) * 100) / 100; showDraft(); });
+stepper('wMinus', function () { var e = curEx(); draft.w = Math.max(0, Math.round((draft.w - (e ? e.step : 0.5)) * 100) / 100); showDraft(); });
 stepper('rPlus', function () { draft.r = Math.min(100, draft.r + 1); showDraft(); });
 stepper('rMinus', function () { draft.r = Math.max(0, draft.r - 1); showDraft(); });
+
+// Tap the kg / reps number to type an exact value (number keypad); Enter or tapping away saves.
+function typeIn(id, isW) {
+  var el = $(id);
+  el.addEventListener('click', function () {
+    if (el.querySelector('input')) return;
+    var cur = isW ? draft.w : draft.r, inp = document.createElement('input');
+    inp.type = 'number'; inp.min = '0'; inp.step = isW ? '0.5' : '1';
+    inp.inputMode = isW ? 'decimal' : 'numeric'; inp.value = isW ? fmtW(cur) : cur;
+    el.textContent = ''; el.style.fontSize = '24px'; el.appendChild(inp); inp.focus(); inp.select();
+    var done = false;
+    function commit(keep) {
+      if (done) return; done = true;
+      var v = parseFloat(String(inp.value).replace(',', '.'));
+      if (keep && isFinite(v) && v >= 0) {
+        if (isW) draft.w = Math.round(Math.min(v, 1000) * 100) / 100;
+        else draft.r = Math.min(100, Math.round(v));
+      }
+      el.textContent = ''; showDraft();
+    }
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+      else if (e.key === 'Escape') { commit(false); }
+    });
+    inp.addEventListener('blur', function () { commit(true); });
+  });
+}
+typeIn('wVal', true);
+typeIn('rVal', false);
 
 $('logBtn').addEventListener('click', function (e) {
   if (window.Cardio && Cardio.logInterval()) return;        // cardio exercise: logs an interval instead
@@ -1301,7 +1369,61 @@ function showRest() {
   var ex = curEx(), t = nextTarget(ex);
   $('restNext').innerHTML = 'Next up<b>' + esc(ex.name) + ' · ' + (t.w ? fmtW(t.w) + ' kg × ' : '') + t.r + '</b>';
   $('restOf').textContent = 'of ' + mmss(live.rest_total || 0);
+  var L = lastLogged(), rk = L ? L.ei + ':' + L.di + ':' + L.d.rpe + ':' + live.current + ':' + curEx().done.length : '';
+  if (rk !== restRateKey) { restRateKey = rk; $('restRate').innerHTML = L ? rateBlock(L, true) : ''; wireRate($('restRate'), L, true); }
   if (!restRaf) tickRest();
+}
+/* ---------- coach: rate how hard a set felt (RPE 1-10); phone only, the result syncs to the watch */
+var restRateKey = '', tipApplied = '';
+function lastLogged() {                      // the newest strength set of this workout
+  var L = null;
+  (live && live.exercises || []).forEach(function (e, ei) {
+    if (e.cardio) return;
+    (e.done || []).forEach(function (d, di) { if (!L || (d.t || 0) >= (L.d.t || 0)) L = {ei: ei, di: di, d: d, ex: e}; });
+  });
+  return L;
+}
+function moreSetsComing(L) { return L.ei === live.current && L.ex.done.length < (L.ex.target || []).length && L.di === L.ex.done.length - 1; }
+function rateBlock(L, onRest) {
+  var v = L.d.rpe, h = '<div class="q">How hard was <b>' + (L.d.w ? fmtW(L.d.w) + ' kg × ' : '') + L.d.r + '</b>' +
+    (onRest ? '' : ' (' + esc(L.ex.name) + ')') + '? <span class="num">' + (v != null ? 'RPE ' + v : '') + '</span></div><div class="row">';
+  for (var n = 1; n <= 10; n++) h += '<button class="num' + (v != null && Math.round(v) === n ? ' on' : '') + '" data-v="' + n + '">' + n + '</button>';
+  h += '</div><div class="ends"><span>very easy</span><span>max effort</span></div>';
+  var tip = v != null && window.GymCore ? GymCore.coachTip(L.ex, L.di, v) : null;
+  if (tip) {
+    var can = moreSetsComing(L), k = L.ei + ':' + L.di + ':' + tip.w + ':' + tip.r;
+    h += '<div class="tip"><span class="ic">↗</span><span>' + esc(tip.text) + '</span>' +
+      (can ? '<button data-apply="1"' + (tipApplied === k ? ' class="ok">✓ Set' : '>Use ' + (tip.w ? fmtW(tip.w) + ' × ' : '') + tip.r) + '</button>' : '') + '</div>';
+  } else if (v != null) {
+    h += '<div class="tip"><span class="ic">✓</span><span>' + (v >= 7 && v <= 8.5 ? 'Right in the sweet spot · same again next set' : 'Logged · keep going') + '</span></div>';
+  }
+  return h;
+}
+function rate(L, v) {
+  var tip = window.GymCore ? GymCore.coachTip(L.ex, L.di, v) : null;
+  L.d.rpe = v;                                   // show it straight away; the op makes it stick
+  op({op: 'rate', ex: L.ei, i: L.di, rpe: v, tip: tip && moreSetsComing(L) ? tip.short : ''}).catch(function () {});
+}
+function wireRate(box, L, onRest) {
+  if (!L) return;
+  box.onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-v')) {
+      buzz(8); rate(L, +b.getAttribute('data-v'));
+      box.innerHTML = rateBlock(L, onRest); if (onRest) restRateKey = '';
+    } else if (b.hasAttribute('data-apply')) {
+      var tip = GymCore.coachTip(L.ex, L.di, L.d.rpe); if (!tip) return;
+      buzz(); draft.ex = L.ei; draft.n = L.ex.done.length; draft.w = tip.w; draft.r = tip.r; showDraft();
+      tipApplied = L.ei + ':' + L.di + ':' + tip.w + ':' + tip.r; box.innerHTML = rateBlock(L, onRest);
+      if ($('rest').classList.contains('on')) $('restNext').innerHTML = 'Next up<b>' + esc(L.ex.name) + ' · ' + (tip.w ? fmtW(tip.w) + ' kg × ' : '') + tip.r + '</b>';
+    }
+  };
+}
+function rateSheet(ei, di) {
+  var e = live.exercises[ei], L = {ei: ei, di: di, d: e.done[di], ex: e};
+  if (!L.d || e.cardio) return;
+  openSheet('<h2 style="margin:0 0 4px;font-size:22px">Set ' + (di + 1) + ' · ' + esc(e.name) + '</h2><div class="rpe" id="sheetRate" style="width:100%;margin:12px 0 4px"></div>');
+  $('sheetRate').innerHTML = rateBlock(L, true); wireRate($('sheetRate'), L, true);
 }
 function hideRest() { $('rest').classList.remove('on', 'ending'); if (restRaf) cancelAnimationFrame(restRaf); restRaf = null; }
 function tickRest() {
@@ -1390,6 +1512,7 @@ function renderSummary() {
     var k = Math.min(1, Math.max(0, (t - t0) / 1100)), e = 1 - Math.pow(1 - k, 3);
     for (var i = 0; i < els.length; i++) els[i].textContent = Math.round(e * els[i].getAttribute('data-to')).toLocaleString() + els[i].getAttribute('data-u');
     if (k < 1) requestAnimationFrame(f);
+    else if (!s.minutes && els[0]) els[0].textContent = '<1 min';   // a very short session read "0 min"
   })(performance.now());
   if ((s.prs || []).length) setTimeout(confetti, 700);
 }

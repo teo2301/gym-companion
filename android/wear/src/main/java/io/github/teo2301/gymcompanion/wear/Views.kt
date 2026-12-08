@@ -19,17 +19,55 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
+/** "1 set" / "3 sets" */
+fun plural(n: Int, word: String) = "$n $word" + if (n == 1) "" else "s"
+
 object C {
-    val BG = Color.parseColor("#0C0E12")
-    val CARD = Color.parseColor("#1A1E25")
-    val CARD2 = Color.parseColor("#262B34")
-    val VOLT = Color.parseColor("#D7FF3E")
-    val VOLT_DIM = Color.parseColor("#2C3514")
+    // Surface + accent colours follow the phone's theme (sent inside the plan as "theme"); defaults = Volt.
+    var BG = Color.parseColor("#0C0E12"); private set
+    var CARD = Color.parseColor("#1A1E25"); private set
+    var CARD2 = Color.parseColor("#262B34"); private set
+    var VOLT = Color.parseColor("#D7FF3E"); private set
+    var VOLT_DIM = Color.parseColor("#2C3514"); private set      // accent mixed deep into black
+    var VOLT_INK = Color.parseColor("#3A4515"); private set      // secondary text on an accent background
+    var VOLT_EDGE = Color.parseColor("#9FC21C"); private set     // outline drawn in the accent
+    var ON_ACCENT = Color.parseColor("#0C0E12"); private set    // text/icons drawn on the accent
+    var ACCENT_TEXT = Color.parseColor("#63D7FF"); private set
     val DIM = Color.parseColor("#8D94A0")
     val DIM2 = Color.parseColor("#5D6470")
     val HR = Color.parseColor("#FF5A6E")
     val PR = Color.parseColor("#FFB020")
     val OK = Color.parseColor("#3EE08F")
+    private var applied = ""
+    var version = 0; private set          // bumps on every theme change so screens rebuild
+
+    private fun parse(v: String?, fallback: Int): Int =
+        if (v != null && Regex("^#[0-9a-fA-F]{6}$").matches(v)) Color.parseColor(v) else fallback
+    private fun mix(c: Int, to: Int, t: Float) = Color.rgb(
+        (Color.red(c) + (Color.red(to) - Color.red(c)) * t).toInt(),
+        (Color.green(c) + (Color.green(to) - Color.green(c)) * t).toInt(),
+        (Color.blue(c) + (Color.blue(to) - Color.blue(c)) * t).toInt())
+    fun withAlpha(c: Int, a: Int) = Color.argb(a, Color.red(c), Color.green(c), Color.blue(c))
+
+    /** Apply {accent, text, bg, card} hex colours from the phone. Returns true if anything changed. */
+    fun apply(t: org.json.JSONObject?): Boolean {
+        val key = t?.toString() ?: ""
+        if (key == applied) return false
+        applied = key; version++
+        val accent = parse(t?.optString("accent"), Color.parseColor("#D7FF3E"))
+        BG = parse(t?.optString("bg"), Color.parseColor("#0C0E12"))
+        val card = parse(t?.optString("card"), Color.parseColor("#181C23"))
+        CARD = mix(card, Color.WHITE, 0.02f)
+        CARD2 = mix(card, Color.WHITE, 0.08f)
+        VOLT = accent
+        VOLT_DIM = mix(accent, Color.BLACK, 0.80f)
+        VOLT_INK = mix(accent, Color.BLACK, 0.72f)
+        VOLT_EDGE = mix(accent, Color.BLACK, 0.25f)
+        val lum = (0.299 * Color.red(accent) + 0.587 * Color.green(accent) + 0.114 * Color.blue(accent)) / 255
+        ON_ACCENT = if (lum > 0.55) Color.parseColor("#0C0E12") else Color.WHITE
+        ACCENT_TEXT = parse(t?.optString("text"), Color.parseColor("#63D7FF"))
+        return true
+    }
 }
 
 /** Full-screen ring hugging the round display edge. [progress] 0..1 animates smoothly. */
@@ -196,7 +234,7 @@ class LifterView(ctx: Context) : View(ctx) {
         val skinD = if (ambient) Color.GRAY else Color.parseColor("#c98d62")
         val skinL = if (ambient) Color.WHITE else Color.parseColor("#f6cfa9")
         val hair = if (ambient) Color.GRAY else Color.parseColor("#2a2320")
-        val volt = if (ambient) Color.WHITE else Color.parseColor("#d7ff3e")
+        val volt = if (ambient) Color.WHITE else C.VOLT
         val ink = if (ambient) Color.GRAY else Color.parseColor("#0c0e12")
         val S = 26f + 17f * m
         val Wt = 19f + 3f * m
@@ -254,7 +292,7 @@ class LifterView(ctx: Context) : View(ctx) {
         path.lineTo(100f - Wt - 6f, 184f); path.close()
         fillP.color = volt
         c.drawPath(path, fillP); path.reset()
-        strokeP.color = Color.parseColor("#9fc21c"); strokeP.strokeWidth = 1.5f
+        strokeP.color = C.VOLT_EDGE; strokeP.strokeWidth = 1.5f
         c.drawLine(100f, 154f, 100f, 170f, strokeP)
 
         // arms (behind the torso edge)

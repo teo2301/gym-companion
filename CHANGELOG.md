@@ -3,6 +3,19 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.22 — 8 Dec 2026: coach, finer weights, Violet theme
+
+- **Coach (RPE):** rate each set 1-10 on the rest screen (or tap a logged set). An in-session tip suggests the next
+  set (heavier, more reps, or lighter) with a one-tap *Use* button. Next session's targets use the ratings:
+  easy -> two weight steps, normal -> one step, a grind -> repeat, missed reps at RPE 10 -> about 10% lighter,
+  easy but short on reps -> +2 reps. Unrated sets keep the old double progression. Ratings go into the CSV `rpe`
+  column and backups. The watch shows ratings ("@8") and a short tip; rating stays on the phone.
+- **Finer weights:** every exercise steps 0.5 kg (buttons, bezel and progression). Tap the kg / reps number to type
+  a value. A fast bezel spin on the watch jumps 2.5 kg and lands on 2.5 multiples.
+- **Violet theme.** The watch (1.23) follows the phone's theme and custom colours (sent with the plan).
+- Polish: level card, rest screen, list rings and chart grid follow the theme; singular/plural fixes on phone and
+  watch; "<1 min" for very short workouts.
+
 ## 1.21 — 28 Nov 2026: benchmarks for everyone, goals, help and the watch app
 
 - **Sex-aware strength benchmarks, goals, optional body fields, Bloom theme, in-app help** (see the

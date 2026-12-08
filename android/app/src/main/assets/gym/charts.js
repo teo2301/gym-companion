@@ -8,7 +8,10 @@
 (function () {
 'use strict';
 var NS = 'http://www.w3.org/2000/svg';
-var C = {get series() { return (getComputedStyle(document.documentElement).getPropertyValue('--volt').trim() || '#d7ff3e'); }, pr: '#ffb020', grid: '#2a303a', axis: '#5d6470', text: '#8d94a0', surface: '#181c23'};
+function cssVar(n, d) { return (getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d); }
+// series / grid / surface follow the theme; axis + text stay neutral grey
+var C = {get series() { return cssVar('--volt', '#d7ff3e'); }, pr: '#ffb020', get grid() { return cssVar('--line', '#2a303a'); },
+  axis: '#5d6470', text: '#8d94a0', get surface() { return cssVar('--card', '#181c23'); }};
 
 function el(tag, attrs, parent) {
   var n = document.createElementNS(NS, tag);
