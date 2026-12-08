@@ -465,6 +465,89 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.evaluate("closeSheet()"); page.wait_for_timeout(300)
     page.evaluate("GymBack()"); page.wait_for_timeout(300)
 
+    # ---- Wrap-up: home tile (above Progress), Week/Month/Year tabs, ‹ › browsing, table view, Back.
+    # Data is the five E2E Push sessions + the quick workout, spread over the last five weeks.
+    if page.evaluate("cur") == "prog":
+        page.evaluate("GymBack()"); page.wait_for_timeout(300)
+    page.wait_for_timeout(400)
+    if not page.evaluate("!!(window.Store && Store.wrap)"):
+        problems.append("Store.wrap is missing from the public build")
+    if not page.locator("#openWrap").is_visible():
+        problems.append("the Wrap-up tile is not visible on home")
+    else:
+        wt, pt = page.locator("#openWrap").bounding_box(), page.locator("#openProg").bounding_box()
+        if not wt or not pt or wt["y"] > pt["y"]:
+            problems.append(f"the Wrap-up tile should sit directly above Progress & charts: {wt} vs {pt}")
+        if "Wrap-up \u00b7 " not in page.inner_text("#openWrap"):
+            problems.append(f"the Wrap-up tile should read 'Wrap-up · <week>': {page.inner_text('#openWrap')!r}")
+        if not page.locator("#wrapNew").is_visible():
+            problems.append("the Wrap-up tile should show a 'New' dot until the Week tab is opened")
+    wkw = page.evaluate("Store.wrap('week', 0)")
+    if wkw.get("kind") != "week" or len(wkw.get("by_sub") or []) != 7 or not wkw.get("available") or wkw.get("start") >= wkw.get("end"):
+        problems.append(f"Store.wrap('week', 0) shape wrong: kind={wkw.get('kind')} start={wkw.get('start')} end={wkw.get('end')} available={wkw.get('available')}")
+    page.locator("#openWrap").scroll_into_view_if_needed(); page.click("#openWrap")
+    page.wait_for_selector("#wrap.on", timeout=5000)
+    page.wait_for_selector("#wrBody .pgcard", timeout=10000)
+    small_view = dict(page.viewport_size)
+    for kind, extra, banned in (("week", [], ["Lifts that went up", "Your year"]),
+                                ("month", ["Lifts that went up"], ["Your year"]),
+                                ("year", ["Lifts that went up", "Your year"], [])):
+        if kind != "week":
+            page.click(f'#wrKind [data-k="{kind}"]')
+        page.wait_for_function("document.body.innerText.indexOf('Focus for next %s') >= 0" % kind, timeout=10000)
+        page.wait_for_timeout(400)
+        txt = page.inner_text("#wrBody")
+        for s in ["What went well", "Personal records", "Your training", "Muscles worked"] + extra:
+            if s not in txt:
+                problems.append(f"{kind} wrap is missing {s!r}")
+        for s in banned:
+            if s in txt:
+                problems.append(f"{kind} wrap should not show {s!r}")
+        if not page.locator("#wrBody .wrins").count():
+            problems.append(f"{kind} wrap has no insights")
+        if not page.locator("#wr_chart svg, #wr_chart table").count():
+            problems.append(f"{kind} wrap has no training chart")
+        if not page.locator("#wrMap svg path.mreg").count():
+            problems.append(f"{kind} wrap has no muscle heat map")
+        # must fit the Fold cover screen: nothing sticks out past 360 px
+        page.set_viewport_size({"width": 360, "height": small_view["height"]}); page.wait_for_timeout(300)
+        over = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+        off = page.evaluate("""Array.from(document.querySelectorAll('#wrap .pgcard, #wrap .wrtiles > div, #wrap .wrnav')).filter(function (n) {
+            var r = n.getBoundingClientRect(); return r.right > window.innerWidth + 1 || r.left < -1; }).length""")
+        if over > 0 or off:
+            problems.append(f"{kind} wrap overflows at 360 px (scrollWidth +{over}, {off} blocks off-screen)")
+        page.set_viewport_size(small_view); page.wait_for_timeout(200)
+        page.screenshot(path=SHOTS / f"wrap_{kind}.png", full_page=True)
+        if tag == "webkit":
+            page.screenshot(path=SHOTS / f"wrap_webkit_{kind}.png", full_page=True)
+    # browse back and forth on the week tab (the fixture has workouts in earlier weeks), table view, Back
+    page.click('#wrKind [data-k="week"]')
+    page.wait_for_function("document.body.innerText.indexOf('Focus for next week') >= 0", timeout=10000)
+    page.wait_for_timeout(300)
+    if page.locator("#wrPrev").is_disabled():
+        problems.append("‹ should be enabled when earlier weeks have workouts")
+    if not page.locator("#wrNext").is_disabled():
+        problems.append("› should be disabled on the newest period")
+    lab0 = page.inner_text("#wrLabel")
+    page.click("#wrPrev")
+    page.wait_for_function("document.getElementById('wrLabel').textContent !== %r" % lab0, timeout=10000)
+    page.wait_for_timeout(400)
+    lab1 = page.inner_text("#wrLabel")
+    if lab1 == lab0 or page.locator("#wrNext").is_disabled():
+        problems.append(f"‹ did not move to an earlier period ({lab0!r} -> {lab1!r})")
+    page.click("#wrNext")
+    page.wait_for_function("document.getElementById('wrLabel').textContent === %r" % lab0, timeout=10000)
+    page.wait_for_timeout(300)
+    page.click("#wrTab"); page.wait_for_selector("#wr_chart table", timeout=3000)
+    if page.locator("#wr_chart tr").count() < 2:
+        problems.append("wrap training table view is empty")
+    page.click("#wrTab"); page.wait_for_timeout(200)
+    if not page.evaluate("GymBack()") or page.evaluate("cur") != "home":
+        problems.append("Back from Wrap-up did not return home")
+    page.wait_for_timeout(600)
+    if page.locator("#wrapNew").is_visible():
+        problems.append("the 'New' dot should clear after opening the Week tab")
+
     # ---- Workout quality: duration + density per timed workout, Table view, best-workouts ranking.
     # The five 60-min E2E Push sessions above are timed; the quick test workout (<10 min) is left out.
     if page.evaluate("cur") == "prog":

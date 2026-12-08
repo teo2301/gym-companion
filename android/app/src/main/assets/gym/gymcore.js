@@ -819,6 +819,362 @@ function progress(opts) {
     benchmarks: {sex: sex || 'unisex', source: sex === 'female' ? 'ExRx women 18-39 (estimate)' : 'men\'s 18-39 bodyweight table (estimate)'}};
 }
 
+/* ---------- Wrap-up (week / month / year) ----------
+ * One pure, deterministic summary for the Wrap-up screen. Every input (including `now`) arrives through
+ * opts so tools/test_wrap.js can pin the clock. Shapes mirror progress()/stats() so the screen can reuse
+ * their helpers: totals follow stats() (strength workouts only), groups/muscles follow progress() weeks.
+ * opts = {kind:'week'|'month'|'year', offset, now, sessions, bodyweights, custom, sex, bodyweight, seedBests}
+ * Periods are local time; weeks are Monday-based (weekStart). offset 0 = the last COMPLETE period.
+ * A year only counts as complete once its last workout exists; otherwise the wrap shows "YEAR so far".
+ */
+function wrap(opts) {
+  opts = opts || {};
+  var kind = opts.kind === 'month' || opts.kind === 'year' ? opts.kind : 'week';
+  var offset = clamp(num(opts.offset, 0), 0, 200);
+  var now = opts.now == null ? Date.now() : num(opts.now, Date.now());
+  var sessions = normalizeSessions(opts.sessions);
+  var custom = opts.custom, seed = opts.seedBests || {};
+  var sex = opts.sex === 'female' || opts.sex === 'male' ? opts.sex : null;
+  var bw = num(opts.bodyweight) > 0 ? num(opts.bodyweight) : (sex === 'female' ? 65 : 75);
+  var DAY = 86400000, st = stats(sessions), i, j, k, m, g, mm, n, name, gc;
+  var norm = kind === 'week' ? 'week' : kind;
+
+  function dayStart(ms) { var d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function dayEnd(ms) { var d = new Date(ms); d.setHours(23, 59, 59, 999); return d.getTime(); }
+  function shiftDays(ms, days) { var d = new Date(ms); d.setDate(d.getDate() + days); return d.getTime(); }
+  function ds(ms) { return dateStr(new Date(ms)); }
+  function isWorkoutSession(s) { return !SKIP_TITLES.test(s.title); }
+  function isStrengthSession(s) { return isWorkoutSession(s); }
+  function hasWorkouts(a, b) {
+    for (var q = 0; q < sessions.length; q++) {
+      var s = sessions[q];
+      if (s.start >= a && s.start <= b && isStrengthSession(s)) return true;
+    }
+    return false;
+  }
+  function weekLabel(a, b) {
+    var da = new Date(a), db = new Date(b);
+    var sameMonth = da.getMonth() === db.getMonth() && da.getFullYear() === db.getFullYear();
+    if (sameMonth) return da.getDate() + '\u2013' + db.getDate() + ' ' + MONTHS[db.getMonth()] + ' ' + db.getFullYear();
+    if (da.getFullYear() === db.getFullYear())
+      return da.getDate() + ' ' + MONTHS[da.getMonth()] + ' \u2013 ' + db.getDate() + ' ' + MONTHS[db.getMonth()] + ' ' + db.getFullYear();
+    return da.getDate() + ' ' + MONTHS[da.getMonth()] + ' ' + da.getFullYear() + ' \u2013 ' +
+      db.getDate() + ' ' + MONTHS[db.getMonth()] + ' ' + db.getFullYear();
+  }
+  /* The period `off` steps before the current one; {start,end} in ms (end = last ms of the last day). */
+  function periodFor(off) {
+    var start, end, partial = false, label;
+    if (kind === 'week') {
+      var mon = shiftDays(weekStart(now), -7 * (off + 1));
+      start = mon; end = dayEnd(shiftDays(mon, 6)); label = weekLabel(start, end);
+    } else if (kind === 'month') {
+      var base = new Date(now); base.setDate(1); base.setHours(0, 0, 0, 0);
+      var mo = new Date(base.getFullYear(), base.getMonth() - 1 - off, 1);
+      start = mo.getTime(); end = dayEnd(new Date(mo.getFullYear(), mo.getMonth() + 1, 0).getTime());
+      label = MONTHS[mo.getMonth()] + ' ' + mo.getFullYear();
+    } else {
+      var cy = new Date(now).getFullYear(), lastY = cy - 1;
+      var lastStart = new Date(lastY, 0, 1).getTime(), lastEnd = dayEnd(new Date(lastY, 11, 31).getTime());
+      if (off === 0 && !hasWorkouts(lastStart, lastEnd)) {      // no training yet last year -> the year so far
+        start = new Date(cy, 0, 1).getTime(); end = dayEnd(now); partial = true; label = cy + ' so far';
+      } else {
+        var yy = lastY - off;
+        start = new Date(yy, 0, 1).getTime(); end = dayEnd(new Date(yy, 11, 31).getTime()); label = String(yy);
+      }
+    }
+    return {start: start, end: end, partial: partial, label: label};
+  }
+
+  var P = periodFor(offset), PREV = periodFor(offset + 1);
+  var startStr = ds(P.start), endStr = ds(P.end);
+  function sumOf(L, key) { return L.reduce(function (a, w) { return a + num(w[key]); }, 0); }
+  function totalsFor(p) {
+    var a = ds(p.start), b = ds(p.end);
+    var L = st.workouts.filter(function (w) { return w.date >= a && w.date <= b; });
+    return {workouts: L.length, sets: sumOf(L, 'sets'), volume: rnd(sumOf(L, 'volume')), minutes: rnd(sumOf(L, 'minutes'))};
+  }
+
+  /* ---- totals (strength workouts via stats, cardio from every interval, like progress) */
+  var PW = st.workouts.filter(function (w) { return w.date >= startStr && w.date <= endStr; });
+  var totals = {workouts: PW.length, sets: rnd(sumOf(PW, 'sets')), reps: rnd(sumOf(PW, 'reps')),
+    volume: rnd(sumOf(PW, 'volume')), minutes: rnd(sumOf(PW, 'minutes')),
+    cardio_minutes: 0, cardio_km: 0, active_days: 0};
+  var cardioSec = 0, cardioKm = 0, days = {}, periodSessions = [];
+  for (i = 0; i < sessions.length; i++) {
+    var sess = sessions[i];
+    if (sess.start < P.start || sess.start > P.end) continue;
+    periodSessions.push(sess); days[sess.date_str] = 1;
+    for (name in sess.exercises) {
+      if (!has(sess.exercises, name)) continue;
+      var csets = asArray(sess.exercises[name]);
+      for (j = 0; j < csets.length; j++) {
+        var km = num(csets[j].distance_km), sec = num(csets[j].duration_seconds);
+        if (km > 0 || sec > 0) { cardioKm += km; cardioSec += sec; }
+      }
+    }
+  }
+  totals.cardio_minutes = rnd(cardioSec / 60);
+  totals.cardio_km = r1(cardioKm);
+  totals.active_days = keys(days).length;
+  var prevTotals = totalsFor(PREV);
+
+  /* ---- records, best session, exercise mix */
+  var prs = st.prs.filter(function (p) { return p.date >= startStr && p.date <= endStr; })
+    .map(function (p) { return {date: p.date, ex: p.ex, kind: p.kind, w: p.w, r: p.r, e1rm: p.e1rm}; });
+  var bestWorkout = null;
+  PW.forEach(function (w) {
+    if (!bestWorkout || w.volume > bestWorkout.volume) bestWorkout = {date: w.date, title: w.title, volume: w.volume, sets: w.sets};
+  });
+  var exSets = {};
+  for (i = 0; i < periodSessions.length; i++) {
+    var exs = periodSessions[i].exercises;
+    for (name in exs) {
+      if (!has(exs, name) || !isStrength(exs[name])) continue;
+      exSets[name] = (exSets[name] || 0) + workSets(exs[name]).length;
+    }
+  }
+  var topExercises = keys(exSets).map(function (nm) { return {name: nm, sets: exSets[nm]}; })
+    .sort(function (a, b) { return (b.sets - a.sets) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); })
+    .slice(0, 3);
+
+  /* ---- muscle-group credit + heat map (same rules as progress() weeks) */
+  var groups = {push: 0, pull: 0, legs: 0, core: 0}, muscles = {};
+  for (i = 0; i < periodSessions.length; i++) {
+    var pexs = periodSessions[i].exercises;
+    for (name in pexs) {
+      if (!has(pexs, name) || !isStrength(pexs[name])) continue;
+      mm = musclesFor(name, custom); n = workSets(pexs[name]).length;
+      for (k = 0; k < mm.primary.length; k++) { m = mm.primary[k]; muscles[m] = (muscles[m] || 0) + n; }
+      for (k = 0; k < mm.secondary.length; k++) { m = mm.secondary[k]; muscles[m] = (muscles[m] || 0) + n * 0.5; }
+      gc = groupCredit(mm);
+      for (g in gc) if (has(gc, g)) groups[g] += n * gc[g];
+    }
+  }
+  for (m in muscles) if (has(muscles, m)) muscles[m] = r1(muscles[m]);
+  for (g in groups) if (has(groups, g)) groups[g] = r1(groups[g]);
+
+  /* ---- level before/after + lifts that went up */
+  function levelAt(until) { return overall(muscleLevels(bestsUntil(sessions, until, seed), bw, custom, sex)).lv; }
+  var level = {start: levelAt(P.start - 1), end: levelAt(P.end)};
+  var liftsUp = [];
+  if (kind !== 'week') {
+    var before = bestsUntil(sessions, P.start - 1, seed), byEnd = bestsUntil(sessions, P.end, seed), firstIn = {};
+    periodSessions.slice().sort(function (a, b) { return a.start - b.start; }).forEach(function (ps) {
+      for (var nm in ps.exercises) {
+        if (!has(ps.exercises, nm) || has(firstIn, nm) || !isStrength(ps.exercises[nm])) continue;
+        firstIn[nm] = workSets(ps.exercises[nm]).reduce(function (a, x) { return Math.max(a, e1rm(setW(x), setR(x))); }, 0);
+      }
+    });
+    keys(byEnd).forEach(function (nm) {
+      // first time in this period (e.g. your first year): compare with the first session that had the lift
+      var f = before[nm] ? num(before[nm][0]) : num(firstIn[nm]), t = num(byEnd[nm][0]);
+      if (f > 0 && t > f + 1e-9) liftsUp.push({name: nm, from: r1(f), to: r1(t), gain: t - f});
+    });
+    liftsUp.sort(function (a, b) { return (b.gain - a.gain) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+    liftsUp = liftsUp.slice(0, 3).map(function (x) { return {name: x.name, from: x.from, to: x.to}; });
+  }
+
+  /* ---- sub-period bars: week -> 7 days, month -> 7-day chunks, year -> 12 months */
+  function bucket(label, a, b) {
+    var L = PW.filter(function (w) { return w.date >= a && w.date <= b; });
+    return {label: label, workouts: L.length, sets: rnd(sumOf(L, 'sets'))};
+  }
+  var bySub = [];
+  if (kind === 'week') {
+    var DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    for (i = 0; i < 7; i++) { var dstr = ds(shiftDays(P.start, i)); bySub.push(bucket(DOW[i], dstr, dstr)); }
+  } else if (kind === 'month') {
+    for (i = 0; i < 5; i++) {
+      var bs = shiftDays(P.start, i * 7);
+      if (bs > P.end) break;
+      var be = shiftDays(P.start, i * 7 + 6); if (be > P.end) be = P.end;
+      bySub.push(bucket(String(new Date(bs).getDate()), ds(bs), ds(be)));
+    }
+  } else {
+    var yNum = new Date(P.start).getFullYear();
+    for (i = 0; i < 12; i++) {
+      var ms = new Date(yNum, i, 1).getTime();
+      if (ms > P.end) break;
+      var me = new Date(yNum, i + 1, 0).getTime(); if (me > P.end) me = P.end;
+      bySub.push(bucket(MONTHS[i], ds(ms), ds(me)));
+    }
+  }
+
+  /* ---- streak (weekly), favourite weekday, average effort */
+  var streakWeeks = 0, wk = weekStart(P.end);
+  for (k = 0; k < 600; k++) {
+    var we = wk + 7 * DAY, hit = false;
+    for (i = 0; i < sessions.length; i++) {
+      if (sessions[i].start >= wk && sessions[i].start < we && isStrengthSession(sessions[i])) { hit = true; break; }
+    }
+    if (!hit) break;
+    streakWeeks++; wk = shiftDays(wk, -7);
+  }
+  var longest = 0, run = 0;
+  for (wk = weekStart(P.start); wk <= P.end; wk = shiftDays(wk, 7)) {
+    var wkEnd = shiftDays(wk, 7), got = false;
+    for (i = 0; i < sessions.length; i++)
+      if (sessions[i].start >= wk && sessions[i].start < wkEnd && isStrengthSession(sessions[i])) { got = true; break; }
+    run = got ? run + 1 : 0; if (run > longest) longest = run;
+  }
+  var favDay = null;
+  if (kind === 'year' && PW.length) {
+    var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], cnt = [0, 0, 0, 0, 0, 0, 0];
+    PW.forEach(function (w) { cnt[new Date(w.date + 'T12:00:00').getDay()]++; });
+    var bestIdx = -1, order = [1, 2, 3, 4, 5, 6, 0];
+    for (i = 0; i < order.length; i++) if (bestIdx < 0 || cnt[order[i]] > cnt[bestIdx]) bestIdx = order[i];
+    favDay = WD[bestIdx];
+  }
+  var rated = [];
+  for (i = 0; i < periodSessions.length; i++) {
+    var rexs = periodSessions[i].exercises;
+    for (name in rexs) {
+      if (!has(rexs, name) || !isStrength(rexs[name])) continue;
+      workSets(rexs[name]).forEach(function (x) { if (x.rpe != null && x.rpe !== '') rated.push(x); });
+    }
+  }
+  var rpeAvg = rpeOf(rated);
+
+  /* ---- insights: encouraging "what went well" + next-step "focus" */
+  var available = false;
+  for (i = 0; i < sessions.length; i++) if (sessions[i].start <= P.end) { available = true; break; }
+  var canOlder = false;
+  for (i = 0; i < sessions.length; i++) if (sessions[i].start < P.start && isStrengthSession(sessions[i])) { canOlder = true; break; }
+
+  var prev4 = [];
+  for (i = 1; i <= 4; i++) prev4.push(totalsFor(periodFor(offset + i)));
+  var avg4 = prev4.reduce(function (a, x) { return a + x.workouts; }, 0) / 4;
+  function f1(v) { return String(r1(v)); }
+  function pluralCount(c, one, many) { return c + ' ' + (c === 1 ? one : many); }
+  function insight(id, icon, title, text, data) { return {id: id, icon: icon, title: title, text: text, data: data || {}}; }
+
+  var good = [], improve = [];
+  // week: 'next week'; month/year: a weekly habit reads better than 'one leg day next year'
+  var nextW = kind === 'week' ? 'next week' : 'each week next ' + norm;
+  var thin = kind === 'week' ? (avg4 > 0 && totals.workouts < avg4 - 1) : (avg4 > 0 && totals.workouts < avg4 * 0.75);
+  if (available && totals.workouts === 0) {
+    if (totals.cardio_minutes >= 1)
+      good.push(insight('cardio', '🏃', 'Cardio', totals.cardio_minutes + ' minutes of cardio kept you moving.',
+        {minutes: totals.cardio_minutes, km: totals.cardio_km}));
+    improve.push(insight('restart', '🌱', 'A fresh start',
+      'A quiet ' + norm + ' \u2014 one short session next ' + norm + ' gets the ball rolling again.', {}));
+  } else if (available) {
+    /* -- what went well, in priority order, max 4 */
+    if (prs.length) {
+      var lead = prs.slice().sort(function (a, b) { return (num(b.e1rm) - num(a.e1rm)) || (a.ex < b.ex ? -1 : 1); })[0];
+      var leadTxt = lead.ex + ' ' + fmtKg(lead.w) + ' kg \u00d7 ' + lead.r;
+      good.push(insight('prs', '🏆', prs.length === 1 ? 'New record' : 'New records',
+        prs.length === 1 ? '1 new personal record \u2014 ' + leadTxt + '.' : pluralCount(prs.length, 'new personal record', 'new personal records') + ' \u2014 ' + leadTxt + ' led the way.',
+        {count: prs.length, best: lead}));
+    }
+    if (totals.workouts >= 1 && avg4 > 0 && !thin && totals.workouts >= avg4 - 0.5) {
+      good.push(insight('consistency', '📅', 'Consistency',
+        pluralCount(totals.workouts, 'workout', 'workouts') +
+          (totals.workouts > avg4 ? (avg4 >= 1 ? ', above your usual ' + f1(avg4) + '.' : ', well above your usual rhythm.')
+            : ', right on your usual rhythm.'),
+        {workouts: totals.workouts, usual: r1(avg4)}));
+    }
+    if (streakWeeks >= 3) {
+      good.push(insight('streak', '🔥', 'Streak',
+        pluralCount(streakWeeks, 'week', 'weeks') + ' in a row with training. That habit is paying off.', {weeks: streakWeeks}));
+    }
+    if (num(prevTotals.volume) > 0 && totals.volume >= num(prevTotals.volume) * 1.10) {
+      var pct = Math.round(100 * (totals.volume / num(prevTotals.volume) - 1));
+      good.push(insight('volume_up', '📈', 'More volume', 'Lifted ' + pct + '% more than last ' + norm + '.',
+        {volume: totals.volume, prev: prevTotals.volume, pct: pct}));
+    }
+    if (level.end > level.start) {
+      good.push(insight('level_up', '⭐', 'Level up', 'Level ' + level.start + ' \u2192 ' + level.end + '.', level));
+    }
+    var gTotal = groups.push + groups.pull + groups.legs;
+    if (gTotal > 0 && groups.legs >= 0.30 * gTotal && groups.push >= 0.20 * gTotal && groups.pull >= 0.20 * gTotal) {
+      good.push(insight('balanced', '⚖️', 'Balanced', 'Nicely balanced \u2014 push, pull and legs all got work.', {groups: groups}));
+    }
+    if (totals.cardio_minutes >= 30) {
+      good.push(insight('cardio', '🏃', 'Cardio too', totals.cardio_minutes + ' minutes of cardio on top of lifting.',
+        {minutes: totals.cardio_minutes, km: totals.cardio_km}));
+    }
+    if (!good.length && totals.workouts >= 1) {
+      good.push(insight('showed_up', '💪', 'You showed up',
+        'You trained ' + pluralCount(totals.workouts, 'time', 'times') + ' this ' + norm + ' \u2014 every session counts.', {workouts: totals.workouts}));
+    }
+    good = good.slice(0, 4);
+
+    /* -- focus for next period, in priority order, max 3 */
+    if (thin) {
+      improve.push(insight('frequency', '🎯', 'A steady rhythm',
+        'A lighter ' + norm + '. Aim for ' + Math.max(1, Math.round(avg4)) + ' sessions next ' + norm + ' to get back to your rhythm.',
+        {workouts: totals.workouts, usual: r1(avg4)}));
+    }
+    if (gTotal >= 6 && groups.legs < 0.25 * gTotal) {
+      improve.push(insight('legs', '🦵', 'Leg day',
+        'Legs got ' + Math.round(groups.legs) + ' of ' + Math.round(gTotal) + ' sets. One leg day ' + nextW + ' would even things out.',
+        {legs: groups.legs, total: gTotal}));
+    }
+    if (Math.max(groups.push, groups.pull) >= 10 && (groups.pull < 0.7 * groups.push || groups.push < 0.7 * groups.pull)) {
+      improve.push(insight('pull_push', '🔁', 'Push / pull',
+        groups.push > groups.pull
+          ? 'Pulling ' + Math.round(groups.pull) + ' sets vs pushing ' + Math.round(groups.push) + ' \u2014 add a row or pull-up ' + nextW + ' to balance your shoulders.'
+          : 'Pushing ' + Math.round(groups.push) + ' sets vs pulling ' + Math.round(groups.pull) + ' \u2014 add an overhead press or push-ups ' + nextW + ' to balance your shoulders.',
+        {push: groups.push, pull: groups.pull}));
+    }
+    /* stalled lift: >=3 sessions in the last 4 weeks to the period end, no e1RM above the earlier best */
+    var wFrom = P.end - 28 * DAY, stalledBy = {};
+    for (i = 0; i < sessions.length; i++) {
+      var ssess = sessions[i];
+      if (ssess.start < wFrom || ssess.start > P.end) continue;
+      for (name in ssess.exercises) {
+        if (!has(ssess.exercises, name) || !isStrength(ssess.exercises[name])) continue;
+        var rec = stalledBy[name] || (stalledBy[name] = {sessions: 0, best: 0, top_w: 0});
+        rec.sessions++;
+        var ws = workSets(ssess.exercises[name]);
+        for (j = 0; j < ws.length; j++) {
+          rec.best = Math.max(rec.best, e1rm(setW(ws[j]), setR(ws[j])));
+          rec.top_w = Math.max(rec.top_w, setW(ws[j]));
+        }
+      }
+    }
+    var beforeWin = bestsUntil(sessions, wFrom - 1, seed), stalled = null;
+    keys(stalledBy).forEach(function (nm) {
+      var r = stalledBy[nm], prior = beforeWin[nm] ? num(beforeWin[nm][0]) : 0;
+      if (r.sessions < 3 || prior <= 0 || r.best > prior + 1e-9) return;
+      if (!stalled || r.sessions > stalled.sessions || (r.sessions === stalled.sessions && nm < stalled.name))
+        stalled = {name: nm, sessions: r.sessions, best: prior, top_w: r.top_w};
+    });
+    if (stalled) {
+      improve.push(insight('stalled', '⏸️', 'A nudge',
+        stalled.name + ' has held around ' + f1(stalled.top_w > 0 ? stalled.top_w : stalled.best) +
+          ' kg. Try one more rep at the same weight before going heavier.',
+        {name: stalled.name, weight: r1(stalled.top_w), e1rm: r1(stalled.best)}));
+    }
+    var allLevels = muscleLevels(bestsUntil(sessions, null, seed), bw, custom, sex), weakest = null;
+    keys(allLevels).forEach(function (nm) { if (weakest === null || allLevels[nm].score < allLevels[weakest].score) weakest = nm; });
+    if (weakest && !(num(muscles[weakest]) > 0)) {
+      var wname = String(MUSCLES[weakest] || weakest).toLowerCase(), isPl = /s$/.test(wname);
+      improve.push(insight('weakest', '🧩', 'Biggest opportunity',
+        'Your ' + wname + (isPl ? ' are' : ' is') + ' your biggest opportunity \u2014 a couple of sets ' + nextW + ' will move ' + (isPl ? 'them' : 'it') + ' up.',
+        {muscle: weakest}));
+    }
+    if (rpeAvg !== null && rpeAvg >= 9) {
+      improve.push(insight('recovery', '😮‍💨', 'Recovery',
+        'Sessions felt very hard (RPE ' + fmtKg(rpeAvg) + ' avg). ' + (kind === 'week' ? 'A slightly easier week' : 'An easier week or two') + ' can help you come back stronger.',
+        {rpe: rpeAvg}));
+    }
+    if (!improve.length) {
+      improve.push(insight('none', '✅', 'All good', 'Nothing to fix \u2014 keep doing exactly what you\u2019re doing.', {}));
+    }
+    improve = improve.slice(0, 3);
+  }
+
+  return {kind: kind, offset: offset, partial: P.partial, start: startStr, end: endStr, label: P.label,
+    available: available, canOlder: canOlder,
+    totals: totals, prev: prevTotals,
+    prs: prs, best_workout: bestWorkout, top_exercises: topExercises,
+    groups: groups, muscles: muscles, level: level, lifts_up: liftsUp, by_sub: bySub,
+    streak_weeks: streakWeeks, longest_streak_weeks: longest, fav_day: favDay, rpe_avg: rpeAvg,
+    good: good, improve: improve};
+}
+
 /* ---------- history + plan ---------- */
 
 function exerciseHistory(name, ctx) {
@@ -1236,7 +1592,7 @@ global.GymCore = {
   presets: function () { return PRESET_NAMES.slice(); },
   rateLift: rateLift, score: score, muscleLevels: muscleLevels, overall: overall, progress: progress,
   bodyWeek: bodyWeek, weekStats: weekStats, history: exerciseHistory, buildPlan: buildPlan,
-  summary: summary, newExercise: newExercise, applyOp: applyOp, stats: stats,
+  summary: summary, newExercise: newExercise, applyOp: applyOp, stats: stats, wrap: wrap,
   isCardio: isCardio, cardioEntry: cardioEntry, cardioSummary: cardioSummary,
   csvRows: csvRows, csv: csv, normalizeSession: normalizeSession, normalizeSessions: normalizeSessions
 };

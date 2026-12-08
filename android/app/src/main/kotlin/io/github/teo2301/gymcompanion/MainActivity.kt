@@ -139,6 +139,8 @@ class MainActivity : ComponentActivity() {
         }
 
 
+        // Debug builds only: lets Chrome DevTools / Playwright attach for emulator testing (never in release).
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true)
         installBackHandler()
         if (savedInstanceState == null) webView.loadUrl(START_URL) else webView.restoreState(savedInstanceState)
     }

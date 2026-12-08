@@ -691,6 +691,7 @@ window.GymBack = function () {
   if (on('sheet') && window.closeSheet) { closeSheet(); return true; }
   if (on('lvup')) { q('lvup').classList.remove('on'); return true; }
   if (on('prog')) { leave(); return true; }
+  if (on('wrap')) { window.show('home'); if (typeof window.render === 'function') window.render(); return true; }   // Wrap-up -> Home
   if (on('me') && window.GymProfile) { GymProfile.close(); return true; }
   if (on('done') && q('homeBtn')) { q('homeBtn').click(); return true; }
   return false;

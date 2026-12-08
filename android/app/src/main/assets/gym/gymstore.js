@@ -358,6 +358,16 @@ function makePublic(c) {
     }).then(function () { return refreshCache(c); }).then(function () { return {ok: true}; });
   };
 
+  /* ---------- Wrap-up screen (week / month / year). Public only: the wrap needs every session on
+   * this device, which the server build reads through gym_api.py instead (no changes there). */
+  store.wrap = function (kind, offset) {
+    return Promise.all([refreshCache(c), kvGet('bwLog')]).then(function (v) {
+      return core().wrap({kind: kind, offset: num(offset, 0), now: Date.now(), sessions: c.sessions,
+        bodyweights: asArray(v[1]), custom: c.custom, sex: c.sex, bodyweight: c.bodyweight,
+        seedBests: c.seedBests});
+    });
+  };
+
   /* ---------- past workouts: list, open, edit, delete (all on-device) */
   function workoutJson(raw) {
     var n = core().normalizeSession(raw), exs = [], vol = 0, sets = 0;
@@ -717,6 +727,8 @@ function makePrivate(opts) {
   function rget(path) { return fetchJson(base + path, opts.token ? {headers: hdr()} : undefined); }
   function rpost(path, obj) { return fetchJson(base + path, {method: 'POST', headers: hdr({'Content-Type': 'application/json'}), body: JSON.stringify(obj || {})}); }
   var store = {mode: 'private', remote: !!opts.token, saveFile: saveFile, pickFile: pickFile};
+  /* No store.wrap here on purpose: the wrap needs every session locally and the server build keeps them
+   * server-side, so the home tile hides itself when Store.wrap is missing (see wrap.js). */
   store.get = function (k) { return opts.local ? opts.local.get(k) : Promise.resolve(lsGet(LS_KEYS[k] || ('gym' + k))); };
   store.set = function (k, v) { if (opts.local) return opts.local.set(k, v); lsSet(LS_KEYS[k] || ('gym' + k), v); return Promise.resolve(v); };
   store.settings = function () {

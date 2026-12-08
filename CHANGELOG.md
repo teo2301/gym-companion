@@ -3,6 +3,19 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.23 — 8 Dec 2026: wrap-ups
+
+- **Wrap-ups (week / month / year).** A "🎁 Wrap-up" tile on home (with a "New" dot until you open it) leads to
+  a Wrap-up screen with Week / Month / Year tabs for the last complete period, and ‹ › to browse back.
+  Each wrap shows workouts, sets, volume and time with ▲/▼ against the previous period, **What went well**
+  (PRs, consistency, streaks, more volume, level up, push/pull/legs balance, cardio) and **Focus for next
+  week/month/year** (a steadier rhythm, leg day, push/pull balance, a stalled lift, your weakest muscle,
+  recovery) — always phrased as a next step. Below: the PR list, workouts per day/week/month (with a Table
+  view), the muscle heat map, and for month/year the lifts that went up; the year wrap adds your favourite
+  day, longest streak and level change. Everything stays on the device; the year shows "2026 so far" until
+  it is complete.
+- Fix: an empty orange toast bubble could stay visible at the top of the screen on phones with a tall status bar.
+
 ## 1.22 — 8 Dec 2026: coach, finer weights, Violet theme
 
 - **Coach (RPE):** rate each set 1-10 on the rest screen (or tap a logged set). An in-session tip suggests the next

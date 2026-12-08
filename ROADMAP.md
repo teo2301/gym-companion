@@ -27,5 +27,8 @@ Goal: the best free progress tracking of any gym app. Each item ships on its own
 - [ ] **Share a chart to Friends.** From any exercise detail or the Progress tiles: "Share" renders a
       card image (canvas, same chart + headline numbers) and opens the Friends post sheet with it as the
       photo. Only when the user has joined Friends.
-- [ ] **Monthly report card.** On the 1st of a month (or from Progress), a summary sheet of last
-      month: workouts, volume, PRs, level change, most-improved lift, top muscle; shareable like above.
+- [x] **Wrap-ups (week / month / year).** A home "🎁 Wrap-up" tile opens a screen with Week / Month /
+      Year tabs for the last *complete* period (‹ › brows back): workouts, sets, volume and time with
+      ▲/▼ vs the previous period, "What went well" and "Focus for next week/month/year" insights
+      (PRs, consistency, streak, legs/push-pull balance, stalled lift, cardio, recovery), the PR list,
+      workouts per day/week/month, the muscle heat map and, for month/year, the lifts that went up.
