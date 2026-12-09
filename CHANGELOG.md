@@ -3,6 +3,12 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.25 — 9 Dec 2026: ramp-aware set tips
+
+- **Coach tip mid-ramp.** When the next planned set is heavier (a ramp), the tip after rating a set follows the plan:
+  easy/normal → no tip; RPE 8.5–9 → go halfway to the next planned weight; RPE ≥ 9.5 → stay at the current weight.
+  Previously an easy 40 kg set in a 40/50/60 ramp suggested "try 41 kg" (below the planned 50). Phone + watch.
+
 ## 1.24 — 9 Dec 2026: ready to go up + ramp sets
 
 - **Ready to go up.** Every wrap-up (week / month / year) has a card listing the lifts the coach would add weight to

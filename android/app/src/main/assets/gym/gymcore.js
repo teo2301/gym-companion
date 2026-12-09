@@ -364,6 +364,15 @@ function coachTip(ex, setIndex, rpe) {
   var tg = asArray(ex.target), t = tg[Math.min(setIndex, tg.length - 1)] || {w: d.w, r: d.r};
   var step = num(ex.step) || 0.5, w = num(d.w), r = num(d.r), want = num(t.r) || r;
   var low = COMPOUND.test(String(ex.name || '')) ? 6 : 8, nw;
+  // mid-ramp (the next planned set is heavier): follow the plan, only soften the jump when it got hard
+  var nx = tg[setIndex + 1], nxW = nx ? num(nx.w) : 0;
+  if (w > 0 && nxW > w) {
+    if (rpe >= 9.5) return {text: 'Very tough \u00b7 stay at ' + fmtKg(w) + ' kg next set', short: 'Tough \u00b7 stay ' + fmtKg(w) + ' kg', w: w, r: num(nx.r) || r};
+    nw = roundTo(w + (nxW - w) / 2, step);
+    if (rpe >= 8.5 && nw > w && nw < nxW)
+      return {text: 'Getting tough \u00b7 go to ' + fmtKg(nw) + ' kg, not ' + fmtKg(nxW), short: 'Tough \u00b7 ' + fmtKg(nw) + ' kg next', w: nw, r: num(nx.r) || r};
+    return null;
+  }
   if (w > 0 && r >= want && rpe <= 6) return {text: 'Felt easy · try ' + fmtKg(r2(w + 2 * step)) + ' kg next set', short: 'Easy · try ' + fmtKg(r2(w + 2 * step)) + ' kg', w: r2(w + 2 * step), r: r};
   if (w > 0 && rpe >= 9.5 && r < Math.min(want, low) && dropTo(w, step) > 0) {
     nw = dropTo(w, step);

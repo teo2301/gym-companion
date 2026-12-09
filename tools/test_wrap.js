@@ -456,6 +456,19 @@ SCENARIOS.forEach(function (s) {
 });
 ok(readyTexts > CARD_COPY.length, 'r: scanned ready rows from real scenarios (' + readyTexts + ')');
 
+/* t1-t4: in-set coach tip on a ramp plan follows the plan (never suggests less than the planned next weight) */
+{
+  const rex = () => ({name: BENCH_NAME, step: 0.5, target: [{w: 40, r: 12}, {w: 50, r: 10}, {w: 60, r: 8}],
+    done: [{w: 40, r: 12}, {w: 50, r: 10}, {w: 60, r: 8}]});
+  eq(G.coachTip(rex(), 0, 5), null, 't1: easy ramp set -> follow the plan (no "try 41 kg")');
+  eq(G.coachTip(rex(), 1, 9).w, 55, 't2: tough mid-ramp -> halfway to the next planned weight');
+  eq(G.coachTip(rex(), 1, 10).w, 50, 't3: very tough mid-ramp -> stay');
+  const st = {name: BENCH_NAME, step: 0.5, target: [{w: 60, r: 8}, {w: 60, r: 8}], done: [{w: 60, r: 8}]};
+  eq(G.coachTip(st, 0, 5).w, 61, 't4: straight sets unchanged (easy -> +2 steps)');
+  [[0, 9], [1, 9], [1, 10]].forEach(([k, r]) => { const t = G.coachTip(rex(), k, r);
+    ok(!BANNED.test(t.text) && !BANNED.test(t.short), 't: no blame words: ' + t.text); });
+}
+
 /* ---------- review-friendly summary ---------- */
 console.log('wrap: ' + a.label + ' \u00b7 ' + a.totals.workouts + ' workouts, ' + a.totals.sets + ' sets, ' +
   a.totals.volume + ' kg \u00b7 good=[' + ids(a.good).join(',') + '] focus=[' + ids(a.improve).join(',') + ']');
