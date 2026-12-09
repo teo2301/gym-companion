@@ -33,6 +33,12 @@ class WatchOpsTest {
         assertNull(WatchOps.clean(op("id" to "s", "op" to "start", "t" to now, "routine" to "Legs", "exercises" to JSONArray()), now))
         assertNull(WatchOps.clean(op("id" to "s", "op" to "start", "t" to now, "routine" to "Legs", "exercises" to JSONArray().put("junk")), now))
     }
+    @Test fun rateTakesNumberButNeverATip() {
+        val c = WatchOps.clean(op("id" to "r", "op" to "rate", "t" to now, "ex" to 1, "i" to 2, "rpe" to 8.0, "tip" to "<b>x</b>"), now)!!
+        assertEquals(8.0, c.getDouble("rpe"), 0.0); assertEquals(2, c.getInt("i")); assertFalse(c.has("tip"))
+        assertNull(WatchOps.clean(op("id" to "r", "op" to "rate", "t" to now, "ex" to 1, "i" to 2, "rpe" to 11.0), now))
+        assertNull(WatchOps.clean(op("id" to "r", "op" to "rate", "t" to now, "ex" to 1, "rpe" to 8.0), now))   // missing i
+    }
     @Test fun ordersByTimeThenId() {
         val list = listOf(op("id" to "b", "t" to 5), op("id" to "a", "t" to 5), op("id" to "z", "t" to 1)).sortedWith(WatchOps.order)
         assertEquals(listOf("z", "a", "b"), list.map { it.getString("id") })

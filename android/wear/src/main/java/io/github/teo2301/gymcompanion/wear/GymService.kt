@@ -35,6 +35,7 @@ class GymService : Service(), SensorEventListener {
     private var lastBpm = 0
     private var lastSentBpm = 0L
     private var armedFor = 0L
+    private var endedAt = 0L
 
     private val restDone = Runnable {
         val v = getSystemService(Vibrator::class.java)
@@ -42,6 +43,15 @@ class GymService : Service(), SensorEventListener {
     }
 
     private val onChange: () -> Unit = { check() }
+
+    /** While actions wait for the phone, nudge it every 20 s (see Store.nudge) and re-read what it published. */
+    private val nudger = object : Runnable {
+        override fun run() {
+            if (Store.pending() > 0) Store.resend()
+            check()
+            ui.postDelayed(this, NUDGE_MS)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -52,6 +62,7 @@ class GymService : Service(), SensorEventListener {
         startSensors()
         Store.listen(onChange)
         Store.startLoop()
+        ui.removeCallbacks(nudger); ui.postDelayed(nudger, NUDGE_MS)
         check()
         return START_STICKY
     }
@@ -59,7 +70,15 @@ class GymService : Service(), SensorEventListener {
     /** Re-arm the rest buzz; stop when the workout is over. */
     private fun check() {
         val s = Store.session
-        if (s == null || s.optBoolean("finished")) { stopSelf(); return }
+        if (s == null || s.optBoolean("finished")) {
+            // stay up until the phone has the finish/discard too, so the nudges keep going
+            // (capped at 15 min: the queue itself is kept and goes out the next time the app opens)
+            if (endedAt == 0L) endedAt = System.currentTimeMillis()
+            if (Store.pending() == 0 || System.currentTimeMillis() - endedAt > 15 * 60_000L) stopSelf()
+            else { ui.removeCallbacks(restDone); armedFor = 0L; sensors?.unregisterListener(this); sensors = null }
+            return
+        }
+        endedAt = 0L
         val until = if (s.isNull("rest_until")) 0L else s.getLong("rest_until")
         if (until != armedFor) {
             ui.removeCallbacks(restDone); armedFor = until
@@ -117,6 +136,7 @@ class GymService : Service(), SensorEventListener {
 
     companion object {
         const val CH = "workout"
+        const val NUDGE_MS = 20_000L
         fun hrPermission() =
             if (Build.VERSION.SDK_INT >= 36) "android.permission.health.READ_HEART_RATE" else Manifest.permission.BODY_SENSORS
         fun start(ctx: Context) = ctx.startForegroundService(Intent(ctx, GymService::class.java))

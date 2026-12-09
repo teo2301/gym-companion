@@ -25,6 +25,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
@@ -243,7 +244,50 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun mode(): String = "public"
+
+        /** Workout share card (PNG, base64): Android share menu (Instagram, Strava, WhatsApp...). */
+        @JavascriptInterface
+        fun shareImage(base64: String, fileName: String): Boolean {
+            val f = writeShareImage(base64, safeFileName(fileName)) ?: return false
+            runOnUiThread {
+                try {
+                    val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.share", f)
+                    val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    startActivity(Intent.createChooser(send, "Share workout").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                } catch (e: Exception) { }
+            }
+            return true
+        }
+
+        /** Workout share card into the gallery (Pictures/Gym Companion). Android 10+ only (no permission needed). */
+        @JavascriptInterface
+        fun saveImage(base64: String, fileName: String): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+            return try {
+                val bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT)
+                if (bytes.size > MAX_IMAGE) return false
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, safeFileName(fileName))
+                    put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Gym Companion")
+                }
+                val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+                val out = contentResolver.openOutputStream(uri) ?: run { contentResolver.delete(uri, null, null); return false }
+                out.use { it.write(bytes) }
+                true
+            } catch (e: Exception) { false }
+        }
     }
+
+    /** Decode into cache/share/ (cleared each time, so old cards don't pile up). */
+    private fun writeShareImage(base64: String, fileName: String): File? = try {
+        val bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT)
+        if (bytes.size > MAX_IMAGE) null else {
+            val dir = File(cacheDir, "share").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+            File(dir, fileName).apply { writeBytes(bytes) }
+        }
+    } catch (e: Exception) { null }
 
     companion object {
         /** The visible activity, if any (the watch listener pokes it instead of starting a background page). */
@@ -258,6 +302,7 @@ class MainActivity : ComponentActivity() {
   return false;
 })()"""
         const val ASSET_HOST = WebViewAssetLoader.DEFAULT_DOMAIN
+        private const val MAX_IMAGE = 15 * 1024 * 1024
         const val START_URL = "https://$ASSET_HOST/assets/gym/index.html"
     }
 }

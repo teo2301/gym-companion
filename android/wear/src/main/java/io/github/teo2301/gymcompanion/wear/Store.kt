@@ -127,6 +127,8 @@ object Store {
     fun finish() = act(JSONObject().put("op", "finish"))
     fun close() = act(JSONObject().put("op", "close"))
     fun discard() = act(JSONObject().put("op", "discard"))
+    /** How hard set [i] of exercise [ex] felt (RPE 1-10). The phone adds the coach tip when it applies it. */
+    fun rate(ex: Int, i: Int, rpe: Double) = act(JSONObject().put("op", "rate").put("ex", ex).put("i", i).put("rpe", rpe))
     fun warm(ex: Int, i: Int) = act(JSONObject().put("op", "warm").put("ex", ex).put("i", i))
     fun heartRate(bpm: Int) = act(JSONObject().put("op", "hr").put("bpm", bpm))
 
@@ -188,6 +190,10 @@ object Store {
                 s.put("current", i).put("rest_until", JSONObject.NULL)
             }
             "select" -> if (ex != null) s.put("current", i)
+            "rate" -> if (ex != null) {
+                val d = ex.getJSONArray("done").optJSONObject(op.getInt("i"))
+                d?.put("rpe", (Math.round(op.getDouble("rpe").coerceIn(1.0, 10.0) * 2) / 2.0))
+            }
             "warm" -> if (ex != null) {
                 val k = op.getInt("i")
                 val wd = ex.optJSONArray("warm_done") ?: JSONArray().also { ex.put("warm_done", it) }
@@ -349,10 +355,27 @@ object Store {
     /** True when the phone is on the network (so pending work means "phone app not running"). */
     fun phoneReachable(): Boolean = phoneNear
 
-    /** Push the queue again and re-read the phone's state (the "N waiting" chip). */
-    fun resend() { flush(); checkPhone(); readAll(); changed() }
+    /** Push the queue again, nudge the phone and re-read its state (the "N waiting" chip). */
+    fun resend() { flush(); nudge(); checkPhone(); readAll(); changed() }
+
+    /**
+     * Ask the phone to re-read every action still waiting and apply them. Re-putting an unchanged data item
+     * does not wake the phone again, so when its background sync was killed (or failed) the queue would sit
+     * there until the phone app is opened. A message always wakes the phone's listener; replays are harmless
+     * because the phone ignores op ids it has already applied. Only goes out while something is pending.
+     */
+    fun nudge() {
+        if (!::app.isInitialized || pending() == 0) return
+        try {
+            Wearable.getNodeClient(app).connectedNodes.addOnSuccessListener { nodes ->
+                val near = nodes.isNotEmpty()
+                ui.post { if (near != phoneNear) { phoneNear = near; recomputeSync(); changed() } }
+                for (n in nodes) Wearable.getMessageClient(app).sendMessage(n.id, "/gym/nudge", ByteArray(0))
+            }
+        } catch (e: Exception) { }
+    }
 
     /** Called when a screen or the workout service starts: resend the queue and pick up what the phone sent. */
-    fun startLoop() { flush(); checkPhone(); readAll() }
+    fun startLoop() { flush(); nudge(); checkPhone(); readAll() }
     fun stopLoop() { }
 }

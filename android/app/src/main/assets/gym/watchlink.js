@@ -82,6 +82,23 @@ function publishPlan(s) {
   });
 }
 
+/* A rating from the watch carries only the number: once it is applied, add the coach tip the phone screen would
+   give (same GymCore.coachTip + "more sets coming" rule as rate() in index.html) as a follow-up rate op. */
+function tipsFor(s, ops) {
+  var rates = ops.filter(function (o) { return o.op === 'rate'; });
+  if (!rates.length || !g.GymCore || !g.GymCore.coachTip) return Promise.resolve();
+  return s.live(-1).then(function (st) {
+    var ses = st && st.session, last = rates[rates.length - 1];
+    if (!ses || ses.finished) return;
+    var ex = (ses.exercises || [])[last.ex], d = ex && (ex.done || [])[last.i];
+    if (!d || d.rpe == null) return;
+    var more = last.ex === ses.current && ex.done.length < (ex.target || []).length && last.i === ex.done.length - 1;
+    var tip = more ? g.GymCore.coachTip(ex, last.i, d.rpe) : null;
+    if (!tip) return;
+    return s.op({ops: [{id: last.id + '-tip', op: 'rate', t: last.t, ex: last.ex, i: last.i, rpe: d.rpe, tip: tip.short}]});
+  }).catch(function () {});
+}
+
 function sync() {
   var s = S();
   if (!s || !s.live) return Promise.resolve();
@@ -92,7 +109,8 @@ function sync() {
   ops.sort(byTime);
   var failed = false;
   var applied = ops.length
-    ? s.op({ops: ops}).then(function () { return ops.map(function (o) { return o.id; }); }, function () { failed = true; return []; })
+    ? s.op({ops: ops}).then(function () { return tipsFor(s, ops); })
+        .then(function () { return ops.map(function (o) { return o.id; }); }, function () { failed = true; return []; })
     : Promise.resolve([]);
   return applied.then(function (ids) {
     // live first, then the ack: the watch adopts the phone's state when the queue is empty

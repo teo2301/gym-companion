@@ -299,6 +299,15 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
 .seg{display:inline-flex;background:var(--card);border-radius:999px;padding:3px}
 .seg button{font-size:12px;font-weight:700;padding:6px 11px;border-radius:999px;color:var(--dim);transition:all .25s var(--ease)}
 .seg button.on{background:var(--volt);color:#0c0e12}
+.cardprev{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:18px;background:var(--card);margin:10px 0 12px}
+.cardprev.busy{opacity:.4}
+.setedit{display:flex;gap:12px;margin:10px 0 4px}
+.setedit .row{gap:4px!important}
+.setedit .stp{flex:1}
+.setedit .row{display:flex;align-items:center;gap:6px}
+.setedit .row button{flex:0 0 36px;width:36px;height:44px;border-radius:12px;background:var(--card2);font-size:20px;font-weight:700;color:var(--text)}
+.setedit .row input.txt{flex:1;min-width:0;width:auto;margin:0;padding:8px 2px;text-align:center!important;-moz-appearance:textfield;font-size:19px;font-weight:750;height:44px}
+.setedit input::-webkit-outer-spin-button,.setedit input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .mini{font-size:13px;font-weight:700;color:var(--accent-text);padding:6px 4px}
 .chips{display:flex;flex-wrap:wrap;margin-top:10px}
 .chip{font-size:11.5px;font-weight:700;border-radius:999px;padding:4px 9px;margin:0 5px 5px 0;background:rgba(var(--volt-rgb),.14);color:var(--accent-text)}
@@ -482,6 +491,7 @@ textarea.txt{min-height:96px;resize:none}
   <div id="sPrs" style="text-align:left;margin-top:16px"></div>
   <div id="sBenefits"></div>
   <div class="tools" style="max-width:380px;margin:16px auto 0"><button id="summaryBackup">↓ Back up</button><button id="summaryCsv">↓ CSV</button></div>
+  <button class="finish" id="doneCard">📤 Share workout</button>
   <button class="finish" id="doneShare" style="display:none">📸 Share with friends</button>
   <button class="finish" id="doneEdit">✎ Edit this workout</button>
   <button class="finish" id="homeBtn" style="background:var(--volt);color:#0c0e12">Done</button>
@@ -528,6 +538,7 @@ textarea.txt{min-height:96px;resize:none}
 <script src="profile.js"></script>
 <script src="cardio.js"></script>
 <script src="watchlink.js"></script>
+<script src="sharecard.js"></script>
 
 <script>
 'use strict';
@@ -953,6 +964,7 @@ function workoutEditor(id, opts) {
     function newInterval(prev) { return {w: 0, r: 0, type: 'cardio', mode: (prev && prev.mode) || 'run', sec: 0, km: 0, kmh: (prev && prev.kmh) || 0, kcal: 0}; }
     openSheet('<h2 style="margin:0 0 2px;font-size:24px">' + (isNew ? 'Add workout' : ro ? 'Workout' : 'Edit workout') + '</h2>' +
       '<p class="sub" style="margin-bottom:12px" id="weWhen">' + esc(wDay(w)) + (!isNew && w.duration_min ? ' \u00b7 ' + w.duration_min + ' min' : '') + '</p>' +
+      (isNew ? '' : '<div class="tools" style="margin:0 -4px 12px"><button id="weShare">\ud83d\udce4 Share workout</button></div>') +
       (ro ? '<p class="wro">This workout comes from your server\u2019s imported history, so it\u2019s read-only here.</p>' + (w.note ? '<p class="wro">' + esc(w.note) + '</p>' : '')
           : '<input class="txt" id="weTitle" value="' + esc(w.title) + '" placeholder="Workout name (e.g. Push)" autocomplete="off">' +
             '<div class="wmeta">' + (isNew ? '<label>Start time<input class="txt num" id="weTime" type="time" value="' + t0 + '"></label>' : '') +
@@ -991,6 +1003,7 @@ function workoutEditor(id, opts) {
       }).join('') || '<p class="wro">' + (isNew ? 'Add the exercises you did below (search), then their sets.' : 'No sets left \u2014 add an exercise, or delete the workout.') + '</p>';
     }
     draw();
+    if ($('weShare')) $('weShare').onclick = function () { buzz(); shareCard(w); };
     if (window.Cardio && !isNew) $('wBenefits').innerHTML = Cardio.card(Cardio.analyze({exercises: w.exercises, minutes: w.duration_min, prs: []}, Cardio.ctx()));
     if (ro) return;
     $('wBody').oninput = function (e) {
@@ -1070,6 +1083,50 @@ function afterWorkoutChange() {
   if (window.Social && Social.joined()) setTimeout(function () { Social.sync(true); }, 600);
 }
 window.workoutEditor = workoutEditor;
+/* ---------- share card (sharecard.js): picture of a workout, no numbers; finished screen + any past workout */
+function exMuscles(name) {
+  var p = plan && (plan.exercises || []).filter(function (e) { return e.name === name; })[0];
+  return (p && p.muscles) || null;
+}
+function shareCard(w) {
+  if (!window.ShareCard) return;
+  var names = ShareCard.doneExercises(w);
+  if (!names.length) { toast('Nothing to share: no sets in this workout'); return; }
+  var card = {title: w.title || w.routine || 'Workout', start: w.start || Date.now(), exercises: names,
+    muscles: ShareCard.musclesOf(w, exMuscles), colour: function (v) { return ramp(LIVE_STOPS, v); }, highlight: null};
+  var shape = 'story', canvas = document.createElement('canvas'), stamp = new Date(card.start);
+  var file = 'workout-' + stamp.getFullYear() + ('0' + (stamp.getMonth() + 1)).slice(-2) + ('0' + stamp.getDate()).slice(-2) + '.png';
+  openSheet('<h2 style="margin:0 0 6px;font-size:22px">Share workout</h2>' +
+    '<div class="seg" id="scShape"><button data-s="story" class="on">Story</button><button data-s="post">Post</button></div>' +
+    '<img class="cardprev busy" id="scImg" alt="Workout card">' +
+    '<button class="log" id="scShare">Share\u2026</button>' +
+    '<div class="tools" style="margin-top:8px"><button id="scSave">\u2193 Save picture</button></div>');
+  function redraw() {
+    $('scImg').classList.add('busy');
+    return ShareCard.draw(canvas, card, {shape: shape}).then(function () {
+      $('scImg').src = canvas.toDataURL('image/png'); $('scImg').classList.remove('busy');
+    }).catch(function (e) { console.error('share card', e); toast('Could not draw the card'); });
+  }
+  var ready = redraw();
+  ShareCard.highlight(Store, w).then(function (h) { card.highlight = h; ready = redraw(); });
+  $('scShape').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    shape = b.getAttribute('data-s'); buzz(6);
+    Array.prototype.forEach.call(this.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
+    ready = redraw();
+  };
+  $('scShare').onclick = function () { buzz(); ready.then(function () { return ShareCard.share(canvas, file); }); };
+  $('scSave').onclick = function () {
+    buzz(); ready.then(function () { return ShareCard.save(canvas, file); })
+      .then(function (ok) { if (ok) toastOk('Saved to Pictures'); else toast('Could not save \u2014 use Share instead'); });
+  };
+}
+window.shareCard = shareCard;
+$('doneCard').onclick = function () {
+  buzz();
+  if (!live) return;
+  shareCard({title: live.routine, start: live.started, exercises: live.exercises.map(function (e) { return {name: e.name, sets: e.done || []}; })});
+};
 $('doneEdit').onclick = function () {
   buzz();
   Store.workouts().then(function (list) {
@@ -1454,10 +1511,37 @@ function wireRate(box, L, onRest) {
     }
   };
 }
+/* Tap a logged set: fix its kg / reps (op edit) and rate it. Typing or the − / + steppers both work. */
 function rateSheet(ei, di) {
   var e = live.exercises[ei], L = {ei: ei, di: di, d: e.done[di], ex: e};
   if (!L.d || e.cardio) return;
-  openSheet('<h2 style="margin:0 0 4px;font-size:22px">Set ' + (di + 1) + ' · ' + esc(e.name) + '</h2><div class="rpe" id="sheetRate" style="width:100%;margin:12px 0 4px"></div>');
+  var w = L.d.w, r = L.d.r, step = e.step || 0.5;
+  openSheet('<h2 style="margin:0 0 4px;font-size:22px">Set ' + (di + 1) + ' \u00b7 ' + esc(e.name) + '</h2>' +
+    '<div class="setedit">' +
+    '<div class="stp"><div class="cap">kg</div><div class="row"><button data-k="w" data-d="-1">\u2212</button><input class="txt num" id="seW" type="number" inputmode="decimal" step="0.5" min="0" value="' + fmtW(w) + '"><button data-k="w" data-d="1">+</button></div></div>' +
+    '<div class="stp"><div class="cap">reps</div><div class="row"><button data-k="r" data-d="-1">\u2212</button><input class="txt num" id="seR" type="number" inputmode="numeric" min="0" value="' + r + '"><button data-k="r" data-d="1">+</button></div></div>' +
+    '</div><button class="log" id="seSave" style="display:none">Save change</button>' +
+    '<div class="rpe" id="sheetRate" style="width:100%;margin:12px 0 4px"></div>');
+  function read() {
+    var nw = parseFloat(String($('seW').value).replace(',', '.')), nr = parseInt($('seR').value, 10);
+    return {w: isFinite(nw) && nw >= 0 ? Math.round(Math.min(nw, 1000) * 100) / 100 : w, r: isFinite(nr) && nr >= 0 ? Math.min(nr, 100) : r};
+  }
+  function dirty() { var v = read(); $('seSave').style.display = v.w !== w || v.r !== r ? '' : 'none'; }
+  $('sheetBody').querySelector('.setedit').onclick = function (ev) {
+    var b = ev.target.closest('button[data-k]'); if (!b) return;
+    var k = b.getAttribute('data-k'), d = +b.getAttribute('data-d'), v = read();
+    if (k === 'w') $('seW').value = fmtW(Math.max(0, Math.round((v.w + d * step) * 100) / 100));
+    else $('seR').value = Math.max(0, v.r + d);
+    buzz(6); dirty();
+  };
+  $('seW').oninput = dirty; $('seR').oninput = dirty;
+  $('seSave').onclick = function () {
+    var v = read();
+    if (!(v.r > 0)) { toast('Reps must be at least 1 (use \u21ba to remove a set)'); return; }
+    buzz([10, 40, 10]);
+    op({op: 'edit', ex: ei, i: di, w: v.w, r: v.r}).then(function () { toastOk('Set updated'); }).catch(function () { toast('Could not save'); });
+    closeSheet();
+  };
   $('sheetRate').innerHTML = rateBlock(L, true); wireRate($('sheetRate'), L, true);
 }
 function hideRest() { $('rest').classList.remove('on', 'ending'); if (restRaf) cancelAnimationFrame(restRaf); restRaf = null; }

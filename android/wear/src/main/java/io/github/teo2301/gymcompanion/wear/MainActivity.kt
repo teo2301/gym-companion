@@ -16,7 +16,6 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.text.TextUtils
 import android.util.TypedValue
-import android.view.GestureDetector
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.InputDevice
@@ -36,20 +35,20 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
  * Gym Companion for the Galaxy Watch.
  *   Home      -> suggested routine + all routines (bezel scrolls)
  *   Exercise  -> big weight × reps (bezel changes the highlighted one, tap to switch), ✓ logs the
- *                set; swipe left/right for the next/previous exercise; ≡ opens the exercise list
+ *                set; ≡ opens the exercise list (also on the rest screen)
+ *   Rate      -> after each working set: bezel picks effort 1-10 (RPE), OK saves it (the phone's coach adds a tip)
  *   Rest      -> countdown ring; bezel adds/removes 15 s; ends with a buzz, then back to Exercise
  *   Summary   -> time, volume, sets, PRs, heart rate
  * Everything mirrors the phone page (/gym/) live through the server; works offline too.
  */
 class MainActivity : ComponentActivity() {
-    private enum class Screen { HOME, EVOLUTION, EXERCISE, REST, LIST, CONFIRM, SUMMARY }
+    private enum class Screen { HOME, EVOLUTION, EXERCISE, RATE, REST, LIST, CONFIRM, SUMMARY }
 
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var root: FrameLayout
@@ -121,6 +120,7 @@ class MainActivity : ComponentActivity() {
             s == null -> Screen.HOME
             s.optBoolean("finished") -> Screen.SUMMARY
             screen == Screen.LIST || screen == Screen.CONFIRM -> screen
+            rateFor != null && !ambient && rateTarget() != null -> Screen.RATE
             restLeft() > 0 -> Screen.REST
             else -> Screen.EXERCISE
         }
@@ -136,6 +136,7 @@ class MainActivity : ComponentActivity() {
             Screen.HOME -> buildHome()
             Screen.EVOLUTION -> buildEvolution()
             Screen.EXERCISE -> buildExercise()
+            Screen.RATE -> buildRate()
             Screen.REST -> buildRest()
             Screen.LIST -> buildList()
             Screen.CONFIRM -> buildConfirm()
@@ -463,18 +464,7 @@ class MainActivity : ComponentActivity() {
         val list = circleBtn("≡", C.CARD, Color.WHITE, 17f) { go(Screen.LIST) }
         place(list, .78f, .70f, .15f, .15f)
 
-        // swipe left/right = next/previous exercise
-        val gd = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent) = true
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-                if (e1 == null || abs(e2.x - e1.x) < W * 0.2f || abs(vx) < abs(vy)) return false
-                val n = exs.length(); val next = if (e2.x < e1.x) (idx + 1) % n else (idx - 1 + n) % n
-                haptic(content); Store.select(next)
-                content.post { enter(content, if (e2.x < e1.x) W * 0.25f else -W * 0.25f) }
-                return true
-            }
-        })
-        content.setOnTouchListener { _, ev -> gd.onTouchEvent(ev) }
+        // no swipe-to-change-exercise: it fired by accident and there was no way back; ≡ is the picker
     }
     private var lastRing = 0f
     private var lastTick = 0L
@@ -497,6 +487,14 @@ class MainActivity : ComponentActivity() {
         buzz(40)
         val ex = curEx() ?: return
         Store.log(idx, dW, dR)
+        val n = Store.session?.getJSONArray("exercises")?.optJSONObject(idx)?.optJSONArray("done")?.length() ?: 0
+        if (n > 0) {
+            rateFor = idx to n - 1
+            // start from how the previous set of this exercise felt, else 8 (hard, ~2 reps left)
+            val prev = ex.getJSONArray("done").optJSONObject(n - 2)
+            rateVal = prev?.optDouble("rpe")?.takeIf { !it.isNaN() }?.roundToInt()?.coerceIn(1, 10) ?: 8
+            shownKey = ""; render()        // Store.log already redrew (to Rest) before rateFor was set
+        }
         // celebrate immediately if it was a PR (Store marks it locally)
         val d = ex.getJSONArray("done"); val lastSet = d.optJSONObject(d.length() - 1)
         if (lastSet != null && !lastSet.isNull("pr")) celebrate(ex.getString("name"), lastSet)
@@ -547,6 +545,69 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    // =================================================================== RATE (effort after a set)
+    private var rateFor: Pair<Int, Int>? = null      // (exercise index, set index) waiting for a rating
+    private var rateVal = 8
+    private lateinit var rateNum: TextView
+    private lateinit var rateWord: TextView
+    private lateinit var rateRing: EdgeRing
+
+    /** The logged set being rated, or null if it is gone (undone, or the workout changed). */
+    private fun rateTarget(): JSONObject? {
+        val (e, i) = rateFor ?: return null
+        return session()?.getJSONArray("exercises")?.optJSONObject(e)?.optJSONArray("done")?.optJSONObject(i)
+    }
+
+    private fun rateColor(v: Int) = when { v >= 9 -> C.HR; v >= 7 -> C.VOLT; else -> C.DIM }
+    private fun rateLabel(v: Int) = when (v) {
+        10 -> "Max · not 1 more"
+        9 -> "Could do 1 more"
+        8 -> "Could do 2 more"
+        7 -> "Could do 3 more"
+        5, 6 -> "Could do 4+ more"
+        else -> "Easy · many more"
+    }
+
+    private fun paintRate() {
+        rateNum.text = rateVal.toString(); rateNum.setTextColor(rateColor(rateVal))
+        rateWord.text = rateLabel(rateVal)
+        rateRing.color = rateColor(rateVal); rateRing.setProgress(rateVal / 10f, 120)
+    }
+
+    private fun buildRate() {
+        content.removeAllViews()
+        val d = rateTarget() ?: return
+        val (e, i) = rateFor!!
+        val ex = session()!!.getJSONArray("exercises").getJSONObject(e)
+        rateRing = EdgeRing(this).apply { stroke = W * 0.04f; glow = false; track = C.CARD2 }
+        content.addView(rateRing, FrameLayout.LayoutParams(-1, -1))
+        rateRing.setProgress(rateVal / 10f, 0)
+        place(tv("HOW HARD?", 10f, C.DIM, true).apply { letterSpacing = 0.2f }, .5f, .13f, .6f)
+        val w = d.optDouble("w")
+        place(tv((if (w > 0) fmt(w) + " kg × " else "") + d.optInt("r") + " · " +
+            ex.getString("name").replace(Regex(" \\(.*\\)"), ""), 10f, C.DIM2, false, 1), .5f, .2f, .66f)
+        rateNum = tv(rateVal.toString(), 54f, Color.WHITE, true)
+        place(rateNum, .5f, .27f, .5f)
+        rateWord = tv("", 11f, Color.WHITE)
+        place(rateWord, .5f, .55f, .8f)
+        place(circleBtn("−", C.CARD, Color.WHITE, 18f) { stepRate(-1) }, .2f, .42f, .15f, .15f)
+        place(circleBtn("+", C.CARD, Color.WHITE, 18f) { stepRate(1) }, .8f, .42f, .15f, .15f)
+        place(pill("OK", C.VOLT, C.ON_ACCENT, 15f) {
+            buzz(30); Store.rate(e, i, rateVal.toDouble()); rateFor = null; shownKey = ""; render()
+        }, .5f, .74f, .34f, .14f)
+        place(tv("skip", 10f, C.DIM2).apply { setPadding(0, 16, 0, 16); setOnClickListener { haptic(it); rateFor = null; shownKey = ""; render() } },
+            .5f, .82f, .3f)
+        paintRate()
+    }
+
+    private fun stepRate(dir: Int) {
+        val v = (rateVal + dir).coerceIn(1, 10)
+        if (v == rateVal) return
+        rateVal = v
+        if (screen == Screen.RATE && ::rateNum.isInitialized) { paintRate(); bumpView(rateNum, v.toString(), dir > 0) }
+        window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
     // =================================================================== REST
     private lateinit var restRing: EdgeRing
     private lateinit var restText: TextView
@@ -589,6 +650,7 @@ class MainActivity : ComponentActivity() {
         ex.optString("note", "").takeIf { it.isNotEmpty() }?.let { place(tv("✎ $it", 9.5f, C.VOLT, false, 1), .5f, .685f, .62f) }
         place(pill("+30", C.CARD2, Color.WHITE) { Store.restAdd(30) }, .33f, .80f, .24f, .13f)
         place(pill("Skip", C.VOLT, C.ON_ACCENT) { Store.restSkip() }, .67f, .80f, .24f, .13f)
+        place(circleBtn("≡", C.CARD, Color.WHITE, 15f) { go(Screen.LIST) }, .5f, .925f, .13f, .13f)
         ui.removeCallbacks(restTick); restRing.postOnAnimation(restTick)
     }
 
@@ -618,6 +680,7 @@ class MainActivity : ComponentActivity() {
             txt.addView(tv("$n/$t sets", 9.5f, C.DIM).apply { gravity = Gravity.START })
             rowv.addView(txt, LinearLayout.LayoutParams(0, -2, 1f))
             col.addView(rowv, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
+            if (i == s.optInt("current") && i > 0) scroll.post { scroll.scrollTo(0, maxOf(0, rowv.top - (W * 0.3f).toInt())) }
             rowv.alpha = 0f; rowv.animate().alpha(1f).setStartDelay(30L * i).setDuration(250).start()
         }
         col.addView(pill("Back", C.CARD2, Color.WHITE) { go(Screen.EXERCISE) }.apply { setPadding(0, 22, 0, 22) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
@@ -795,6 +858,7 @@ class MainActivity : ComponentActivity() {
                     window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     return true
                 }
+                Screen.RATE -> { stepRate(dir); return true }
                 Screen.REST -> {
                     if (restLeft() + dir * 15000 > 1000) Store.restAdd(dir * 15)
                     window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)

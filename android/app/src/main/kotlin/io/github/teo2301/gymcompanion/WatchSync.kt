@@ -34,7 +34,29 @@ class GymWatchNative(private val ctx: Context, private val onDone: () -> Unit = 
 object WatchSync {
     private val main = Handler(Looper.getMainLooper())
     private var headless: WebView? = null
-    private const val LIFETIME_MS = 45_000L
+    private const val LIFETIME_MS = 25_000L
+
+    /** True while the invisible page is loaded. */
+    @Volatile private var busy = false
+
+    /**
+     * Apply the queued watch actions and wait (on a background thread) until they are acknowledged, the
+     * invisible page has finished publishing, or [limitMs] passes. If a run ends with actions still queued
+     * (owner's server unreachable, page killed) it starts another one. Must not be called on the main thread.
+     */
+    fun syncAndWait(ctx: Context, limitMs: Long = 55_000L) {
+        val link = WatchLink.get(ctx)
+        val end = System.currentTimeMillis() + limitMs
+        var lastPoke = 0L
+        while (System.currentTimeMillis() < end) {
+            val pending = link.pending()
+            if (pending == 0 && !busy) return
+            val now = System.currentTimeMillis()
+            // nothing running and work left (or the open app is handling it): poke again every 6 s
+            if (pending > 0 && !busy && now - lastPoke > 6_000L) { lastPoke = now; poke(ctx) }
+            try { Thread.sleep(400) } catch (e: InterruptedException) { return }
+        }
+    }
 
     fun poke(ctx: Context) {
         val app = ctx.applicationContext
@@ -49,7 +71,7 @@ object WatchSync {
     private fun startHeadless(app: Context) {
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(app)).build()
         val wv = try { WebView(app) } catch (e: Exception) { return }
-        headless = wv
+        headless = wv; busy = true
         wv.settings.apply {
             javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false
         }
@@ -66,7 +88,7 @@ object WatchSync {
 
     private fun stop() {
         val wv = headless ?: return
-        headless = null
+        headless = null; busy = false
         main.removeCallbacksAndMessages(null)
         try { wv.stopLoading(); wv.destroy() } catch (e: Exception) { }
     }

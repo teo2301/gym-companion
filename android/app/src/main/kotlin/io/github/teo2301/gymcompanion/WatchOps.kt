@@ -36,6 +36,12 @@ object WatchOps {
                 out.put("ex", ex).put("w", w).put("r", r)
             }
             "undo", "select" -> out.put("ex", int("ex", 0, 99) ?: return null)
+            "rate" -> {
+                // the watch sends the number only; the page works out the coach tip (GymCore.coachTip)
+                val rpe = raw.optDouble("rpe", Double.NaN)
+                if (rpe.isNaN() || rpe < 1 || rpe > 10) return null
+                out.put("ex", int("ex", 0, 99) ?: return null).put("i", int("i", 0, 50) ?: return null).put("rpe", rpe)
+            }
             "warm" -> out.put("ex", int("ex", 0, 99) ?: return null).put("i", int("i", 0, 50) ?: return null)
             "rest_add" -> out.put("secs", int("secs", -600, 600) ?: return null)
             "hr" -> out.put("bpm", int("bpm", 30, 250) ?: return null)

@@ -24,11 +24,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- watch link: receives the watch's actions over the Wear OS Data Layer, even when the app is closed -->
+        <!-- workout share card: hands the PNG in cache/share/ to the app picked in the share menu -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths" />
+        </provider>
+        <!-- watch link: receives the watch's actions (and its "still waiting" nudges) over the Wear OS Data Layer, even when the app is closed -->
         <service android:name=".WearListener" android:exported="true">
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/gym/op/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:path="/gym/nudge" />
             </intent-filter>
         </service>
     </application>

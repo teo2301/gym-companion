@@ -3,9 +3,9 @@
  * Strategy: serve from cache, refresh in the background; a new CACHE name drops old copies.
  * Bump CACHE whenever any shipped file changes (tools/build.sh does this from a content hash).
  */
-var CACHE = 'gym-public-6b51fc63e972';
+var CACHE = 'gym-public-717628b6563a';
 var SHELL = ['./', 'index.html', 'config.js', 'body.js', 'character.js', 'gymcore.js', 'gymstore.js',
-  'backup.js', 'pwa.js', 'photo.js', 'social.js', 'charts.js', 'progress.js', 'wrap.js', 'cardio.js', 'watchlink.js', 'exercises.json',
+  'backup.js', 'pwa.js', 'photo.js', 'social.js', 'charts.js', 'progress.js', 'wrap.js', 'cardio.js', 'watchlink.js', 'sharecard.js', 'exercises.json',
   'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {
