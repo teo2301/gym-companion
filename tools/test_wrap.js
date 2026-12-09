@@ -39,6 +39,16 @@ function session(dateISO, exercises, hour) {
   return {start: start, end: start + 60 * 60000, title: 'E2E ' + dateISO, exercises: exercises};
 }
 function sets(list) { return list.map(x => ({weight_kg: x[0], reps: x[1], set_type: 'normal'})); }
+/* a run of sets at one weight, optionally all rated the same RPE */
+function wsets(reps, rpe, w) {
+  return reps.map(function (r) {
+    var x = {weight_kg: w == null ? 60 : w, reps: r, set_type: 'normal'};
+    if (rpe != null) x.rpe = rpe;
+    return x;
+  });
+}
+function weekOf(list) { return wrap(Object.assign({}, BASE, {kind: 'week', offset: 0, sessions: list})); }
+function topOf(tg) { return Math.max.apply(null, tg.map(function (x) { return x.w; })); }
 const BENCH = w => ({'Bench Press (Barbell)': sets([[w, 5], [w, 5]])});
 const ROW = w => ({'Bent Over Row (Barbell)': sets([[w || 60, 8], [w || 60, 8]])});
 const SQUAT = w => ({'Squat (Barbell)': sets([[w || 90, 5], [w || 90, 5]])});
@@ -224,11 +234,192 @@ eq(m.partial, false, 'm: months are never partial');
 const mBack = wrap(Object.assign({}, BASE, {kind: 'month', offset: 1, sessions: HISTORY}));
 eq(mBack.label, 'Oct 2026', 'm: offset 1 is the month before');
 
+/* ---------- (r) ready to go up: the coach's own target() decides (never reimplemented) ---------- */
+const BENCH_NAME = 'Bench Press (Barbell)', ROW_NAME = 'Bent Over Row (Barbell)';
+function benchWeek(reps, rpe, date) { return weekOf([session(date || '2026-11-30', {[BENCH_NAME]: wsets(reps, rpe)})]); }
+function targetTop(name, list) {
+  const tg = G.target(name, list, G.step(name));
+  const top = topOf(tg), entry = tg.filter(x => x.w === top)[0];
+  return {tg: tg, top: top, reps: entry ? entry.r : null, why: tg.why};
+}
+
+/* r1: reps hit at RPE 7 -> the coach adds one step (60 -> 60.5) */
+const R1 = benchWeek([8, 8, 8], 7), r1t = targetTop(BENCH_NAME, wsets([8, 8, 8], 7));
+eq(R1.ready_up.length, 1, 'r1: ready');
+eq(R1.ready_up[0].to, r1t.top, "r1: to is target()'s top weight");
+ok(r1t.top > 60, 'r1: target() adds weight (60 -> ' + r1t.top + ')');
+eq([R1.ready_up[0].from, R1.ready_up[0].to, R1.ready_up[0].reps, R1.ready_up[0].rpe, R1.ready_up[0].date],
+  [60, 60.5, r1t.reps, 7, '2026-11-30'], 'r1: from/to/reps/rpe/date');
+eq(R1.ready_up[0].why, r1t.why, 'r1: why is target()\'s reason');
+ok(R1.ready_up[0].to > R1.ready_up[0].from, 'r1: to > from');
+
+/* r2: "felt easy" at RPE 5 -> double step (60 -> 61) */
+const R2 = benchWeek([8, 8, 8], 5);
+eq(R2.ready_up.length, 1, 'r2: ready');
+eq([R2.ready_up[0].from, R2.ready_up[0].to], [60, 61], 'r2: double step');
+
+/* r3: reps hit but RPE 9 -> tough, repeat the weight, not ready */
+const R3 = benchWeek([8, 8, 8], 9);
+eq(R3.ready_up, [], 'r3: RPE 9 is not ready');
+
+/* r4: reps not hit (8,7,6) -> not ready even at RPE 7 */
+const R4 = benchWeek([8, 7, 6], 7);
+eq(R4.ready_up, [], 'r4: reps short of the goal is not ready');
+
+/* r5: unrated but all reps hit -> ready with rpe null, sorted after rated lifts */
+const R5 = weekOf([session('2026-11-30', {
+  [BENCH_NAME]: wsets([8, 8, 8], null),                       // unrated, would sort first by name
+  [ROW_NAME]: wsets([12, 12, 12], 6, 50)                      // rated RPE 6, accessory goal 12
+})]);
+eq(R5.ready_up.length, 2, 'r5: two lifts ready');
+eq(R5.ready_up.map(x => x.name), [ROW_NAME, BENCH_NAME], 'r5: rated lifts come before unrated ones');
+eq(R5.ready_up[0].rpe, 6, 'r5: rated row keeps its RPE');
+eq(R5.ready_up[1].rpe, null, 'r5: unrated bench has rpe null');
+eq(R5.ready_up[1].to, 60.5, 'r5: unrated still gets the coach step');
+
+/* r6: same lift twice in the week: the LATEST session wins (RPE 9.5 there) */
+const R6 = weekOf([
+  session('2026-11-30', {[BENCH_NAME]: wsets([8, 8, 8], 7)}),
+  session('2026-12-03', {[BENCH_NAME]: wsets([8, 8, 8], 9.5)})
+]);
+eq(R6.ready_up, [], 'r6: latest session decides (tough repeat, not ready)');
+
+/* r7: a cardio-only week has nothing to bump */
+const R7 = weekOf([{start: new Date(2026, 11, 2, 8).getTime(), end: new Date(2026, 11, 2, 9).getTime(),
+  title: 'Cardio', exercises: {'Treadmill': [{weight_kg: 0, reps: 0, duration_seconds: 2400, distance_km: 5, set_type: 'normal'}]}}]);
+eq(R7.ready_up, [], 'r7: cardio-only week');
+
+/* r8: month and year wraps carry ready_up too */
+const R8m = wrap(Object.assign({}, BASE, {kind: 'month', offset: 0, sessions: [
+  session('2026-11-10', {[BENCH_NAME]: wsets([8, 8, 8], 7)})]}));
+ok(Array.isArray(R8m.ready_up), 'r8: month ready_up is an array');
+eq(R8m.ready_up.map(x => [x.name, x.from, x.to]), [[BENCH_NAME, 60, 60.5]], 'r8: month finds the lift');
+const R8y = wrap(Object.assign({}, BASE, {kind: 'year', offset: 0, sessions: [
+  session('2026-03-10', {'Squat (Barbell)': wsets([8, 8, 8], 7)}),
+  session('2026-11-24', {[BENCH_NAME]: wsets([8, 8, 8], 7)})]}));
+ok(Array.isArray(R8y.ready_up), 'r8: year ready_up is an array');
+eq(R8y.ready_up.map(x => [x.name, x.from, x.to]), [[BENCH_NAME, 60, 60.5]], 'r8: year finds the recent lift, skips one last done in March');
+eq(R8y.ready_up[0].done_reps, 8, 'r8: done_reps = reps actually done at the top weight');
+
+/* ---------- (p) stage 2: ramp / pyramid sets ---------- */
+function rampSets(pairs, rpe) {
+  return pairs.map(function (p) {
+    var x = {weight_kg: p[0], reps: p[1], set_type: 'normal'};
+    if (rpe != null) x.rpe = rpe;
+    return x;
+  });
+}
+function rampWeek(pairs, rpe, date) {
+  return weekOf([session(date || '2026-11-30', {[BENCH_NAME]: rampSets(pairs, rpe)})]);
+}
+function tgOf(name, list) {
+  return G.target(name, list, G.step(name)).map(function (x) { return [x.w, x.r]; });
+}
+
+/* p1: 40x12, 50x10, 60x8 at RPE 8 -> ready; every set +0.5, each set keeps its reps */
+const P1R = rampSets([[40, 12], [50, 10], [60, 8]], 8), P1 = rampWeek([[40, 12], [50, 10], [60, 8]], 8);
+eq(tgOf(BENCH_NAME, P1R), [[40.5, 12], [50.5, 10], [60.5, 8]], 'p1: ramp shifted as a whole, reps kept');
+eq(P1.ready_up.map(x => [x.from, x.to, x.reps, x.ramp]), [[60, 60.5, 8, true]], 'p1: ready ramp row');
+eq(P1.ready_up[0] && P1.ready_up[0].why, 'RPE 8 \u00b7 ramp \u00b7 add 0.5 kg to every set', 'p1: why names the ramp');
+
+/* p2: 50x10, 55x8, 60x6 at RPE 7 -> ready: a ramp's top set is judged against 6 reps */
+const P2 = rampWeek([[50, 10], [55, 8], [60, 6]], 7);
+eq(P2.ready_up.map(x => [x.from, x.to, x.reps, x.ramp]), [[60, 60.5, 6, true]], 'p2: 6 reps at the top is the ramp goal');
+eq(P2.ready_up[0] && P2.ready_up[0].why, 'RPE 7 \u00b7 ramp \u00b7 add 0.5 kg to every set', 'p2: why');
+
+/* p3: same ramp but the top set got 5 reps -> not ready, +2 reps on the top set only */
+const P3R = rampSets([[50, 10], [55, 8], [60, 5]], 7), P3 = rampWeek([[50, 10], [55, 8], [60, 5]], 7);
+eq(P3.ready_up, [], 'p3: below the ramp goal is not ready');
+eq(tgOf(BENCH_NAME, P3R), [[50, 10], [55, 8], [60, 7]], 'p3: +2 reps on the top set only');
+eq(G.target(BENCH_NAME, P3R, 0.5).why, 'RPE 7 \u00b7 ramp \u00b7 more in the tank \u00b7 +2 reps on the top set', 'p3: why');
+
+/* p4: the ramp at goal but RPE 9 -> not ready, the same ramp repeats */
+const P4R = rampSets([[50, 10], [55, 8], [60, 6]], 9), P4 = rampWeek([[50, 10], [55, 8], [60, 6]], 9);
+eq(P4.ready_up, [], 'p4: a tough ramp is not ready');
+eq(tgOf(BENCH_NAME, P4R), [[50, 10], [55, 8], [60, 6]], 'p4: the ramp repeats to own it');
+eq(G.target(BENCH_NAME, P4R, 0.5).why, 'RPE 9 \u00b7 ramp \u00b7 repeat it to own it', 'p4: why');
+
+/* p5: straight 60x8,8,8 at RPE 7 is unchanged by this stage (regression) */
+const P5R = wsets([8, 8, 8], 7, 60), P5 = benchWeek([8, 8, 8], 7);
+eq(tgOf(BENCH_NAME, P5R), [[60.5, 7], [60.5, 7], [60.5, 7]], 'p5: straight sets add one step; a 0.8% jump gives back 1 rep');
+/* rep drop scales with the jump: <=2.5% -> 1, <=5% -> 2, bigger -> 4 (floor = bottom of the range) */
+const flyS = [8, 8, 8].map(() => ({weight_kg: 10, reps: 15, set_type: 'normal', rpe: 7}));
+eq(tgOf('Lateral Raise (Dumbbell)', flyS), [[10.5, 13], [10.5, 13], [10.5, 13]], 'repdrop: 5% jump gives back 2 reps');
+const db8 = [8, 8, 8].map(() => ({weight_kg: 8, reps: 15, set_type: 'normal', rpe: 7}));
+eq(tgOf('Lateral Raise (Dumbbell)', db8), [[8.5, 11], [8.5, 11], [8.5, 11]], 'repdrop: 6% jump gives back 4 reps');
+eq(G.target('Lateral Raise (Dumbbell)', db8, 0.5).why, 'RPE 7 \u00b7 add 0.5 kg', 'repdrop: why unchanged');
+eq(G.target(BENCH_NAME, P5R, 0.5).ramp, false, 'p5: straight sets are not a ramp');
+eq(P5.ready_up.map(x => [x.from, x.to, x.ramp]), [[60, 60.5, false]], 'p5: card row says it is not a ramp');
+eq(P5.ready_up[0] && P5.ready_up[0].why, 'RPE 7 \u00b7 add 0.5 kg', 'p5: why unchanged');
+
+/* p6: drop sets (60, 55, 50) never count as a ramp: today's +2 reps on the heavy set */
+const P6R = rampSets([[60, 5], [55, 5], [50, 5]], 7), P6 = rampWeek([[60, 5], [55, 5], [50, 5]], 7);
+eq(G.target(BENCH_NAME, P6R, 0.5).ramp, false, 'p6: weights going down are not a ramp');
+eq(tgOf(BENCH_NAME, P6R), [[60, 7], [55, 5], [50, 5]], 'p6: drop sets keep the straight-set rule');
+eq(P6.ready_up, [], 'p6: nothing to bump for drop sets');
+
+/* p7: ramp felt easy (RPE 5) -> double step on every set */
+const P7R = rampSets([[40, 12], [50, 10], [60, 8]], 5);
+eq(tgOf(BENCH_NAME, P7R), [[41, 12], [51, 10], [61, 8]], 'p7: easy ramp shifts two steps');
+eq(G.target(BENCH_NAME, P7R, 0.5).why, 'RPE 5 \u00b7 felt easy \u00b7 ramp \u00b7 add 1 kg to every set', 'p7: why says felt easy');
+
+/* p8: ramp top set very heavy (RPE 9.5, 4 reps) -> drop the top set ~10%, keep the lighter sets */
+const P8R = rampSets([[50, 10], [55, 8], [60, 4]], 9.5);
+eq(tgOf(BENCH_NAME, P8R), [[50, 10], [55, 8], [54, 6]], 'p8: only the top set drops');
+eq(G.target(BENCH_NAME, P8R, 0.5).why, 'RPE 9.5 \u00b7 ramp \u00b7 too heavy \u00b7 drop the top set to 54 kg for more reps', 'p8: why');
+
+/* p9: the ramp rule applies to accessories too (goal 8 instead of 12) */
+const P9 = weekOf([session('2026-11-30', {
+  [ROW_NAME]: rampSets([[30, 14], [40, 10], [50, 8]], 8)
+})]);
+eq(P9.ready_up.map(x => [x.name, x.from, x.to, x.reps, x.ramp]), [[ROW_NAME, 50, 50.5, 8, true]], 'p9: accessory ramp ready at 8 reps');
+
+/* p10: the python twin (gym_api._target) gives identical weights, reps and reasons */
+const PY_FIXTURES = [
+  [BENCH_NAME, P1R, 0.5], [BENCH_NAME, rampSets([[50, 10], [55, 8], [60, 6]], 7), 0.5],
+  [BENCH_NAME, P3R, 0.5], [BENCH_NAME, P4R, 0.5], [BENCH_NAME, P5R, 0.5], [BENCH_NAME, P6R, 0.5],
+  [BENCH_NAME, P7R, 0.5], [BENCH_NAME, P8R, 0.5], [ROW_NAME, rampSets([[30, 14], [40, 10], [50, 8]], 8), 0.5],
+  [ROW_NAME, wsets([12, 12, 12], null, 50), 0.5], [BENCH_NAME, wsets([8, 8, 8], 9, 60), 0.5],
+  [BENCH_NAME, wsets([8, 7, 6], 7, 60), 0.5]
+];
+const PY_SCRIPT = [
+  'import json, sys',
+  'sys.path.insert(0, ' + JSON.stringify(path.resolve(SRC, '..', '..')) + ')',
+  'import gym_api',
+  'fix = json.loads(sys.stdin.read())',
+  'out = []',
+  'for name, sets, step in fix:',
+  '    t, why = gym_api._target(name, sets, step)',
+  '    out.append({"target": t, "why": why})',
+  'print("PYTARGET" + json.dumps(out, ensure_ascii=False))'
+].join('\n');
+function pyTargets() {
+  const {spawnSync} = require('child_process');
+  const r = spawnSync('python3', ['-c', PY_SCRIPT], {input: JSON.stringify(PY_FIXTURES), encoding: 'utf8'});
+  if (r.status !== 0) return {error: (r.stderr || r.error || '').toString().split('\n').slice(-4).join(' ')};
+  const line = (r.stdout || '').split('\n').filter(l => l.indexOf('PYTARGET') === 0).pop();
+  if (!line) return {error: 'no PYTARGET line in: ' + (r.stdout || '').trim()};
+  try { return {rows: JSON.parse(line.slice(8))}; } catch (err) { return {error: 'bad JSON: ' + err.message}; }
+}
+const py = pyTargets();
+ok(!py.error, 'p10: python twin runs (' + (py.error || '') + ')');
+if (!py.error) {
+  PY_FIXTURES.forEach(function (f, i) {
+    const js = G.target(f[0], f[1], f[2]);
+    const jt = js.map(function (x) { return [x.w, x.r]; });
+    const pt = (py.rows[i] && py.rows[i].target || []).map(function (x) { return [x.w, x.r]; });
+    eq(pt, jt, 'p10: python target matches JS for fixture ' + (i + 1) + ' (' + JSON.stringify(jt) + ')');
+    eq(py.rows[i] && py.rows[i].why, js.why, 'p10: python why matches JS for fixture ' + (i + 1));
+  });
+}
+
 /* ---------- wording rules across every scenario ---------- */
 const BANNED = /\b(missed|skipped|failed|lazy|bad|poor|only)\b|should have/i;
 const SCENARIOS = [
   ['week', 0, WEEK_A], ['week', 0, WEEK_B], ['week', 0, HISTORY], ['week', 0, BENCH_D],
-  ['week', 1, WEEK_A], ['month', 0, WEEK_A], ['month', 1, HISTORY], ['year', 0, YEAR_F]
+  ['week', 1, WEEK_A], ['month', 0, WEEK_A], ['month', 1, HISTORY], ['year', 0, YEAR_F],
+  ['week', 0, [session('2026-11-30', {[BENCH_NAME]: P1R})]],
+  ['week', 0, [session('2026-12-01', {[BENCH_NAME]: P3R})]]
 ];
 let texts = 0;
 SCENARIOS.forEach(function (s) {
@@ -244,6 +435,26 @@ SCENARIOS.forEach(function (s) {
   ok(r.improve.length <= 3, 'w: max 3 focus insights (' + s[0] + ')');
 });
 ok(texts > 20, 'w: scanned a decent number of insights (' + texts + ')');
+
+/* every string the "Ready to go up" card can show: static copy + the engine fields it prints */
+const CARD_COPY = ['Ready to go up', 'You hit your reps and it felt manageable. Try this next time.',
+  'Not rated', '+N more lifts ready', 'Rate your sets (RPE) for sharper suggestions.',
+  'Nothing to bump yet. Hit your rep goal at RPE 8.5 or under and a lift shows up here.',
+  'Ramp \u00b7 top set', 'every set +0.5 kg'];
+let readyTexts = 0;
+CARD_COPY.forEach(function (s) { readyTexts++; ok(!BANNED.test(s), 'r: card copy clean: ' + s); });
+SCENARIOS.forEach(function (s) {
+  const r = wrap(Object.assign({}, BASE, {kind: s[0], offset: s[1], sessions: s[2]}));
+  ok(Array.isArray(r.ready_up), 'r: ready_up is always an array (' + s[0] + ' ' + s[1] + ')');
+  r.ready_up.forEach(function (x) {
+    readyTexts++;
+    ok(!BANNED.test(x.name), 'r: no blame words in a lift name: ' + x.name);
+    ok(!BANNED.test(x.why), 'r: no blame words in why: ' + x.why);
+    ok(x.to > x.from && x.reps != null && x.date, 'r: ready row is complete: ' + JSON.stringify(x));
+    ok(typeof x.ramp === 'boolean', 'r: every ready row says whether it is a ramp: ' + JSON.stringify(x));
+  });
+});
+ok(readyTexts > CARD_COPY.length, 'r: scanned ready rows from real scenarios (' + readyTexts + ')');
 
 /* ---------- review-friendly summary ---------- */
 console.log('wrap: ' + a.label + ' \u00b7 ' + a.totals.workouts + ' workouts, ' + a.totals.sets + ' sets, ' +

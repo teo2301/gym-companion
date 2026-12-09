@@ -272,27 +272,42 @@ function rpeOf(sets) {
 }
 
 // Coach: double progression steered by RPE, exactly as gym_api._target (see the rules there).
-// Returns the target array; `why` is available as a (hidden) property.
+// Returns the target array; `why` and `ramp` (set by set) are available as hidden properties.
+// A ramp walks up in weight across its work sets (40x12, 50x10, 60x8): its top set is meant to be
+// heavy, so it is judged against the bottom of the rep range and every set moves up together.
 function target(name, lastSets, stepSize) {
   var work = asArray(lastSets).filter(function (s) { return (s.set_type || 'normal') !== 'warmup'; });
   if (!work.length) work = asArray(lastSets);
-  var out, why;
+  var out, why, ramp = false;
   function fin() {
     Object.defineProperty(out, 'why', {value: why, writable: true, configurable: true});
+    Object.defineProperty(out, 'ramp', {value: ramp, writable: true, configurable: true});
     Object.defineProperty(out, 'target', {value: out});
     return out;
   }
   if (!work.length) { out = []; why = ''; return fin(); }
   var top = 0, i;
   for (i = 0; i < work.length; i++) top = Math.max(top, setW(work[i]));
-  var goal = goalReps(name);
   if (top <= 0) {
     out = work.map(function (s) { return {w: 0, r: setR(s) + 1}; });
     why = '+1 rep each set';
     return fin();
   }
+  var low = COMPOUND.test(String(name || '')) ? 6 : 8;
+  // ramp: at least 2 work sets, never lighter in set order, and heavier at least once
+  if (work.length >= 2) {
+    ramp = true;
+    var rose = false;
+    for (i = 1; i < work.length; i++) {
+      var dw = setW(work[i]) - setW(work[i - 1]);
+      if (dw < 0) { ramp = false; break; }
+      if (dw > 0) rose = true;
+    }
+    ramp = ramp && rose;
+  }
+  var goal = ramp ? low : goalReps(name);
   var atTop = work.filter(function (s) { return setW(s) === top; });
-  var low = COMPOUND.test(String(name || '')) ? 6 : 8, step = num(stepSize);
+  var step = num(stepSize);
   var rpe = rpeOf(atTop), felt = rpe === null ? '' : 'RPE ' + fmtKg(rpe) + ' · ';
   var hit = atTop.every(function (s) { return setR(s) >= goal; });
   var minR = Math.min.apply(null, atTop.map(setR));
@@ -300,28 +315,45 @@ function target(name, lastSets, stepSize) {
   function moreReps(n) {
     return work.map(function (s) {
       var x = setR(s);
-      return setW(s) === top ? {w: top, r: Math.min(x + n, Math.max(goal, x))} : others(s);
+      if (setW(s) !== top) return others(s);
+      return ramp ? {w: top, r: x + n}                       // ramp: lift the top set only, no goal cap
+        : {w: top, r: Math.min(x + n, Math.max(goal, x))};
     });
   }
   if (hit && (rpe === null || rpe <= 8.5)) {
-    var inc = rpe !== null && rpe <= 6 ? step * 2 : step, reps = Math.max(low, minR - 4);
-    out = work.map(function (s) { return setW(s) === top ? {w: r2(top + inc), r: reps} : others(s); });
-    why = felt + (rpe !== null && rpe <= 6 ? 'felt easy · ' : '') + 'add ' + fmtKg(inc) + ' kg';
+    var inc = rpe !== null && rpe <= 6 ? step * 2 : step, reps = Math.max(low, minR - repDrop(top, inc));
+    if (ramp) {                                              // keep the shape: every set +inc, same reps
+      out = work.map(function (s) { return {w: r2(setW(s) + inc), r: setR(s)}; });
+      why = felt + (rpe !== null && rpe <= 6 ? 'felt easy · ' : '') + 'ramp · add ' + fmtKg(inc) + ' kg to every set';
+    } else {
+      out = work.map(function (s) { return setW(s) === top ? {w: r2(top + inc), r: reps} : others(s); });
+      why = felt + (rpe !== null && rpe <= 6 ? 'felt easy · ' : '') + 'add ' + fmtKg(inc) + ' kg';
+    }
   } else if (hit) {
-    out = work.map(function (s) { return setW(s) === top ? {w: top, r: setR(s)} : others(s); });
-    why = felt + 'tough · repeat ' + fmtKg(top) + ' kg to own it';
+    if (ramp) {                                              // tough: run the same ramp again to own it
+      out = work.map(function (s) { return {w: setW(s), r: setR(s)}; });
+      why = felt + 'ramp · repeat it to own it';
+    } else {
+      out = work.map(function (s) { return setW(s) === top ? {w: top, r: setR(s)} : others(s); });
+      why = felt + 'tough · repeat ' + fmtKg(top) + ' kg to own it';
+    }
   } else if (rpe !== null && rpe >= 9.5 && minR < low && dropTo(top, step) > 0) {
     var nw = dropTo(top, step);
     out = work.map(function (s) { return setW(s) === top ? {w: nw, r: low} : others(s); });
-    why = felt + 'too heavy · drop to ' + fmtKg(nw) + ' kg for more reps';
+    why = felt + (ramp ? 'ramp · too heavy · drop the top set to ' : 'too heavy · drop to ') +
+      fmtKg(nw) + ' kg for more reps';
   } else if (rpe !== null && rpe <= 7) {
-    out = moreReps(2); why = felt + 'more in the tank · +2 reps at ' + fmtKg(top) + ' kg';
+    out = moreReps(2);
+    why = felt + (ramp ? 'ramp · more in the tank · +2 reps on the top set' : 'more in the tank · +2 reps at ' + fmtKg(top) + ' kg');
   } else {
-    out = moreReps(1); why = felt + '+1 rep at ' + fmtKg(top) + ' kg';
+    out = moreReps(1);
+    why = felt + (ramp ? 'ramp · +1 rep on the top set' : '+1 rep at ' + fmtKg(top) + ' kg');
   }
   return fin();
 }
 
+// Reps to give back after adding weight, scaled to the jump (as gym_api._rep_drop): <=2.5% -> 1, <=5% -> 2, bigger -> 4.
+function repDrop(top, inc) { return inc <= top * 0.025 + 1e-9 ? 1 : inc <= top * 0.05 + 1e-9 ? 2 : 4; }
 function dropTo(w, step) { var nw = roundTo(w * 0.9, step); return nw >= w ? r2(w - step) : nw; }   // ~10% lighter
 
 // In-session coach line after rating a set: what to do on the NEXT set of the same exercise.
@@ -1166,13 +1198,50 @@ function wrap(opts) {
     improve = improve.slice(0, 3);
   }
 
+  /* ---- ready to go up: lifts the coach would add weight to next time.
+   * Same rules as the in-app next-session target (target()), never reimplemented here: when its top
+   * weight is above what the latest session used, the coach's "add X kg" branch fired. A ramp
+   * (40x12, 50x10, 60x8) carries `ramp:true` so the card can say every set moves up.
+   * Rated lifts first (lowest RPE = easiest), then unrated, then by name. Empty array when none. */
+  var latestBy = {};
+  for (i = 0; i < periodSessions.length; i++) {
+    var rp = periodSessions[i], rpex = rp.exercises;
+    for (name in rpex) {
+      if (!has(rpex, name) || !isStrength(rpex[name])) continue;
+      latestBy[name] = rp;                                  // chronological, so the latest session wins
+    }
+  }
+  function byName(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
+  var readyUp = [];
+  // month/year: only lifts still in rotation (latest session in the period's last 28 days)
+  var recentFrom = kind === 'week' ? startStr : ds(shiftDays(Math.min(P.end, now), -27));
+  keys(latestBy).forEach(function (nm) {
+    if (latestBy[nm].date_str < recentFrom) return;
+    var rset = workSets(latestBy[nm].exercises[nm]), tg = target(nm, rset, step(nm));
+    var topW = 0, toW = 0, q, entry = null;
+    for (q = 0; q < rset.length; q++) topW = Math.max(topW, setW(rset[q]));
+    for (q = 0; q < tg.length; q++) toW = Math.max(toW, num(tg[q].w));
+    if (!(toW > topW)) return;
+    for (q = 0; q < tg.length; q++) if (num(tg[q].w) === toW) { entry = tg[q]; break; }
+    var atTop = rset.filter(function (x) { return setW(x) === topW; });
+    readyUp.push({name: nm, from: topW, to: toW, reps: entry ? num(entry.r) : null,
+      done_reps: atTop.length ? Math.min.apply(null, atTop.map(setR)) : null,
+      rpe: rpeOf(atTop), ramp: !!tg.ramp, date: latestBy[nm].date_str, why: tg.why || ''});
+  });
+  readyUp.sort(function (a, b) {
+    if (a.rpe !== null && b.rpe !== null) return (a.rpe - b.rpe) || byName(a.name, b.name);
+    if (a.rpe !== null) return -1;
+    if (b.rpe !== null) return 1;
+    return byName(a.name, b.name);
+  });
+
   return {kind: kind, offset: offset, partial: P.partial, start: startStr, end: endStr, label: P.label,
     available: available, canOlder: canOlder,
     totals: totals, prev: prevTotals,
     prs: prs, best_workout: bestWorkout, top_exercises: topExercises,
     groups: groups, muscles: muscles, level: level, lifts_up: liftsUp, by_sub: bySub,
     streak_weeks: streakWeeks, longest_streak_weeks: longest, fav_day: favDay, rpe_avg: rpeAvg,
-    good: good, improve: improve};
+    ready_up: readyUp, good: good, improve: improve};
 }
 
 /* ---------- history + plan ---------- */

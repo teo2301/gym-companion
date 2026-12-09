@@ -497,7 +497,7 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
         page.wait_for_function("document.body.innerText.indexOf('Focus for next %s') >= 0" % kind, timeout=10000)
         page.wait_for_timeout(400)
         txt = page.inner_text("#wrBody")
-        for s in ["What went well", "Personal records", "Your training", "Muscles worked"] + extra:
+        for s in ["What went well", "Ready to go up", "Personal records", "Your training", "Muscles worked"] + extra:
             if s not in txt:
                 problems.append(f"{kind} wrap is missing {s!r}")
         for s in banned:

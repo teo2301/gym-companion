@@ -60,6 +60,25 @@ function insightRow(x, cls) {
   return '<div class="wrins ' + cls + '"><div class="wric" aria-hidden="true">' + e(x.icon) + '</div>' +
     '<div class="wrt"><b>' + e(x.title) + '</b><span>' + e(x.text) + '</span></div></div>';
 }
+/* "Ready to go up": lifts the coach's own target() would add weight to next time (engine `ready_up`).
+ * Ramps (40x12, 50x10, 60x8) show the top set and that every set moves up by the same step. */
+function readyRows(rows) {
+  if (!rows.length) return '<p class="wrnote">Nothing to bump yet. Hit your rep goal at RPE 8.5 or under and a lift shows up here.</p>';
+  var shown = rows.slice(0, 6), anyUnrated = false, html = shown.map(function (x) {
+    if (x.rpe == null) anyUnrated = true;
+    var reps = x.reps == null ? '\u2013' : x.reps, rated = x.rpe != null ? 'RPE ' + kg(x.rpe) + ' \u00b7 ' : '';
+    var did = x.done_reps == null ? reps : x.done_reps;
+    var what = x.ramp ? 'Ramp \u00b7 top set ' + rated + did + ' reps'
+      : (x.rpe != null ? rated : 'Not rated \u00b7 ') + did + ' reps done';
+    var up = x.ramp ? '<small>every set +' + kg(x.to - x.from) + ' kg</small>'
+      : '<small>aim for ' + reps + '+ reps</small>';
+    return '<div class="pgrow" style="cursor:default"><div><b>' + e(x.name) + '</b><small>' + what + '</small></div>' +
+      '<span class="v">' + kg(x.from) + ' \u2192 ' + kg(x.to) + ' kg' + up + '</span></div>';
+  }).join('');
+  if (rows.length > 6) html += '<p class="wrnote">+' + (rows.length - 6) + ' more lifts ready</p>';
+  if (anyUnrated) html += '<p class="wrnote">Rate your sets (RPE) for sharper suggestions.</p>';
+  return html;
+}
 function prRows(prs) {
   if (!prs.length) return '<p class="wrnote">No new records this time \u2014 the work still counts.</p>';
   var rows = prs.slice(0, 5).map(function (p) {
@@ -128,22 +147,27 @@ function draw() {
     (D.improve.length ? D.improve.map(function (x) { return insightRow(x, 'focus'); }).join('')
       : '<p class="wrnote">Nothing to change \u2014 keep going.</p>') + '</div>';
 
-  /* 4. PRs */
+  /* 4. ready to go up */
+  html += '<div class="pgcard"><div class="pgch"><h3>Ready to go up</h3></div>' +
+    '<p class="pgsub">You hit your reps and it felt manageable. Try this next time.</p>' +
+    readyRows(D.ready_up || []) + '</div>';
+
+  /* 5. PRs */
   html += '<div class="pgcard"><div class="pgch"><h3>Personal records</h3><span class="pgsub" style="margin:0">' +
     D.prs.length + ' in this ' + w + '</span></div>' + prRows(D.prs) + '</div>';
 
-  /* 5. training chart */
+  /* 6. training chart */
   html += '<div class="pgcard"><div class="pgch"><h3>Your training</h3><button class="pgtab" id="wrTab">Table</button></div>' +
     '<p class="pgsub">Workouts per ' + (D.kind === 'week' ? 'day' : D.kind === 'month' ? 'week' : 'month') + '.</p>' +
     '<div id="wr_chart"></div></div>';
 
-  /* 6. muscles */
+  /* 7. muscles */
   html += '<div class="pgcard"><div class="pgch"><h3>Muscles worked</h3></div>' +
     (D.kind === 'week' ? '' : '<p class="pgsub">Average sets per week.</p>') +
     '<div class="bodycard small" style="background:transparent;padding:0"><div id="wrMap"></div>' +
     '<div class="legend" id="wrLegend"></div></div></div>';
 
-  /* 7. month/year: lifts that went up; year: favourite day, streak, level */
+  /* 8. month/year: lifts that went up; year: favourite day, streak, level */
   if (D.kind !== 'week') {
     html += '<div class="pgcard"><div class="pgch"><h3>Lifts that went up</h3></div>' +
       (D.lifts_up.length ? D.lifts_up.map(function (x) {

@@ -3,6 +3,16 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.24 — 9 Dec 2026: ready to go up + ramp sets
+
+- **Ready to go up.** Every wrap-up (week / month / year) has a card listing the lifts the coach would add weight to
+  next time, with "from → to kg" and the reps done / to aim for. Uses the same rules as next-session targets: reps
+  hit at RPE ≤ 8.5 (or unrated). Rated lifts first, easiest first; month/year only list lifts done in the last 4 weeks.
+- **Ramp sets.** Work sets that climb in weight (40×12, 50×10, 60×8) are recognised: the top set is judged against the
+  bottom of the rep range (6 compound / 8 accessory) and, when ready, every set goes up by the same step.
+- **Gentler rep reset.** After adding weight the reps given back scale with the jump: ≤2.5% heavier → 1 rep,
+  ≤5% → 2, bigger → 4 (was always 4, too much with 0.5 kg steps).
+
 ## 1.23 — 8 Dec 2026: wrap-ups
 
 - **Wrap-ups (week / month / year).** A "🎁 Wrap-up" tile on home (with a "New" dot until you open it) leads to
