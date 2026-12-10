@@ -3,6 +3,12 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.32 — 10 Dec 2026: hair colour
+
+- **Hair colour.** Settings → Your character has a Hair colour row: Natural (as drawn), eight presets (black, browns,
+  auburn, ginger, blonde, platinum, grey) or **any colour** from the rainbow swatch's colour picker. Shading and
+  highlights are kept. Saved in backups and shown on the watch too.
+
 ## 1.31 — 10 Dec 2026: new look, new characters, character on the watch
 
 - **New characters.** The lifter is now an illustrated male or female character that changes look at every tier

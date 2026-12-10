@@ -412,6 +412,13 @@ textarea.txt{min-height:96px;resize:none}
 .char-photo .char-badge b{color:var(--tier);font-size:16px}
 @keyframes charbreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.015)}}
 .char-row{display:flex;gap:8px;margin:8px 0 12px;flex-wrap:wrap}
+.tones.hc button{width:34px;height:34px}
+.tones.hc .hc-nat{background:linear-gradient(135deg,#6e4528 0 50%,#1d1b1c 50% 100%)}
+.tones.hc .hc-pick{display:block;width:34px;height:34px;border-radius:50%;border:2px solid var(--line);box-sizing:border-box;transition:transform .15s var(--spring);position:relative;overflow:hidden;background:conic-gradient(#e04f4f,#e2c078,#7fd36b,#4fb6e0,#8a6cf0,#e04fa0,#e04f4f)}
+.tones.hc .hc-pick input{position:absolute;inset:-8px;width:calc(100% + 16px);height:calc(100% + 16px);opacity:0;border:0;padding:0;cursor:pointer}
+.tones.hc .hc-pick.custom{background:var(--hc)}
+.tones.hc .hc-pick.on{border-color:var(--accent-text);transform:scale(1.12);box-shadow:0 0 0 3px var(--voltglow)}
+.tones.hc .hc-pick.custom::after{content:'✎';position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none}
 .char-row button{flex:1;min-width:88px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-weight:800;font-size:13px}
 .char-row button.on{border-color:var(--accent-text);background:rgba(var(--volt-rgb),.12);color:var(--accent-text)}
 .char-crop{position:relative;width:100%;aspect-ratio:3/4;border:2px dashed var(--volt);border-radius:16px;overflow:hidden;background:#05070a;margin:10px 0}
@@ -633,11 +640,46 @@ function hairRow() {
     return '<button data-hair="' + h.id + '"' + (h.id === Lifter.hair() ? ' class="on"' : '') + '>' + h.name + '</button>';
   }).join('') + '</div>';
 }
+/* Hair colour: Natural (as drawn), presets, or any colour from the picker (the last swatch). */
+function hairColorRow() {
+  var cur = Lifter.hairColor(), preset = false;
+  var sw = Lifter.hairColors().map(function (c) {
+    var on = c.color === cur; if (on) preset = true;
+    return '<button data-hc="' + c.color + '" aria-label="Hair ' + c.name + '" title="' + c.name + '" style="background:' + c.color + '"' + (on ? ' class="on"' : '') + '></button>';
+  }).join('');
+  var custom = cur && !preset;
+  return '<div id="hairColorWrap"' + (Lifter.hair() === 'bald' ? ' hidden' : '') + '><div class="label" style="margin:2px 0 0">Hair colour</div>' +
+    '<div class="tones hc" id="hairColorRow"><button data-hc="" class="hc-nat' + (cur ? '' : ' on') + '" aria-label="Natural hair colour" title="Natural"></button>' + sw +
+    '<label class="hc-pick' + (custom ? ' custom on' : '') + '" title="Any colour"' + (custom ? ' style="--hc:' + cur + '"' : '') + '>' +
+    '<input type="color" id="hairColorPick" aria-label="Pick any hair colour" value="' + (cur || '#6e4528') + '"></label></div></div>';
+}
+function setHairColor(c) {
+  var v = Lifter.setHairColor(c); Store.set('charHairColor', v || '');
+  var row = $('hairColorRow'); if (!row) return;
+  var preset = false;
+  Array.prototype.forEach.call(row.querySelectorAll('button'), function (b) {
+    var on = (b.getAttribute('data-hc') || null) === v; if (on && v) preset = true; b.classList.toggle('on', on);
+  });
+  var pk = row.querySelector('.hc-pick'), custom = !!v && !preset;
+  pk.classList.toggle('custom', custom); pk.classList.toggle('on', custom);
+  if (custom) pk.style.setProperty('--hc', v);
+  if (prog) renderLifter();
+}
+function wireHairColorRow() {
+  var row = $('hairColorRow'); if (!row) return;
+  row.onclick = function (e) {
+    var b = e.target && e.target.closest && e.target.closest('button[data-hc]'); if (!b) return;
+    buzz(); setHairColor(b.getAttribute('data-hc') || null);
+  };
+  var pick = $('hairColorPick'), t = null;
+  pick.oninput = function () { var v = pick.value; clearTimeout(t); t = setTimeout(function () { setHairColor(v); }, 120); };
+  pick.onchange = function () { clearTimeout(t); setHairColor(pick.value); };
+}
 function toneRow() {
   return '<div class="label" style="margin:2px 0 0">Your character</div>' +
     '<div class="char-row" id="bodyRow">' + BODIES.map(function (b) {
       return '<button data-body="' + b.id + '"' + (b.id === Lifter.body() ? ' class="on"' : '') + '>' + b.name + '</button>';
-    }).join('') + '</div>' + hairRow() + '<div class="tones" id="toneRow">' +
+    }).join('') + '</div>' + hairRow() + hairColorRow() + '<div class="label" style="margin:2px 0 0">Skin tone</div><div class="tones" id="toneRow">' +
     Lifter.tones().map(function (t) {
       return '<button data-tone="' + t.id + '" aria-label="Skin tone ' + t.id + '" style="background:' + t.color + '"' +
         (t.id === Lifter.tone() ? ' class="on"' : '') + '></button>';
@@ -660,23 +702,26 @@ function wireToneRow() {
     if (prog) renderLifter();
   };
   refreshHairRow();
+  wireHairColorRow();
 }
 function refreshHairRow() {   // the hairstyle list depends on the body, so redraw it when that changes
   var hr = $('hairRow'); if (!hr) return;
   var tmp = document.createElement('div'); tmp.innerHTML = hairRow(); hr.parentNode.replaceChild(tmp.firstChild, hr);
   hr = $('hairRow');
+  var hw = $('hairColorWrap'); if (hw) hw.hidden = Lifter.hair() === 'bald';
   hr.onclick = function (e) {
     var id = e.target && e.target.getAttribute('data-hair'); if (!id) return;
     buzz(); Lifter.setHair(id); Store.set('charHair', id);
     Array.prototype.forEach.call(hr.querySelectorAll('button'), function (b) { b.classList.toggle('on', b === e.target); });
+    var hw = $('hairColorWrap'); if (hw) hw.hidden = Lifter.hair() === 'bald';
     if (prog) renderLifter();
   };
 }
 function applyTone() {
-  return Promise.all([Store.get('skinTone'), Store.get('charBody'), Store.get('sex'), Store.get('charHair')]).then(function (v) {
-    var before = Lifter.tone() + Lifter.body() + Lifter.hair();
-    Lifter.setSex(v[2]); Lifter.setBody(v[1]); Lifter.setHair(v[3]);
-    if (Lifter.setTone(v[0]) + Lifter.body() + Lifter.hair() !== before && prog) renderLifter();
+  return Promise.all([Store.get('skinTone'), Store.get('charBody'), Store.get('sex'), Store.get('charHair'), Store.get('charHairColor')]).then(function (v) {
+    var before = Lifter.tone() + Lifter.body() + Lifter.hair() + Lifter.hairColor();
+    Lifter.setSex(v[2]); Lifter.setBody(v[1]); Lifter.setHair(v[3]); Lifter.setHairColor(v[4]);
+    if (Lifter.setTone(v[0]) + Lifter.body() + Lifter.hair() + Lifter.hairColor() !== before && prog) renderLifter();
   }).catch(function () {});
 }
 /* ---------- profile: physiology and goals. Benchmarks are estimates, not prescriptions. */

@@ -20,7 +20,7 @@ ASSETS="$ROOT/android/app/src/main/assets/gym"
 APP_FILES=(index.html body.js character.js gymcore.js gymstore.js backup.js pwa.js photo.js social.js charts.js progress.js wrap.js calendar.js profile.js cardio.js watchlink.js sharecard.js fonts/inter-var.woff2 fonts/OFL-Inter.txt exercises.json manifest.json
            icon-180.png icon-192.png icon-512.png revamp.css)
 # Character art: every sprite + skin mask in lifter/ (one per body x level x hairstyle)
-APP_FILES+=( $(cd "$SRC" && ls lifter/*.webp lifter/*.skin.png | sort) )
+APP_FILES+=( $(cd "$SRC" && ls lifter/*.webp lifter/*.skin.png lifter/*.hair.png | sort) )
 
 SOCIAL_API=${GYM_SOCIAL_API:-$(cat "$HOME/.config/gym-companion/social-api.txt" 2>/dev/null)}
 PUBLIC_CONFIG="// Public build: offline, workouts stay on this device. Friends & feed (opt-in) use the API below.

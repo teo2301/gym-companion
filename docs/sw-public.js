@@ -3,7 +3,7 @@
  * Strategy: serve from cache, refresh in the background; a new CACHE name drops old copies.
  * Bump CACHE whenever any shipped file changes (tools/build.sh does this from a content hash).
  */
-var CACHE = 'gym-public-c2971a25848c';
+var CACHE = 'gym-public-dfb1f29f2eef';
 var SHELL = ['./', 'index.html', 'config.js', 'body.js', 'character.js', 'gymcore.js', 'gymstore.js',
   'backup.js', 'pwa.js', 'photo.js', 'social.js', 'charts.js', 'progress.js', 'wrap.js', 'cardio.js', 'watchlink.js', 'sharecard.js', 'fonts/inter-var.woff2', 'exercises.json',
   'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'revamp.css'].concat(
@@ -29,6 +29,8 @@ var SHELL = ['./', 'index.html', 'config.js', 'body.js', 'character.js', 'gymcor
     'lifter/f1-pixie.webp', 'lifter/f1-pixie.skin.png', 'lifter/f2-pixie.webp', 'lifter/f2-pixie.skin.png', 'lifter/f3-pixie.webp', 'lifter/f3-pixie.skin.png', 'lifter/f4-pixie.webp', 'lifter/f4-pixie.skin.png', 'lifter/f5-pixie.webp', 'lifter/f5-pixie.skin.png',
     'lifter/f1-hijab.webp', 'lifter/f1-hijab.skin.png', 'lifter/f2-hijab.webp', 'lifter/f2-hijab.skin.png', 'lifter/f3-hijab.webp', 'lifter/f3-hijab.skin.png', 'lifter/f4-hijab.webp', 'lifter/f4-hijab.skin.png', 'lifter/f5-hijab.webp', 'lifter/f5-hijab.skin.png',
   ]);
+// Hair colour masks: one next to every sprite (lifter/<stem>.hair.png).
+SHELL = SHELL.concat(SHELL.filter(function (f) { return /^lifter\/.*\.webp$/.test(f); }).map(function (f) { return f.replace(/\.webp$/, '.hair.png'); }));
 
 self.addEventListener('install', function (e) {
   // cache: 'reload' skips the browser's HTTP cache (GitHub Pages sets max-age=600), so a new version
