@@ -168,6 +168,23 @@ var Backup = {
     return store.pickFile().then(function (text) { return text ? restorePreview(text) : false; });  // '' = picker cancelled
   },
 
+  /* Used by the encrypted cloud backup: the same data a file backup contains, without writing a file. */
+  snapshot: function () {
+    if (!store) return Promise.reject(new Error('Backup not initialised'));
+    return store.backupData({includeCycle: includeCycle}).then(function (data) {
+      return (global.GymPhoto ? global.GymPhoto.data() : Promise.resolve(null)).then(function (character) {
+        if (character) data.character = character;
+        return data;
+      });
+    });
+  },
+  apply: function (data, strategy) { return restoreNow(data, strategy); },
+  hasData: function () {
+    if (!store) return Promise.resolve(false);
+    return store.backupData().then(function (d) { return !!(d && d.sessions && d.sessions.length); })
+      .catch(function () { return false; });
+  },
+
   maybeNudge: function () {
     if (!store || store.mode !== 'public') return Promise.resolve(false);
     return Promise.all([store.get('lastBackupAt'), store.get('lastBackupNudge'), store.backupData()])

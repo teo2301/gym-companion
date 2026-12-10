@@ -201,24 +201,59 @@ function wirePicker(id, square, onBlob) {
 function joinSheet() {
   var blob = null;
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">Join your friends</h2>' +
-    '<p class="sub" style="margin-bottom:12px">Pick the name friends will see. Your workouts stay private until you choose to share one.</p>' +
-    '<input class="txt" id="sName" maxlength="30" placeholder="Your name" autocomplete="nickname">' +
+    '<p class="sub" style="margin-bottom:12px">No password — we email you a 6-digit code. Your workouts stay private until you choose to share one.</p>' +
+    '<input class="txt" id="sEm" type="email" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false">' +
+    '<input class="txt" id="sName" maxlength="30" placeholder="Your name (friends see this)" autocomplete="nickname">' +
     photoPicker('sAva', '📷 Profile photo (optional)') +
-    '<button class="log" id="sGo">Join</button>' +
-    '<button class="finish" id="sHave">I already have an account (recovery key)</button>');
+    '<button class="log" id="sEmGo">Email me a code</button>' +
+    '<div id="sEmBox" style="display:none"><input class="txt" id="sEmC" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code">' +
+    '<button class="log" id="sEmOk">Sign in</button></div>' +
+    '<button class="finish" id="sHave">I already have an account (recovery key)</button>' +
+    '<p class="sub" style="text-align:center;font-size:12.5px;margin:10px 2px 0">' +
+      '<a href="#" id="sAnon" style="color:var(--volt)">Continue without an email</a> — you can add one later.</p>');
   $('sHave').onclick = function () { recoverSheet(); };
   Store.get('userName').then(function (n) { if (n && $('sName') && !$('sName').value) $('sName').value = n; }).catch(function () {});
   wirePicker('sAva', true, function (b) { blob = b; });
-  $('sGo').onclick = function () {
-    var name = $('sName').value.trim(); if (!name) { toast('Pick a name'); return; }
+  $('sEmGo').onclick = function () {
+    var em = $('sEm').value.trim();
+    if (!em) { toast('Enter your email'); return; }
+    this.disabled = true; this.textContent = 'Sending…';
+    api('POST', '/api/auth/start', {email: em, name: $('sName').value.trim() || undefined}).then(function () {
+      $('sEmBox').style.display = 'block'; toastOk('Code sent'); $('sEmC').focus();
+    }).catch(function (err) {
+      toast(err.status === 502 ? 'Email sign-in isn’t set up yet — use “Continue without an email” for now' : err.message);
+    }).then(function () {
+      if ($('sEmGo')) { $('sEmGo').disabled = false; $('sEmGo').textContent = 'Email me a code'; }
+    });
+  };
+  $('sEmOk').onclick = function () {
+    var em = $('sEm').value.trim(), c = $('sEmC').value.replace(/\D/g, '');
+    if (c.length !== 6) { toast('Enter the 6-digit code'); return; }
     this.disabled = true;
+    var created = false;
+    api('POST', '/api/auth/verify', {email: em, code: c, name: $('sName').value.trim() || undefined}).then(function (j) {
+      created = !!j.created;
+      remember(j.token, j.me);
+      return blob ? api('PUT', '/api/me/avatar', undefined, blob).then(function (k) { remember(null, k.me); }) : null;
+    }).then(function () {
+      closeSheet(); toastOk('Welcome, ' + me.name); renderHome();
+      if (created) setTimeout(recoveryKeySheet, 350);       // new account: make them save the key
+      if (pendingInvite) setTimeout(acceptInvite, created ? 1000 : 300);
+      maybeOfferCloud();
+    }).catch(function (err) { toast(err.message); if ($('sEmOk')) $('sEmOk').disabled = false; });
+  };
+  $('sAnon').onclick = function (ev) {
+    if (ev) ev.preventDefault();
+    var name = $('sName').value.trim();
+    if (!name) { toast('Pick a name first'); return; }
     api('POST', '/api/register', {name: name}).then(function (j) {
       remember(j.token, j.me);
       return blob ? api('PUT', '/api/me/avatar', undefined, blob).then(function (k) { remember(null, k.me); }) : null;
     }).then(function () {
       closeSheet(); toastOk('Welcome, ' + me.name); renderHome();
-      if (pendingInvite) setTimeout(acceptInvite, 300); else setTimeout(recoveryKeySheet, 300);
-    }).catch(function (err) { toast(err.message); $('sGo').disabled = false; });
+      setTimeout(recoveryKeySheet, 300);                    // new account: make them save the key
+      if (pendingInvite) setTimeout(acceptInvite, 1000);
+    }).catch(function (err) { toast(err.message); });
   };
 }
 function profileSheet() {
@@ -230,8 +265,12 @@ function profileSheet() {
     '<label class="stog"><input type="checkbox" id="sShareProf"' + (shareOn ? ' checked' : '') + '><span>Share my stats (calendar, Progress, recent workouts). Off = friends see only your name and level.</span></label>' +
     '<p class="sub" style="font-size:12.5px;margin:-4px 2px 10px">Photos are shared one at a time: My profile → Progress photos → Public / Private.</p>' +
     '<button class="log" id="sSaveP">Save</button>' +
+    '<button class="finish" id="sUserBtn">@ Username' + (me.username ? ': ' + e(me.username) : ' (friends can add you)') + '</button>' +
+    '<button class="finish" id="sEmailBtn">✉️ Add an email (optional)' + (me.email ? ': ' + e(me.email) : '') + '</button>' +
+    '<button class="finish" id="sCloud">☁️ Encrypted cloud backup</button>' +
     '<button class="finish" id="sRecov">🔑 Recovery key (keeps your friends if you lose your login)</button>' +
     '<button class="finish" id="sReset">Get a new friend code</button>' +
+    '<button class="finish" id="sOut">Sign out of Friends</button>' +
     '<button class="danger" id="sDelAcc">Delete my account and all my posts</button>');
   wirePicker('sAva2', true, function (b) { blob = b; });
   $('sSaveP').onclick = function () {
@@ -246,26 +285,70 @@ function profileSheet() {
     Promise.all(jobs).then(function () { if (srvChange) { location.reload(); return; } closeSheet(); toastOk('Profile saved'); renderHome(); }).catch(function (err) { toast(err.message); });
   };
   $('sRecov').onclick = function () { recoveryKeySheet(); };
+  $('sUserBtn').onclick = function () { usernameSheet(); };
+  $('sEmailBtn').onclick = function () { emailLinkSheet(); };
+  $('sCloud').onclick = function () { if (window.GymCloud) GymCloud.open(); };
+  $('sOut').onclick = function () {
+    if (!confirm('Sign out of Friends on this device? Your workouts stay here; sign in again with your email or recovery key.')) return;
+    api('POST', '/api/auth/logout').catch(function () {}).then(function () {
+      forget(); closeSheet(); toastOk('Signed out of Friends');
+    });
+  };
   $('sReset').onclick = function () {
     if (!confirm('Make a new friend code? Your old code and invite links stop working (current friends stay).')) return;
     api('POST', '/api/me/code').then(function (j) { remember(null, j.me); toastOk('New code: ' + j.me.code); friendsSheet(); }).catch(function (err) { toast(err.message); });
   };
   $('sDelAcc').onclick = function () {
     if (!confirm('Delete your friends account? All your posts, photos, likes and comments are removed for good. Your workouts in this app are NOT affected.')) return;
-    api('DELETE', '/api/me').then(function () { closeSheet(); forget(); toastOk('Account deleted'); }).catch(function (err) { toast(err.message); });
+    api('DELETE', '/api/me').then(function () {
+      Store.set('recoveryKey', null);
+      closeSheet(); forget(); toastOk('Account deleted');
+    }).catch(function (err) { toast(err.message); });
   };
 }
 
 /* ---------- recovery: a lost login must never mean lost friends */
 function recoveryKeySheet() {
-  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Your recovery key</h2>' +
-    '<p class="sub" style="margin-bottom:10px">Save this somewhere safe (notes app, password manager). If you ever lose your login — new phone, cleared data — enter it on the Join screen and you get your friends, posts and profile back. Making a new key replaces the old one.</p>' +
-    '<div class="scode" id="sKey" style="font-size:19px">…</div>' +
-    '<div class="sbtns"><button class="pri" id="sKeyCopy">Copy key</button><button id="sKeyDone">Done</button></div>');
-  $('sKeyDone').onclick = function () { closeSheet(); setTimeout(friendsSheet, 250); };
-  api('POST', '/api/me/recovery').then(function (j) {
-    $('sKey').textContent = j.key; $('sKeyCopy').onclick = function () { copy(j.key); };
+  Store.get('recoveryKey').then(function (saved) {
+    if (saved && saved.uid === (me && me.id) && saved.key) return showRecovery(saved.key, true);
+    return api('POST', '/api/me/recovery').then(function (j) {
+      return Store.set('recoveryKey', {key: j.key, uid: me.id, at: Date.now()}).then(function () {
+        showRecovery(j.key, false);
+      });
+    });
   }).catch(function (err) { toast(err.message); });
+}
+/* Unmissable on purpose: the key is the only way back if the email or phone is lost. */
+function showRecovery(key, existing) {
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Save your recovery key</h2>' +
+    '<p class="sub" style="margin-bottom:10px"><b>This is the only way back into your account if you lose access to your email or phone.</b> ' +
+      'We cannot recover it for you — keep it somewhere safe (password manager, notes app, a printed copy).</p>' +
+    '<div class="scode" id="sKey" style="font-size:19px">' + e(key) + '</div>' +
+    '<div class="sbtns"><button class="pri" id="sKeyCopy">Copy key</button><button id="sKeyFile">Save as file</button></div>' +
+    (existing ? '' : '<label class="stog" style="margin-top:14px"><input type="checkbox" id="sKeyAck"><span>I have saved this key somewhere safe.</span></label>') +
+    '<button class="log" id="sKeyDone"' + (existing ? '' : ' disabled style="opacity:.45"') + '>Done</button>' +
+    (existing ? '<button class="finish" id="sKeyNew">Generate a new key (the old one stops working)</button>' : ''));
+  if (!existing) $('sKeyAck').onchange = function () {
+    $('sKeyDone').disabled = !this.checked;
+    $('sKeyDone').style.opacity = this.checked ? 1 : .45;
+  };
+  $('sKeyCopy').onclick = function () { copy(key); };
+  $('sKeyFile').onclick = function () {
+    var txt = 'Gym Companion recovery key\n\n' + key + '\n\nKeep this private. It is the only way back into your account if you lose access to your email or phone.\n';
+    if (Store.saveFile) {
+      Store.saveFile('gym-recovery-key.txt', txt).then(function (ok) {
+        if (ok !== false) toastOk('Recovery key saved to a file');
+      }, function () { copy(key); });
+    } else copy(key);
+  };
+  $('sKeyDone').onclick = function () { closeSheet(); };
+  if ($('sKeyNew')) $('sKeyNew').onclick = function () {
+    if (!confirm('Generate a new recovery key? Any old key you saved will stop working.')) return;
+    api('POST', '/api/me/recovery').then(function (j) {
+      Store.set('recoveryKey', {key: j.key, uid: me.id, at: Date.now()});
+      showRecovery(j.key, true);
+    }).catch(function (err) { toast(err.message); });
+  };
 }
 function recoverSheet() {
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">Get your account back</h2>' +
@@ -276,19 +359,64 @@ function recoverSheet() {
     var btn = this; btn.disabled = true;
     api('POST', '/api/recover', {key: $('sRk').value}).then(function (j) {
       remember(j.token, j.me); closeSheet(); toastOk('Welcome back, ' + j.me.name); renderHome(); setTimeout(friendsSheet, 300);
-      setTimeout(function () { sync(true); }, 800);
+      setTimeout(function () { sync(true); }, 800); maybeOfferCloud();
     }).catch(function (err) { toast(err.message); btn.disabled = false; });
   };
+}
+
+/* ---------- account settings ---------- */
+function usernameSheet() {
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Username</h2>' +
+    '<p class="sub" style="margin-bottom:12px">Friends can add you by @username instead of typing a code. 3–20 letters, numbers or underscores.</p>' +
+    '<input class="txt" id="sU" value="' + e(me.username || '') + '" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="username">' +
+    '<button class="log" id="sUGo">Save username</button>');
+  $('sUGo').onclick = function () {
+    this.disabled = true;
+    api('POST', '/api/me/username', {username: $('sU').value}).then(function (j) {
+      remember(null, j.me); toastOk('Username saved'); closeSheet();
+    }).catch(function (err) { toast(err.message); if ($('sUGo')) $('sUGo').disabled = false; });
+  };
+}
+function emailLinkSheet() {
+  var cur = me.email
+    ? '<p class="sub" style="margin-bottom:12px">Signed in as <b>' + e(me.email) + '</b>. Use this email to sign in on a new phone or the web.</p>'
+    : '<p class="sub" style="margin-bottom:12px">Add an email so you can sign in on a new phone or the web. It is only used for the sign-in code.</p>';
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Email login</h2>' + cur +
+    '<input class="txt" id="sEl" type="email" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false">' +
+    '<button class="log" id="sElGo">Email me a code</button>' +
+    '<div id="sElBox" style="display:none"><input class="txt" id="sElC" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code">' +
+    '<button class="log" id="sElOk">Confirm email</button></div>');
+  $('sElGo').onclick = function () {
+    var em = $('sEl').value.trim(); if (!em) { toast('Enter your email'); return; }
+    this.disabled = true;
+    api('POST', '/api/auth/link', {email: em}).then(function () {
+      $('sElBox').style.display = 'block'; toastOk('Code sent');
+    }).catch(function (err) {
+      toast(err.status === 502 ? 'Email is not set up on the server yet' : err.message);
+    }).then(function () { if ($('sElGo')) $('sElGo').disabled = false; });
+  };
+  $('sElOk').onclick = function () {
+    this.disabled = true;
+    api('POST', '/api/auth/link/verify', {email: $('sEl').value.trim(), code: $('sElC').value}).then(function (j) {
+      remember(null, j.me); toastOk('Email linked'); closeSheet();
+    }).catch(function (err) { toast(err.message); if ($('sElOk')) $('sElOk').disabled = false; });
+  };
+}
+function maybeOfferCloud() {
+  if (window.GymCloud && GymCloud.offerRestore) setTimeout(function () { GymCloud.offerRestore(); }, 900);
 }
 
 /* ---------- friends */
 function friendsSheet() {
   var link = INVITE_URL + encodeURIComponent(me.code);
+  var web = (window.GYM_PUBLIC && !/appassets\.androidplatform\.net/.test(location.origin))
+    ? '<button class="finish" id="sWeb">🖥 Open web dashboard</button>' : '';
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">Friends</h2><p class="sub" style="margin-bottom:6px">Your friend code</p>' +
     '<div class="scode">' + e(me.code) + '</div>' +
     '<div class="sbtns" style="margin-bottom:16px"><button class="pri" id="sInvite">Share invite</button><button id="sCopy">Copy code</button><button id="sProf">👤 Profile</button></div>' +
-    '<div class="scin" style="margin-bottom:16px"><input class="txt" id="sAdd" placeholder="Friend’s code (e.g. K7Q2-M9XP)" autocomplete="off" autocapitalize="characters"><button id="sAddGo">Add</button></div>' +
-    '<div class="label" style="margin:0 2px 8px">Your friends</div><div id="sList"><p class="sub">Loading…</p></div>');
+    '<div class="scin" style="margin-bottom:16px"><input class="txt" id="sAdd" placeholder="Friend’s code or username" autocomplete="off" autocapitalize="characters"><button id="sAddGo">Add</button></div>' +
+    '<div class="label" style="margin:0 2px 8px">Your friends</div><div id="sList"><p class="sub">Loading…</p></div>' +
+    web + '<button class="finish" id="sDevice">🔗 Sign in on another device</button>');
   $('sInvite').onclick = function () {
     var txt = 'Add me on Gym Companion: ' + link;
     if (navigator.share) navigator.share({title: 'Gym Companion', text: 'Add me on Gym Companion (code ' + me.code + ')', url: link}).catch(function () {});
@@ -297,7 +425,25 @@ function friendsSheet() {
   $('sCopy').onclick = function () { copy(me.code); };
   $('sProf').onclick = function () { profileSheet(); };
   $('sAddGo').onclick = function () { addFriend($('sAdd').value); };
+  if ($('sWeb')) $('sWeb').onclick = function () {
+    var base = location.origin + location.pathname.replace(/[^/]*$/, '');   // …/gym-companion/
+    window.open(base + 'dashboard.html#social-login=' + encodeURIComponent(token), '_blank');
+  };
+  $('sDevice').onclick = function () { deviceSheet(); };
   loadFriends();
+}
+/* One-time code the web dashboard can swap for its own login (the phone stays signed in). */
+function deviceSheet() {
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Sign in on another device</h2>' +
+    '<p class="sub" style="margin-bottom:12px">Open the dashboard in a browser, then enter this code. It works once and expires in 5 minutes.</p>' +
+    '<div class="scode" id="sDev" style="font-size:22px;letter-spacing:.12em">…</div>' +
+    '<div class="sbtns"><button class="pri" id="sDevCopy">Copy code</button><button id="sDevDone">Done</button></div>');
+  $('sDevDone').onclick = function () { closeSheet(); setTimeout(friendsSheet, 250); };
+  api('POST', '/api/auth/device').then(function (j) {
+    if (!$('sDev')) return;
+    $('sDev').textContent = j.code;
+    $('sDevCopy').onclick = function () { copy(j.code); };
+  }).catch(function (err) { if ($('sDev')) $('sDev').textContent = '—'; toast(err.message); });
 }
 function loadFriends() {
   api('GET', '/api/friends').then(function (j) {
@@ -316,9 +462,11 @@ function loadFriends() {
     });
   }).catch(function (err) { if ($('sList')) $('sList').innerHTML = '<p class="sub">' + e(err.message) + '</p>'; });
 }
-function addFriend(code) {
-  code = String(code || '').trim(); if (!code) { toast('Type a friend code'); return; }
-  return api('POST', '/api/friends', {code: code}).then(function (j) {
+function addFriend(input) {
+  var v = String(input || '').trim(); if (!v) { toast('Type a friend code or username'); return; }
+  var compact = v.replace(/[^A-Za-z0-9]/g, '');
+  var body = (v.indexOf('-') >= 0 || compact.length === 8) ? {code: v} : {username: v.replace(/^@/, '')};
+  return api('POST', '/api/friends', body).then(function (j) {
     buzz([10, 40, 10]); toastOk('You and ' + j.friend.name + ' are now friends'); if ($('sAdd')) $('sAdd').value = '';
     loadFriends(); renderHome();
   }).catch(function (err) { toast(err.message); });
@@ -656,11 +804,12 @@ function init() {
     renderHome();
     Store.get('socialShare').then(function (x) { shareOn = x !== false; }, function () {});
     if (window.GymProfile) GymProfile.refreshPhotos();
-    if (token) api('GET', '/api/me').then(function (j) { remember(null, j.me); if (j.owner) { owner = {dashboard_url: j.dashboard_url || ''}; renderHome(); linkOwner(); } if (pendingInvite) acceptInvite(); setTimeout(sync, 1500); }).catch(function () {});
+    if (token) api('GET', '/api/me').then(function (j) { remember(null, j.me); if (j.owner) { owner = {dashboard_url: j.dashboard_url || ''}; renderHome(); linkOwner(); } if (pendingInvite) acceptInvite(); if (j.me && j.me.hasBackup) maybeOfferCloud(); setTimeout(sync, 1500); }).catch(function () {});
     else if (pendingInvite) whenQuiet(joinSheet);
   });
 }
 window.Social = {sync: sync, init: init, renderHome: renderHome, share: shareSheet, feed: feedSheet, friends: friendsSheet,
   joined: function () { return !!token; }, enabled: enabled, profile: profileView,
-  sharing: function () { return shareOn; }, setSharing: setSharing, setPhotoPublic: setPhotoPublic, syncPhotos: syncPhotos};
+  sharing: function () { return shareOn; }, setSharing: setSharing, setPhotoPublic: setPhotoPublic, syncPhotos: syncPhotos,
+  api: api};
 })();

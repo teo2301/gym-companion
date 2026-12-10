@@ -4,18 +4,39 @@
 Small and self-contained (stdlib + Pillow, SQLite). For friends & family on a home server for now;
 the app only talks to this one API, so it can move to a cloud host later by changing the base URL.
 
-Auth: no email/password. POST /api/register returns a secret token the app keeps; every other call
-sends it as "Authorization: Bearer <token>". Only a SHA-256 of the token is stored.
+Auth: two ways in, both produce a bearer token.
+  * Legacy / app: POST /api/register returns a secret token the app keeps. The phone can also use a
+    recovery key (POST /api/recover).
+  * Email: POST /api/auth/start emails a 6-digit one-time code, POST /api/auth/verify swaps it for a
+    token. Each device gets its own row in `sessions`, so signing in on the web never logs the phone out.
+  * No passwords are stored. Only SHA-256 hashes of tokens and codes live in SQLite.
+A logged-in device can mint a 5-minute device code (POST /api/auth/device) for another device
+(POST /api/auth/device/redeem), which is how the web dashboard signs in without email.
 
-Friends: each user has a friend code; adding someone's code makes you friends both ways (sharing
-your code is the consent). Unfriend any time; reset your code so an old one can't be reused.
+Friends: each user has a friend code and an optional unique username; adding either makes you friends
+both ways (sharing the code/username is the consent). Unfriend any time; reset your code so an old one
+can't be reused.
 
 Visibility: a post (and its photo, likes, comments) is visible only to its author and their friends.
 Photos/avatars are re-encoded server-side (EXIF/GPS stripped, size capped) and served only through
 signed, expiring /media URLs handed out in responses to people allowed to see them.
 
+Backups: a user may store ONE encrypted blob (PUT/GET/DELETE /api/me/backup). It is ciphertext from the
+app; the server has no key and cannot read it.
+
 Endpoints (all JSON unless noted; prefix /gs is accepted and stripped):
   POST   /api/register              {name}                -> {token, me}
+  POST   /api/auth/start            {email, name?}        -> {sent}   (code emailed; same answer for new/known)
+  POST   /api/auth/verify           {email, code, name?}  -> {token, me}
+  POST   /api/auth/device                                 -> {code, expires}   (logged in; for another device)
+  POST   /api/auth/device/redeem    {code}                -> {token, me}
+  POST   /api/auth/link             {email}               -> {sent}   (attach email to this account)
+  POST   /api/auth/link/verify      {email, code}         -> {me}
+  POST   /api/auth/logout                                 -> {ok}     (this device's session only)
+  POST   /api/me/username           {username}            -> {me}
+  PUT    /api/me/backup             {blob}                -> {size}   (encrypted, max 8 MB)
+  GET    /api/me/backup                                   -> {blob, size, updated}
+  DELETE /api/me/backup                                   -> {ok}
   GET    /api/me                                          -> {me}
   POST   /api/me                    {name}                -> {me}
   PUT    /api/me/avatar             raw image body        -> {me}
@@ -82,14 +103,29 @@ MEDIA_TTL = 6 * 3600                 # signed media links last 6 h (feeds are re
 MEDIA_CAP = 5 * 1024 ** 3            # refuse new photos past 5 GB total (protects the disk)
 MAX_POSTS_PER_USER = 2000
 MAX_PHOTOS_PER_USER = 200            # public progress / character photos
+MAX_BACKUP = 8 * 1024 * 1024         # encrypted cloud backup (ciphertext only; the server cannot read it)
 PROFILE_PHOTO_PX = 1280
 FEED_PAGE = 20
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"    # no 0/O, 1/I/L
 
+# --- accounts (email one-time codes, multi-device sessions) ---
+AUTH_CODE_TTL = 10 * 60 * 1000       # email code lives 10 minutes
+DEVICE_CODE_TTL = 5 * 60 * 1000      # phone -> web login code lives 5 minutes
+AUTH_MAX_ATTEMPTS = 6
+USERNAME_RE = re.compile(r"^[a-z0-9_]{3,20}$")
+AUTH_DEBUG = os.environ.get("AUTH_DEBUG") == "1"      # tests only: echo the code instead of emailing it
+SMTP_HOST = os.environ.get("SMTP_HOST", "")
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587") or 587)
+SMTP_USER = os.environ.get("SMTP_USER", "")
+SMTP_PASS = os.environ.get("SMTP_PASS", "")
+SMTP_FROM = os.environ.get("SMTP_FROM", SMTP_USER)
+MAIL_TIMEOUT = 15
+
 Image.MAX_IMAGE_PIXELS = 50_000_000  # refuse decompression bombs
 
 # (requests, seconds) per key
-RATES = {"register": (5, 3600), "write": (120, 600), "upload": (40, 3600), "read": (900, 600)}
+RATES = {"register": (5, 3600), "write": (120, 600), "upload": (40, 3600), "read": (900, 600),
+         "auth": (12, 600), "auth_email": (5, 3600)}
 _hits = defaultdict(deque)
 _lock = threading.Lock()
 _db_lock = threading.Lock()
@@ -141,6 +177,28 @@ def init_db():
         con.execute("ALTER TABLE users ADD COLUMN recovery_hash TEXT")   # recovery key (hashed), see /api/recover
     except sqlite3.OperationalError:
         pass
+    # Accounts (2026-12): additive only, so every existing token/code keeps working.
+    for col, ddl in (("email", "TEXT"), ("email_verified", "INTEGER NOT NULL DEFAULT 0"), ("username", "TEXT")):
+        try:
+            con.execute("ALTER TABLE users ADD COLUMN %s %s" % (col, ddl))
+        except sqlite3.OperationalError:
+            pass
+    con.executescript("""
+    CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email) WHERE email IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users(username) WHERE username IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS sessions (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token_hash TEXT UNIQUE NOT NULL, created INTEGER NOT NULL, last_seen INTEGER, label TEXT);
+    CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions(user_id);
+    CREATE TABLE IF NOT EXISTS auth_codes (
+      id TEXT PRIMARY KEY, email TEXT NOT NULL DEFAULT '', user_id TEXT, purpose TEXT NOT NULL,
+      code_hash TEXT NOT NULL, name TEXT, created INTEGER NOT NULL, expires INTEGER NOT NULL,
+      used INTEGER NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS auth_codes_by_email ON auth_codes(email, created);
+    CREATE TABLE IF NOT EXISTS backups (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      blob TEXT NOT NULL, size INTEGER NOT NULL, updated INTEGER NOT NULL);
+    """)
     if not con.execute("SELECT v FROM meta WHERE k='media_key'").fetchone():
         con.execute("INSERT INTO meta VALUES ('media_key', ?)", (secrets.token_hex(32),))
     con.close()
@@ -156,6 +214,89 @@ def media_key():
 
 def now_ms():
     return int(time.time() * 1000)
+
+
+# ---------------------------------------------------------------- accounts + mail
+def new_token():
+    return secrets.token_urlsafe(32)
+
+
+def token_hash(t):
+    return hashlib.sha256(str(t).encode()).hexdigest()
+
+
+def make_session(con, uid, label=""):
+    """A device login that does not invalidate the phone's token (multi-device)."""
+    tok = new_token()
+    con.execute("INSERT INTO sessions VALUES (?,?,?,?,?,?)",
+                (secrets.token_hex(8), uid, token_hash(tok), now_ms(), now_ms(), clean_text(label, 40)))
+    return tok
+
+
+def normalize_email(s):
+    s = str(s or "").strip().lower()
+    if len(s) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", s):
+        return ""
+    return s
+
+
+def normalize_username(s):
+    s = str(s or "").strip().lower().lstrip("@")
+    return s if USERNAME_RE.fullmatch(s) else ""
+
+
+def send_mail(to, subject, body):
+    """Best effort transactional mail. Returns False when SMTP is not configured or fails."""
+    if not SMTP_HOST or not SMTP_FROM:
+        sys.stderr.write("mail not configured: %s (%s)\n" % (subject, to))
+        return False
+    try:
+        import smtplib
+        from email.message import EmailMessage
+        msg = EmailMessage()
+        msg["From"] = SMTP_FROM
+        msg["To"] = to
+        msg["Subject"] = subject
+        msg.set_content(body)
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=MAIL_TIMEOUT) as s:
+            s.starttls()
+            if SMTP_USER:
+                s.login(SMTP_USER, SMTP_PASS)
+            s.send_message(msg)
+        return True
+    except Exception as e:  # never leak an SMTP traceback to the client
+        sys.stderr.write("mail failed: %s\n" % e.__class__.__name__)
+        return False
+
+
+def issue_code(con, email, uid, purpose, name=None, ttl=AUTH_CODE_TTL):
+    """Store a hashed one-time code and return the plaintext (never persisted)."""
+    code = "%06d" % secrets.randbelow(1000000)
+    con.execute("INSERT INTO auth_codes VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (secrets.token_hex(8), email, uid, purpose, token_hash(code), name,
+                 now_ms(), now_ms() + ttl, 0, 0))
+    return code
+
+
+def code_row(con, email, purpose):
+    return con.execute("SELECT * FROM auth_codes WHERE email=? AND purpose=? AND used=0 ORDER BY created DESC LIMIT 1",
+                       (email, purpose)).fetchone()
+
+
+def code_ok(con, row, code):
+    """Constant-time check, expiry and attempt cap. Raises the friendly error."""
+    if not row:
+        raise ApiError(400, "that code has expired — request a new one")
+    if row["used"]:
+        raise ApiError(400, "that code was already used — request a new one")
+    if row["expires"] < now_ms():
+        raise ApiError(400, "that code has expired — request a new one")
+    if row["attempts"] >= AUTH_MAX_ATTEMPTS:
+        raise ApiError(429, "too many attempts — request a new one")
+    if not hmac.compare_digest(row["code_hash"], token_hash(code)):
+        con.execute("UPDATE auth_codes SET attempts=attempts+1 WHERE id=?", (row["id"],))
+        raise ApiError(400, "that code isn’t right")
+    con.execute("UPDATE auth_codes SET used=1 WHERE id=?", (row["id"],))
 
 
 # ---------------------------------------------------------------- helpers
@@ -404,8 +545,12 @@ def are_friends(con, a, b):
 
 def user_json(u, me=False):
     out = {"id": u["id"], "name": u["name"], "avatar": media_url(u["avatar"])}
+    if "username" in u.keys():
+        out["username"] = u["username"]
     if me:
         out["code"] = u["code"]
+        out["email"] = u["email"] if "email" in u.keys() else None
+        out["email_verified"] = bool(u["email_verified"]) if "email_verified" in u.keys() else False
     return out
 
 
@@ -499,7 +644,13 @@ class Handler(BaseHTTPRequestHandler):
         m = re.match(r"Bearer\s+(\S+)", self.headers.get("Authorization", ""))
         if not m:
             raise ApiError(401, "sign in first")
-        u = con.execute("SELECT * FROM users WHERE token_hash=?", (hashlib.sha256(m.group(1).encode()).hexdigest(),)).fetchone()
+        th = hashlib.sha256(m.group(1).encode()).hexdigest()
+        u = con.execute("SELECT * FROM users WHERE token_hash=?", (th,)).fetchone()
+        if not u:
+            s = con.execute("SELECT * FROM sessions WHERE token_hash=?", (th,)).fetchone()
+            if s:
+                u = con.execute("SELECT * FROM users WHERE id=?", (s["user_id"],)).fetchone()
+                con.execute("UPDATE sessions SET last_seen=? WHERE id=?", (now_ms(), s["id"]))
         if not u:
             raise ApiError(401, "unknown account")
         if not u["last_seen"] or now_ms() - u["last_seen"] > 3600_000:
@@ -538,6 +689,8 @@ class Handler(BaseHTTPRequestHandler):
             kind = "read" if method == "GET" else ("upload" if method == "PUT" else "write")
             if path in ("/api/register", "/api/recover"):
                 kind = "register"
+            elif path.startswith("/api/auth/"):
+                kind = "auth"
             if limited(self._ip(), kind):
                 raise ApiError(429, "slow down")
             ps = re.fullmatch(r"(?:/gs)?/api/owner/srv/([a-z]+)", path)
@@ -616,13 +769,156 @@ class Handler(BaseHTTPRequestHandler):
             con.execute("UPDATE users SET token_hash=?, last_seen=? WHERE id=?", (hashlib.sha256(token.encode()).hexdigest(), now_ms(), u["id"]))
             return 200, {"ok": True, "token": token, "me": user_json(con.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone(), me=True)}
 
+        # ---------------------------------------------------------- email sign-in (one-time code)
+        if method == "POST" and path == "/api/auth/start":
+            b = self._json()
+            email = normalize_email(b.get("email"))
+            if not email:
+                raise ApiError(400, "enter a valid email address")
+            if limited(email, "auth_email"):
+                raise ApiError(429, "too many codes for this address — try again in a few minutes")
+            u = con.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+            code = issue_code(con, email, u["id"] if u else None, "login" if u else "signup",
+                              clean_text(b.get("name"), 30) or None)
+            sent = send_mail(email, "Your Gym Companion code",
+                             "Your sign-in code is %s\n\nIt expires in 10 minutes. "
+                             "If you didn't ask for it, you can ignore this email.\n" % code)
+            if not sent and not AUTH_DEBUG:
+                raise ApiError(502, "couldn't send the email — try again")
+            out = {"ok": True, "sent": True}          # same response whether the address is known or not
+            if AUTH_DEBUG:
+                out["dev_code"] = code
+            return 200, out
+
+        if method == "POST" and path == "/api/auth/verify":
+            b = self._json()
+            email = normalize_email(b.get("email"))
+            code = re.sub(r"\D", "", str(b.get("code") or ""))[:6]
+            if not email or len(code) != 6:
+                raise ApiError(400, "enter the 6-digit code from the email")
+            row = con.execute("SELECT * FROM auth_codes WHERE email=? AND purpose IN ('login','signup') "
+                              "AND used=0 ORDER BY created DESC LIMIT 1", (email,)).fetchone()
+            code_ok(con, row, code)
+            u = con.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+            created = u is None
+            if u:
+                con.execute("UPDATE users SET email_verified=1 WHERE id=?", (u["id"],))
+                uid = u["id"]
+            else:
+                name = clean_text(b.get("name") or (row["name"] if row else "") or "Athlete", 30) or "Athlete"
+                uid = secrets.token_hex(8)
+                con.execute("INSERT INTO users (id, token_hash, name, code, created, last_seen, email, email_verified) "
+                            "VALUES (?,?,?,?,?,?,?,1)",
+                            (uid, token_hash(new_token()), name, new_code(con), now_ms(), now_ms(), email))
+            token = make_session(con, uid, "web")
+            return 200, {"ok": True, "token": token, "created": created,
+                         "me": user_json(con.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone(), me=True)}
+
+        if method == "POST" and path == "/api/auth/device/redeem":
+            raw = re.sub(r"[^A-Z0-9]", "", str(self._json().get("code") or "").upper())
+            if len(raw) != 8:
+                raise ApiError(400, "enter the 8-character code from the app")
+            match = None
+            for r in con.execute("SELECT * FROM auth_codes WHERE purpose='device' AND used=0 AND expires>?",
+                                 (now_ms(),)).fetchall():
+                if hmac.compare_digest(r["code_hash"], token_hash(raw)):
+                    match = r
+                    break
+            if not match:
+                raise ApiError(400, "that code isn't right or has expired")
+            con.execute("UPDATE auth_codes SET used=1 WHERE id=?", (match["id"],))
+            u = con.execute("SELECT * FROM users WHERE id=?", (match["user_id"],)).fetchone()
+            token = make_session(con, u["id"], "web")
+            return 200, {"ok": True, "token": token, "me": user_json(u, me=True)}
+
         me = self._user(con)
         uid = me["id"]
         reload_me = lambda: user_json(con.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone(), me=True)
 
+        # ---------------------------------------------------------- account: username, email link, sessions, backup
+        if method == "POST" and path == "/api/auth/logout":
+            m = re.match(r"Bearer\s+(\S+)", self.headers.get("Authorization", ""))
+            if m:
+                con.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash(m.group(1)),))
+            return 200, {"ok": True}
+
+        if method == "POST" and path == "/api/auth/device":
+            raw = "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
+            con.execute("INSERT INTO auth_codes VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        (secrets.token_hex(8), "", uid, "device", token_hash(raw), None,
+                         now_ms(), now_ms() + DEVICE_CODE_TTL, 0, 0))
+            return 200, {"ok": True, "code": raw[:4] + "-" + raw[4:], "expires": now_ms() + DEVICE_CODE_TTL}
+
+        if method == "POST" and path == "/api/auth/link":
+            email = normalize_email(self._json().get("email"))
+            if not email:
+                raise ApiError(400, "enter a valid email address")
+            if limited(email, "auth_email"):
+                raise ApiError(429, "too many codes for this address — try again in a few minutes")
+            other = con.execute("SELECT * FROM users WHERE email=? AND id<>?", (email, uid)).fetchone()
+            if other:
+                raise ApiError(409, "that email is already used by another account")
+            code = issue_code(con, email, uid, "link")
+            if not send_mail(email, "Confirm your Gym Companion email",
+                             "Your confirmation code is %s\n\nIt expires in 10 minutes.\n" % code) and not AUTH_DEBUG:
+                raise ApiError(502, "couldn't send the email — try again")
+            out = {"ok": True, "sent": True}
+            if AUTH_DEBUG:
+                out["dev_code"] = code
+            return 200, out
+
+        if method == "POST" and path == "/api/auth/link/verify":
+            b = self._json()
+            email = normalize_email(b.get("email"))
+            code = re.sub(r"\D", "", str(b.get("code") or ""))[:6]
+            if not email or len(code) != 6:
+                raise ApiError(400, "enter the 6-digit code from the email")
+            other = con.execute("SELECT * FROM users WHERE email=? AND id<>?", (email, uid)).fetchone()
+            if other:
+                raise ApiError(409, "that email is already used by another account")
+            row = code_row(con, email, "link")
+            if row and row["user_id"] != uid:
+                raise ApiError(400, "that code isn't for this account")
+            code_ok(con, row, code)
+            con.execute("UPDATE users SET email=?, email_verified=1 WHERE id=?", (email, uid))
+            return 200, {"ok": True, "me": reload_me()}
+
+        if method == "POST" and path == "/api/me/username":
+            username = normalize_username(self._json().get("username"))
+            if not username:
+                raise ApiError(400, "use 3–20 letters, numbers or underscores")
+            other = con.execute("SELECT 1 FROM users WHERE username=? AND id<>?", (username, uid)).fetchone()
+            if other:
+                raise ApiError(409, "that username is taken")
+            con.execute("UPDATE users SET username=? WHERE id=?", (username, uid))
+            return 200, {"ok": True, "me": reload_me()}
+
+        if path == "/api/me/backup":
+            if method == "PUT":
+                blob = self._json(MAX_BACKUP).get("blob")
+                if not isinstance(blob, str) or len(blob) < 20:
+                    raise ApiError(400, "empty backup")
+                if len(blob) > MAX_BACKUP:
+                    raise ApiError(413, "backup too large")
+                con.execute("INSERT INTO backups VALUES (?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
+                            "blob=excluded.blob, size=excluded.size, updated=excluded.updated",
+                            (uid, blob, len(blob), now_ms()))
+                return 200, {"ok": True, "size": len(blob)}
+            if method == "GET":
+                r = con.execute("SELECT * FROM backups WHERE user_id=?", (uid,)).fetchone()
+                if not r:
+                    raise ApiError(404, "no backup yet")
+                return 200, {"ok": True, "blob": r["blob"], "size": r["size"], "updated": r["updated"]}
+            if method == "DELETE":
+                con.execute("DELETE FROM backups WHERE user_id=?", (uid,))
+                return 200, {"ok": True}
+
         if path == "/api/me":
             if method == "GET":
                 out = {"ok": True, "me": user_json(me, me=True)}
+                br = con.execute("SELECT updated FROM backups WHERE user_id=?", (uid,)).fetchone()
+                out["me"]["hasBackup"] = bool(br)
+                out["me"]["backupUpdated"] = br["updated"] if br else None
                 if is_owner(con, uid):
                     out["owner"] = True
                     out["dashboard_url"] = DASHBOARD_URL
@@ -738,10 +1034,15 @@ class Handler(BaseHTTPRequestHandler):
                 rows = con.execute("SELECT u.* FROM friends f JOIN users u ON u.id=f.b WHERE f.a=? ORDER BY u.name COLLATE NOCASE", (uid,))
                 return 200, {"ok": True, "friends": [user_json(r) for r in rows]}
             if method == "POST":
-                code = norm_code(self._json().get("code"))
-                other = con.execute("SELECT * FROM users WHERE code=?", (code,)).fetchone() if code else None
+                b = self._json()
+                code = norm_code(b.get("code"))
+                uname = normalize_username(b.get("username"))
+                if uname:
+                    other = con.execute("SELECT * FROM users WHERE username=?", (uname,)).fetchone()
+                else:
+                    other = con.execute("SELECT * FROM users WHERE code=?", (code,)).fetchone() if code else None
                 if not other:
-                    raise ApiError(404, "no one has that friend code")
+                    raise ApiError(404, "no one has that friend code or username")
                 if other["id"] == uid:
                     raise ApiError(400, "that's your own code")
                 t = now_ms()

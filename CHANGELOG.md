@@ -3,6 +3,25 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.33 — 10 Dec 2026: web dashboard, email sign-in, encrypted cloud backup
+
+- **Web dashboard.** A read-only, desktop-first page shows your training — and your friends' — with the full
+  analytics: weekly volume / sets / time, consistency calendar, level over time, muscles trained, training split,
+  strength by muscle, bodyweight ratios, PRs and per-exercise bests. Open it from the app (Friends → Open web
+  dashboard) or sign in on any browser with a one-time device code or an email code.
+- **Email sign-in (default).** Friends → join asks for an email. There is no password: a 6-digit code signs you
+  in on a new phone or the web. Every device keeps its own login, so signing in elsewhere never signs out the
+  phone. You can still **continue without an email** and add one later.
+- **Usernames.** Set a unique @username so friends can add you by name instead of a code. Friend codes still work
+  and can be reset at any time.
+- **Encrypted cloud backup (optional).** Friends → Profile → Encrypted cloud backup stores an encrypted copy of
+  your workout history in your account. It is encrypted on the phone with a passphrase you choose; the server
+  cannot read it and cannot recover it. Sign in on a new phone and restore everything — only your passphrase opens it.
+- **Recovery key, made unmissable.** New accounts are shown their recovery key straight after joining and must tick
+  “I have saved this key” before continuing. It is the only way back if you lose your email or phone, and we cannot
+  recover it for you. The encrypted-backup passphrase gets the same confirmation.
+- **Sign out** of Friends on one device without affecting the others.
+
 ## 1.32 — 10 Dec 2026: hair colour
 
 - **Hair colour.** Settings → Your character has a Hair colour row: Natural (as drawn), eight presets (black, browns,

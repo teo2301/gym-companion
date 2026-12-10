@@ -560,7 +560,9 @@ textarea.txt{min-height:96px;resize:none}
 <script src="photo.js"></script>
 <script src="gymcore.js"></script>
 <script src="gymstore.js"></script>
+<script src="backupcrypt.js"></script>
 <script src="backup.js"></script>
+<script src="cloud.js"></script>
 <script src="pwa.js"></script>
 <script src="social.js"></script>
 <script src="charts.js"></script>
@@ -843,18 +845,18 @@ var HELP_TOPICS = [
     '<ul><li>Pick a skin tone for the cartoon character, or use your own full-body photo.</li>' +
     '<li>Progress photos are <b>private by default</b> and stay on your device. You can mark single photos Public so friends can see them.</li></ul>'],
   ['Friends and sharing',
-    '<ul><li>On Home, open the Friends card to join with a friend code or invite link, and to share your own code. Adding a code makes you friends both ways. Unfriend any time, or reset your code so an old one stops working.</li>' +
+    '<ul><li>On Home, open the Friends card to join. The default is <b>email + a 6-digit code</b> (no password); you can also <b>continue without an email</b> and use your recovery key instead.</li>' +
+    '<li>Add friends by their <b>@username</b> or friend code. Adding one makes you friends both ways. Unfriend any time, or reset your code so an old one stops working.</li>' +
     '<li>Only friends can see your profile. <b>Share my stats</b> controls it: off means friends see only your name and level.</li>' +
-    '<li>In Settings you can also choose to show your <b>weight, height and favourite lift</b> on your profile (all off by default).</li>' +
-    '<li>Your <b>cycle data</b> and your sex setting are never shared with anyone.</li>' +
-    '<li>Keep your <b>recovery key</b> safe: it restores your friends login if you change phone.</li>' +
+    '<li><b>Encrypted cloud backup</b> (Friends → Profile) stores an encrypted copy of your workouts in your account. Only your passphrase can open it; the server cannot read it.</li>' +
+    '<li><b>Save your recovery key.</b> It is the only way back into your account if you lose access to your email or phone. We cannot recover it for you.</li>' +
     '<li>Friends data is kept on the app’s friends server. Everything else stays on your device.</li></ul>'],
   ['Using the web app and the Android app together',
     '<ul><li>The browser (or iPhone) version and the Android app <b>each keep their own data on their own device</b>. They do not sync automatically.</li>' +
     '<li>To move or copy your data: on one, Settings → <b>Download backup (JSON)</b>. On the other, Settings → <b>Restore a backup</b>. ' +
     'Choose Merge to keep what is already on that device.</li>' +
     '<li>To keep things simple, log workouts in one place and use backups to copy them across.</li>' +
-    '<li>Your friends profile follows you with the recovery key or login link, not the backup file.</li></ul>'],
+    '<li>Your friends profile follows you with your email code, recovery key or a device code, not the backup file.</li></ul>'],
   ['Wear OS watch (Android phones only)',
     '<ul><li>The <b>Gym Companion watch app</b> logs sets on your wrist and stays in step with this app over the normal watch–phone link: no account, no server, nothing extra to set up. It needs the Android app (not the website) and a Wear OS watch paired to the same phone. It does not work with iPhone.</li>' +
     '<li>Open the Android app once so your routines reach the watch. Start a workout on the watch or the phone; both show the same session.</li>' +

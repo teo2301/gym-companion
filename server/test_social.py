@@ -65,6 +65,80 @@ def jpeg_with_gps(w=3000, h=2000):
     out = io.BytesIO(); im.save(out, "JPEG", exif=exif); return out.getvalue()
 
 
+def accounts(base):
+    """Email sign-in, multi-device sessions, usernames, device links and the encrypted backup blob."""
+    ip = [0]
+    def c(method, path, body=None, token=None):
+        ip[0] += 1
+        return call(base, method, path, body, token=token, ip="10.20.0.%d" % (ip[0] % 250 + 1))
+
+    em = "new.person@example.test"
+    s, r, _ = c("POST", "/api/auth/start", {"email": em, "name": "New Person"})
+    check(s == 200 and r.get("dev_code"), "email sign-in: start emails a code (debug echoes it)")
+    code = r["dev_code"]
+    check(c("POST", "/api/auth/verify", {"email": em, "code": "000000" if code != "000000" else "111111"})[0] == 400,
+          "wrong email code rejected")
+    s, r, _ = c("POST", "/api/auth/verify", {"email": em, "code": code})
+    check(s == 200 and len(r["token"]) > 30 and r["me"]["email"] == em and r["me"]["email_verified"],
+          "verify creates the account + session")
+    check(r.get("created") is True, "verify reports a new account")
+    T1, uid = r["token"], r["me"]["id"]
+    check(c("GET", "/api/me", token=T1)[1]["me"]["id"] == uid, "email session token works")
+
+    _, r2, _ = c("POST", "/api/auth/start", {"email": em})
+    _, r3, _ = c("POST", "/api/auth/verify", {"email": em, "code": r2["dev_code"]})
+    T2 = r3["token"]
+    check(r3.get("created") is False, "verify on an existing email reports created=false")
+    check(T2 != T1 and c("GET", "/api/me", token=T1)[0] == 200 and c("GET", "/api/me", token=T2)[0] == 200,
+          "multi-device: both sessions stay valid")
+
+    s, r, _ = c("POST", "/api/me/username", {"username": "new_person"}, token=T1)
+    check(s == 200 and r["me"]["username"] == "new_person", "set username")
+    check(c("POST", "/api/me/username", {"username": "bad name!"}, token=T1)[0] == 400, "invalid username rejected")
+    check(c("POST", "/api/me/username", {"username": "x"}, token=T1)[0] == 400, "too-short username rejected")
+
+    em2 = "friend.person@example.test"
+    _, s2, _ = c("POST", "/api/auth/start", {"email": em2, "name": "Friend Person"})
+    _, v2, _ = c("POST", "/api/auth/verify", {"email": em2, "code": s2["dev_code"]})
+    F = v2["token"]
+    s, r, _ = c("POST", "/api/friends", {"username": "NEW_PERSON"}, token=F)
+    check(s == 200 and r["friend"]["id"] == uid, "add friend by username (case-insensitive)")
+    check(c("POST", "/api/friends", {"username": "nobody_here"}, token=F)[0] == 404, "unknown username -> 404")
+    check(c("POST", "/api/me/username", {"username": "new_person"}, token=F)[0] == 409, "usernames are unique")
+
+    s, r, _ = c("POST", "/api/auth/device", token=T1)
+    dev = r["code"]
+    check(s == 200 and len(dev) == 9, "device code issued for the web")
+    s, r, _ = c("POST", "/api/auth/device/redeem", {"code": dev})
+    T3 = r["token"]
+    check(bool(T3) and c("GET", "/api/me", token=T3)[1]["me"]["id"] == uid, "device code redeems to a session")
+    check(c("POST", "/api/auth/device/redeem", {"code": dev})[0] == 400, "device code is single-use")
+    check(c("POST", "/api/auth/logout", token=T3)[0] == 200 and c("GET", "/api/me", token=T3)[0] == 401,
+          "logout kills only that session")
+    check(c("GET", "/api/me", token=T1)[0] == 200, "other sessions survive a logout")
+
+    blob = "v1." + ("A" * 200)
+    check(c("PUT", "/api/me/backup", {"blob": blob}, token=T1)[0] == 200, "encrypted backup stored")
+    check(c("GET", "/api/me/backup", token=T1)[1]["blob"] == blob, "backup returned byte-for-byte")
+    check(c("GET", "/api/me", token=T1)[1]["me"]["hasBackup"] is True, "me reports hasBackup")
+    check(isinstance(c("GET", "/api/me", token=T1)[1]["me"].get("backupUpdated"), int),
+          "me reports when the backup was updated")
+    check(c("DELETE", "/api/me/backup", token=T1)[0] == 200 and c("GET", "/api/me/backup", token=T1)[0] == 404,
+          "backup deleted")
+
+    _, anon, _ = c("POST", "/api/register", {"name": "Anon"})
+    AT = anon["token"]
+    em3 = "anon.link@example.test"
+    _, lk, _ = c("POST", "/api/auth/link", {"email": em3}, token=AT)
+    check(bool(lk.get("dev_code")), "link sends a confirmation code")
+    check(c("POST", "/api/auth/link/verify", {"email": em3, "code": lk["dev_code"]}, token=AT)[0] == 200,
+          "link confirms the email")
+    _, st, _ = c("POST", "/api/auth/start", {"email": em3})
+    _, vv, _ = c("POST", "/api/auth/verify", {"email": em3, "code": st["dev_code"]})
+    check(vv["me"]["id"] == anon["me"]["id"], "email login returns the SAME original account (no data loss)")
+    check(c("POST", "/api/auth/start", {"email": "not-an-email"})[0] == 400, "invalid email rejected")
+
+
 def main():
     data = Path(tempfile.mkdtemp(prefix="gym-social-test-"))
     port = free_port()
@@ -77,7 +151,8 @@ def main():
         do_GET = do_POST = _r
         def log_message(self, *a): pass
     stub = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Stub); threading.Thread(target=stub.serve_forever, daemon=True).start()
-    env = dict(os.environ, DATA_DIR=str(data), PORT=str(port), OWNER_UPSTREAM="http://127.0.0.1:%d" % stub.server_address[1])
+    env = dict(os.environ, DATA_DIR=str(data), PORT=str(port), AUTH_DEBUG="1",
+               OWNER_UPSTREAM="http://127.0.0.1:%d" % stub.server_address[1])
     proc = subprocess.Popen([sys.executable, str(HERE / "social.py")], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     base = "http://127.0.0.1:%d" % port
     try:
@@ -278,6 +353,8 @@ def main():
         codes = [call(base, "POST", "/api/register", {"name": "x"}, ip="10.9.9.9")[0] for _ in range(7)]
         check(codes.count(429) >= 1, "register is rate limited per IP")
         check(call(base, "POST", "/api/posts", {"caption": "x" * 20000}, token=B)[0] == 413, "oversized JSON -> 413")
+
+        accounts(base)
     finally:
         proc.terminate()
         err = proc.communicate(timeout=5)[1].decode()
