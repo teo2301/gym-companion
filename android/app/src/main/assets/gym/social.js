@@ -411,6 +411,9 @@ function friendsSheet() {
   var link = INVITE_URL + encodeURIComponent(me.code);
   var web = (window.GYM_PUBLIC && !/appassets\.androidplatform\.net/.test(location.origin))
     ? '<button class="finish" id="sWeb">🖥 Open web dashboard</button>' : '';
+  // Owner only: the server's DASHBOARD_URL (skipped when it is the page the button above already opens).
+  var ownUrl = owner && owner.dashboard_url, here = location.origin + location.pathname.replace(/[^/]*$/, '') + 'dashboard.html';
+  if (ownUrl && !(web && ownUrl === here)) web += '<button class="finish" id="sOwnDash">📊 Owner dashboard</button>';
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">Friends</h2><p class="sub" style="margin-bottom:6px">Your friend code</p>' +
     '<div class="scode">' + e(me.code) + '</div>' +
     '<div class="sbtns" style="margin-bottom:16px"><button class="pri" id="sInvite">Share invite</button><button id="sCopy">Copy code</button><button id="sProf">👤 Profile</button></div>' +
@@ -428,6 +431,13 @@ function friendsSheet() {
   if ($('sWeb')) $('sWeb').onclick = function () {
     var base = location.origin + location.pathname.replace(/[^/]*$/, '');   // …/gym-companion/
     window.open(base + 'dashboard.html#social-login=' + encodeURIComponent(token), '_blank');
+  };
+  if ($('sOwnDash')) $('sOwnDash').onclick = function () {
+    buzz();
+    var url = owner.dashboard_url + '#social-login=' + encodeURIComponent(token);
+    // In the APK, navigating hands non-asset links to the phone's browser (MainActivity.shouldOverrideUrlLoading).
+    if (/appassets\.androidplatform\.net/.test(location.origin)) location.href = url;
+    else window.open(url, '_blank');
   };
   $('sDevice').onclick = function () { deviceSheet(); };
   loadFriends();
