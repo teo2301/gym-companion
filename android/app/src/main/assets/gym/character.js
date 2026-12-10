@@ -1,12 +1,13 @@
-/* Gym Companion lifter avatar: a double-biceps pose whose muscles grow with the strength score.
-   Lifter.svg(score, opts) -> SVG markup. score = overall strength score (0..5; tiers are
-   Beginner 0-1, Novice 1-2, Intermediate 2-3, Advanced 3-4, Elite 4-5). Kit unlocks by tier:
-   wristbands (Novice), headband (Intermediate), lifting belt (Advanced), gold belt + aura (Elite). */
+/* Gym Companion lifter avatar: illustrated male / female lifter, one sprite per level.
+   Lifter.svg(score, opts) -> SVG markup. score = overall strength score (0..5). Level = tier + 1:
+   Beginner 0-1 -> 1, Novice 1-2 -> 2, Intermediate 2-3 -> 3, Advanced 3-4 -> 4, Elite 4-5 -> 5;
+   untrained (score < 0) shows level 1. Sprites live in lifter/{m,f}{1..5}.webp; each has a
+   lifter/{m,f}{n}.skin.png mask so the six skin tones are recoloured on a canvas at runtime
+   (the art is drawn in 'beige'; that tone is shown as-is, the others are cached as data URLs).
+   The previous procedural cartoon is in character.js.bak_cartoon. */
 (function () {
   'use strict';
-  function voltNow() { try { return getComputedStyle(document.documentElement).getPropertyValue('--volt').trim() || '#d7ff3e'; } catch (e) { return '#d7ff3e'; } }
-  var HAIR = '#2a2320', INK = '#0c0e12';
-  // Skin tones: [base, shade (muscle lines), highlight (gradient top)]. 'beige' is the original look.
+  // Skin tones: [base, shade, highlight]. Only base is used for the recolour; the swatch shows it.
   var TONES = {
     porcelain: ['#f3d2bb', '#d6a689', '#fce6d7'],
     beige:     ['#e9b48a', '#c98d62', '#f6cfa9'],
@@ -15,101 +16,117 @@
     brown:     ['#8d5a37', '#6b3f22', '#a8744d'],
     deep:      ['#5f3b23', '#432817', '#7c5135']
   };
-  var TONE_ORDER = ['porcelain', 'beige', 'tan', 'olive', 'brown', 'deep'], tone = 'beige';
-  var SKIN = TONES.beige[0], SKIN_D = TONES.beige[1], SKIN_L = TONES.beige[2];
-  /** Choose the character's skin tone; unknown ids fall back to the default. Returns the id used. */
-  function setTone(id) {
-    tone = TONES[id] ? id : 'beige';
-    SKIN = TONES[tone][0]; SKIN_D = TONES[tone][1]; SKIN_L = TONES[tone][2];
-    return tone;
-  }
+  var TONE_ORDER = ['porcelain', 'beige', 'tan', 'olive', 'brown', 'deep'], REF = 'beige';
+  var BASE = 'lifter/', BOX = 490;
+  var SIZE = {m: [490, 467], f: [490, 490]};   // sprite canvas per body; feet sit on the box bottom
+  // Hairstyles per body. The first entry is the sheet's own hair (files lifter/{b}{n}.webp);
+  // others are lifter/{b}{n}-{id}.webp + .skin.png. Add entries here when new art is cut (avatar/HAIR_BRIEF.md).
+  var HAIRS = {m: [{id: 'short', name: 'Short'}, {id: 'buzz', name: 'Buzz cut'}, {id: 'fade', name: 'Fade'}, {id: 'afro', name: 'Afro'}, {id: 'hightop', name: 'High-top'}, {id: 'twists', name: 'Twists'}, {id: 'locs', name: 'Locs'}, {id: 'cornrows', name: 'Cornrows'}, {id: 'curly', name: 'Curly top'}, {id: 'bald', name: 'Bald'}, {id: 'long', name: 'Man bun'}], f: [{id: 'ponytail', name: 'Ponytail'}, {id: 'afro', name: 'Afro'}, {id: 'puffs', name: 'Afro puffs'}, {id: 'braids', name: 'Box braids'}, {id: 'locs', name: 'Locs'}, {id: 'bun', name: 'Bun'}, {id: 'curly', name: 'Curly'}, {id: 'pixie', name: 'Pixie'}, {id: 'hijab', name: 'Sport hijab'}]};
+  var tone = REF, body = null, sexHint = null, hair = null;
+  var cache = {}, busy = {};
 
-  function f(n) { return n.toFixed(1); }
+  function rgb(hex) { var n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function level(score) { return !(score >= 0) ? 1 : Math.min(5, Math.floor(score) + 1); }
+  function bodyNow() { return body || (sexHint === 'female' ? 'f' : 'm'); }
+  function hairNow(b) {
+    var l = HAIRS[b];
+    for (var i = 0; i < l.length; i++) if (l[i].id === hair) return hair;
+    return l[0].id;
+  }
+  function stem(b, lv) { var h = hairNow(b); return b + lv + (h === HAIRS[b][0].id ? '' : '-' + h); }
+  function key(b, lv, t) { return stem(b, lv) + '.' + t; }
+  function src(b, lv) { return BASE + stem(b, lv) + '.webp'; }
+
+  function load(u) {
+    return new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = no; i.src = u; });
+  }
+  /** Sprite of body b, level lv, recoloured to tone t, on a canvas of the sprite's own size. */
+  function paint(b, lv, t) {
+    var st = stem(b, lv);
+    return Promise.all([load(BASE + st + '.webp'), t === REF ? null : load(BASE + st + '.skin.png')]).then(function (im) {
+      var w = im[0].naturalWidth, h = im[0].naturalHeight, c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      var x = c.getContext('2d', {willReadFrequently: true});
+      if (!im[1]) { x.drawImage(im[0], 0, 0); return c; }
+      x.drawImage(im[1], 0, 0); var m = x.getImageData(0, 0, w, h).data;
+      x.clearRect(0, 0, w, h); x.drawImage(im[0], 0, 0);
+      var d = x.getImageData(0, 0, w, h), p = d.data;
+      var to = rgb(TONES[t][0]), from = rgb(TONES[REF][0]);
+      var k0 = to[0] / from[0], k1 = to[1] / from[1], k2 = to[2] / from[2];
+      for (var i = 0; i < p.length; i += 4) {
+        var a = m[i] / 255; if (!a) continue;
+        p[i] += (Math.min(255, p[i] * k0) - p[i]) * a;
+        p[i + 1] += (Math.min(255, p[i + 1] * k1) - p[i + 1]) * a;
+        p[i + 2] += (Math.min(255, p[i + 2] * k2) - p[i + 2]) * a;
+      }
+      x.putImageData(d, 0, 0);
+      return c;
+    });
+  }
+  /** Recolour one sprite to tone t (async, cached). Updates any <image> already on screen. */
+  function tint(b, lv, t) {
+    var k = key(b, lv, t);
+    if (cache[k] || busy[k] || t === REF) return;
+    busy[k] = true;
+    paint(b, lv, t).then(function (c) {
+      var url = c.toDataURL('image/webp', 0.9);
+      if (url.indexOf('data:image/webp') !== 0) url = c.toDataURL('image/png');
+      cache[k] = url;
+      Array.prototype.forEach.call(document.querySelectorAll('image[data-lk="' + k + '"]'), function (n) {
+        n.setAttribute('href', url); n.setAttributeNS('http://www.w3.org/1999/xlink', 'href', url);
+      });
+    }).catch(function () {}).then(function () { delete busy[k]; });
+  }
+  /** The five level pictures of the current character (body, hair, tone) as small square images for the
+      watch, which cannot load the sprites itself: {key, imgs: [base64 webp/png, level 1..5]}. */
+  function watchImages(px) {
+    var b = bodyNow(), wh = SIZE[b], out = {key: b + '|' + hairNow(b) + '|' + tone, size: px, imgs: []};
+    var lvs = [1, 2, 3, 4, 5];
+    return Promise.all(lvs.map(function (lv) { return paint(b, lv, tone); })).then(function (cs) {
+      cs.forEach(function (c) {
+        var o = document.createElement('canvas'); o.width = o.height = px;
+        var x = o.getContext('2d'), k = px / BOX;
+        x.imageSmoothingQuality = 'high';
+        x.drawImage(c, 0, (BOX - wh[1]) * k, wh[0] * k, wh[1] * k);
+        var url = o.toDataURL('image/webp', 0.82);
+        if (url.indexOf('data:image/webp') !== 0) url = o.toDataURL('image/png');
+        out.imgs.push(url.slice(url.indexOf(',') + 1));
+      });
+      return out;
+    });
+  }
+  function warm() { var b = bodyNow(); for (var lv = 1; lv <= 5; lv++) tint(b, lv, tone); }
+
+  /** Choose the character's skin tone; unknown ids fall back to the default. Returns the id used. */
+  function setTone(id) { tone = TONES[id] ? id : REF; warm(); return tone; }
+  /** 'm' | 'f' picks the character; anything else means "follow the profile sex". Returns the body shown. */
+  function setBody(id) { body = id === 'm' || id === 'f' ? id : null; warm(); return bodyNow(); }
+  /** Profile sex ('female' | 'male' | null), used when no body was chosen explicitly. */
+  function setSex(s) { sexHint = s; warm(); return bodyNow(); }
+  /** Hairstyle id; one the current body has no art for falls back to that body's default. */
+  function setHair(id) { hair = id || null; warm(); return hairNow(bodyNow()); }
 
   function svg(score, opts) {
     opts = opts || {};
-    var m = Math.max(0, Math.min(1, (score + 0.3) / 5.3));   // muscularity 0..1
-    var tier = score < 0 ? -1 : Math.min(4, Math.floor(score));
-    var S = 26 + 17 * m;            // half shoulder width
-    var Wt = 19 + 3 * m;            // half waist
-    var arm = 11 + 9 * m, fore = 9 + 5 * m, bic = 6 + 8 * m, delt = 8 + 7 * m;
-    var thigh = 15 + 10 * m, calf = 10 + 6 * m;
-    var ex = S + 24 + 5 * m;        // elbow x offset
-    var o = '';
-    o += '<svg class="lifter' + (opts.cls ? ' ' + opts.cls : '') + '" viewBox="0 0 200 250" xmlns="http://www.w3.org/2000/svg">';
-    o += '<defs><radialGradient id="aura" cx="50%" cy="45%" r="50%"><stop offset="0" stop-color="#ffd35a" stop-opacity=".55"/>' +
-      '<stop offset="1" stop-color="#ffd35a" stop-opacity="0"/></radialGradient>' +
-      '<linearGradient id="skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + SKIN_L + '"/><stop offset="1" stop-color="' + SKIN + '"/></linearGradient></defs>';
-    if (tier >= 4) o += '<circle class="aura" cx="100" cy="120" r="98" fill="url(#aura)"/>';
-    o += '<ellipse cx="100" cy="243" rx="' + f(34 + 10 * m) + '" ry="5" fill="#000" opacity=".35"/>';
-
-    // legs
-    o += '<g class="legs" stroke-linecap="round" fill="none">';
-    [-1, 1].forEach(function (s) {
-      var hx = 100 + s * 11, kx = 100 + s * (15 + 2 * m), ax = 100 + s * 15;
-      o += '<path d="M' + f(hx) + ',168 L' + f(kx) + ',205" stroke="' + SKIN + '" stroke-width="' + f(thigh) + '"/>';
-      o += '<path d="M' + f(kx) + ',207 L' + f(ax) + ',232" stroke="' + SKIN + '" stroke-width="' + f(calf) + '"/>';
-      o += '<path d="M' + f(kx + s * calf * 0.25) + ',210 q' + f(s * calf * 0.35) + ',8 0,16" stroke="' + SKIN_D + '" stroke-width="1.6" opacity="' + f(0.2 + 0.6 * m) + '"/>';
-      o += '<path d="M' + f(ax - 9) + ',238 h18 a4,4 0 0 0 0,-8 h-14 a4,4 0 0 0 -4,8z" fill="' + INK + '" stroke="#2a303a" stroke-width="1.5" transform="translate(' + (s > 0 ? 2 : -2) + ',0)"/>';
-    });
-    o += '</g>';
-    // shorts
-    o += '<path d="M' + f(100 - Wt - 2) + ',150 L' + f(100 + Wt + 2) + ',150 L' + f(100 + Wt + 6) + ',184 L104,184 L100,170 L96,184 L' + f(100 - Wt - 6) + ',184Z" fill="' + voltNow() + '"/>';
-    o += '<path d="M100,154 L100,170" stroke="#9fc21c" stroke-width="1.5"/>';
-
-    // arms (double biceps), behind the torso edge
-    o += '<g class="arms" stroke-linecap="round" fill="none">';
-    [-1, 1].forEach(function (s) {
-      var sx = 100 + s * (S - 4), elx = 100 + s * ex, ely = 92, fx = 100 + s * (ex + 4), fy = 52;
-      o += '<g class="arm a' + (s < 0 ? 'l' : 'r') + '">';
-      o += '<path d="M' + f(sx) + ',94 L' + f(elx) + ',' + ely + '" stroke="' + SKIN + '" stroke-width="' + f(arm) + '"/>';
-      o += '<path d="M' + f(elx) + ',' + ely + ' L' + f(fx) + ',' + fy + '" stroke="' + SKIN + '" stroke-width="' + f(fore) + '"/>';
-      // biceps peak
-      o += '<circle class="bic" cx="' + f(100 + s * (S + 11 + 3 * m)) + '" cy="' + f(88 - 2 * m) + '" r="' + f(bic) + '" fill="url(#skin)"/>';
-      o += '<path d="M' + f(100 + s * (S + 5)) + ',' + f(91 + bic * 0.3) + ' q' + f(s * (bic + 3)) + ',' + f(bic * 0.35) + ' ' + f(s * (2 * bic + 4)) + ',0" stroke="' + SKIN_D + '" stroke-width="1.6" opacity="' + f(0.25 + 0.6 * m) + '"/>';
-      o += '<circle cx="' + f(fx) + '" cy="' + fy + '" r="' + f(7 + 2 * m) + '" fill="' + SKIN + '"/>';
-      if (tier >= 1) o += '<path d="M' + f(fx - s * 0.5) + ',' + (fy + 9) + ' L' + f(fx - s * 0.2) + ',' + (fy + 15) + '" stroke="' + voltNow() + '" stroke-width="' + f(fore + 2) + '" stroke-linecap="butt"/>';
-      o += '</g>';
-    });
-    o += '</g>';
-
-    // torso (V-taper)
-    o += '<g class="torso">';
-    o += '<path d="M' + f(100 - S) + ',88 Q' + f(100 - S - 3) + ',112 ' + f(100 - Wt - 3) + ',134 L' + f(100 - Wt) + ',152 L' + f(100 + Wt) + ',152 L' + f(100 + Wt + 3) + ',134 Q' + f(100 + S + 3) + ',112 ' + f(100 + S) + ',88 Q100,76 ' + f(100 - S) + ',88Z" fill="url(#skin)"/>';
-    // delts
-    [-1, 1].forEach(function (s) { o += '<circle cx="' + f(100 + s * (S - 2)) + '" cy="92" r="' + f(delt) + '" fill="url(#skin)"/>'; });
-    // pecs
-    var po = 0.25 + 0.65 * m;
-    [-1, 1].forEach(function (s) {
-      o += '<path d="M100,93 Q' + f(100 + s * S * 0.8) + ',88 ' + f(100 + s * S * 0.85) + ',103 Q' + f(100 + s * S * 0.55) + ',' + f(116 + 3 * m) + ' 100,' + f(112 + 3 * m) + '" fill="none" stroke="' + SKIN_D + '" stroke-width="2" opacity="' + f(po) + '"/>';
-    });
-    // abs
-    var ao = 0.12 + 0.6 * m;
-    for (var r = 0; r < 3; r++) [-1, 1].forEach(function (s) {
-      o += '<rect x="' + f(s < 0 ? 100 - 10.5 : 101.5) + '" y="' + f(119 + r * 10) + '" width="9" height="8" rx="3" fill="' + SKIN_D + '" opacity="' + f(ao * 0.55) + '"/>';
-    });
-    o += '<path d="M100,116 L100,148" stroke="' + SKIN_D + '" stroke-width="1.4" opacity="' + f(ao) + '"/>';
-    // belt
-    if (tier >= 3) {
-      var bc = tier >= 4 ? '#ffc23a' : '#2b2f37';
-      o += '<rect x="' + f(100 - Wt - 2) + '" y="140" width="' + f(2 * Wt + 4) + '" height="12" rx="3" fill="' + bc + '"/>';
-      o += '<rect x="94" y="141.5" width="12" height="9" rx="2" fill="none" stroke="' + (tier >= 4 ? '#fff3c2' : '#9aa3ad') + '" stroke-width="2"/>';
+    var b = bodyNow(), lv = level(score), k = key(b, lv, tone), wh = SIZE[b];
+    var url = tone === REF ? src(b, lv) : (cache[k] || src(b, lv));
+    if (tone !== REF && !cache[k]) tint(b, lv, tone);
+    var o = '<svg class="lifter lv' + lv + (opts.cls ? ' ' + opts.cls : '') + '" viewBox="0 0 ' + BOX + ' ' + BOX +
+      '" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-label="Lifter level ' + lv + '">';
+    if (lv >= 4) {   // the sheet's level 4 (accent) and level 5 (gold) glows; style= so var() resolves
+      var gc = lv >= 5 ? '#ffc23a' : 'var(--volt,#d7ff3e)', id = 'lfa' + lv;
+      o += '<defs><radialGradient id="' + id + '" cx="50%" cy="50%" r="50%"><stop offset="0" style="stop-color:' + gc + ';stop-opacity:' + (lv >= 5 ? '.42' : '.28') + '"/>' +
+        '<stop offset="1" style="stop-color:' + gc + ';stop-opacity:0"/></radialGradient></defs>' +
+        '<circle class="aura" cx="245" cy="230" r="240" fill="url(#' + id + ')" style="transform-origin:245px 230px"/>';
     }
-    o += '</g>';
-
-    // neck + head
-    var nw = 9 + 4 * m;
-    o += '<path d="M' + f(100 - nw) + ',84 L' + f(100 - nw + 2) + ',66 L' + f(100 + nw - 2) + ',66 L' + f(100 + nw) + ',84Z" fill="' + SKIN + '"/>';
-    if (m > 0.4) [-1, 1].forEach(function (s) { o += '<path d="M' + f(100 + s * nw) + ',84 Q' + f(100 + s * (nw + 10)) + ',80 ' + f(100 + s * (S - 6)) + ',84" fill="' + SKIN + '"/>'; });
-    o += '<g class="head">';
-    o += '<circle cx="100" cy="48" r="19" fill="url(#skin)"/>';
-    o += '<path d="M81,46 Q81,27 100,27 Q119,27 119,46 Q113,37 100,37 Q87,37 81,46Z" fill="' + HAIR + '"/>';
-    if (tier >= 2) o += '<path d="M81.5,42 Q100,35 118.5,42 L118.5,47 Q100,40 81.5,47Z" fill="' + voltNow() + '"/>';
-    o += '<circle cx="93" cy="51" r="2.2" fill="' + INK + '"/><circle cx="107" cy="51" r="2.2" fill="' + INK + '"/>';
-    o += '<path d="M94,58 Q100,' + f(62 + 2 * m) + ' 106,58" fill="none" stroke="' + INK + '" stroke-width="2" stroke-linecap="round"/>';
-    o += '</g></svg>';
+    o += '<image data-lk="' + k + '" href="' + url + '" xlink:href="' + url + '" x="0" y="' + (BOX - wh[1]) +
+      '" width="' + wh[0] + '" height="' + wh[1] + '"/></svg>';
     return o;
   }
+
   window.Lifter = {svg: svg, setTone: setTone, tone: function () { return tone; },
-    tones: function () { return TONE_ORDER.map(function (k) { return {id: k, color: TONES[k][0]}; }); }};
+    tones: function () { return TONE_ORDER.map(function (k) { return {id: k, color: TONES[k][0]}; }); },
+    setBody: setBody, setSex: setSex, body: bodyNow, chosenBody: function () { return body; }, level: level,
+    setHair: setHair, hair: function () { return hairNow(bodyNow()); },
+    hairs: function () { return HAIRS[bodyNow()].slice(); }, watchImages: watchImages};
 })();

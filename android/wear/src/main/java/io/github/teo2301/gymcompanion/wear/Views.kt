@@ -3,7 +3,10 @@ package io.github.teo2301.gymcompanion.wear
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.BlurMaskFilter
+import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -214,14 +217,44 @@ class LifterView(ctx: Context) : View(ctx) {
         }
     }
 
+    private val bmpP = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val grey = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+    private val dst = RectF()
+
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
+        val pics = Store.avatar
+        if (pics.size == 5) { drawPicture(c, pics); return }
         val s = min(width / 200f, height / 250f)
         c.save()
         c.translate((width - 200f * s) / 2f, (height - 250f * s) / 2f - 6f * flexAmt)
         c.scale(s, s)
         drawLifter(c)
         c.restore()
+    }
+
+    /** The phone's illustrated character (one picture per level), with the level 4 / 5 glow behind it. */
+    private fun drawPicture(c: Canvas, pics: List<Bitmap>) {
+        val lv = if (score < 0) 1 else minOf(5, floor(score).toInt() + 1)
+        val bmp = pics[lv - 1]
+        val side = min(width.toFloat(), height.toFloat())
+        val left = (width - side) / 2f
+        val top = height - side - 6f * flexAmt * side / 120f
+        if (lv >= 4 && !ambient) {
+            val gc = if (lv >= 5) Color.parseColor("#FFC23A") else C.VOLT
+            val r = side * 0.49f
+            fillP.shader = RadialGradient(width / 2f, top + side * 0.47f, r,
+                Color.argb(if (lv >= 5) 107 else 72, Color.red(gc), Color.green(gc), Color.blue(gc)),
+                Color.argb(0, Color.red(gc), Color.green(gc), Color.blue(gc)), Shader.TileMode.CLAMP)
+            c.drawCircle(width / 2f, top + side * 0.47f, r, fillP)
+            fillP.shader = null
+        }
+        // a bicep pump on level-up: grow a little around the feet
+        val k = 1f + 0.05f * flexAmt
+        dst.set(width / 2f - side * k / 2f, top + side * (1 - k), width / 2f + side * k / 2f, top + side)
+        bmpP.colorFilter = if (ambient) grey else null
+        bmpP.alpha = if (ambient) 150 else 255
+        c.drawBitmap(bmp, null, dst, bmpP)
     }
 
     private fun skinShader(skinL: Int, skin: Int) =

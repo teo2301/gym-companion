@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en" class="revamp"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0c0e12">
@@ -57,6 +57,29 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .screen.back{transform:translateX(-30px) scale(.985)}
 .wrap{max-width:520px;margin:0 auto}
 
+/* Aurora: heat-coloured glow (red / orange / gold / plum) painted once behind everything, glass cards on top.
+   Light on purpose: the glow is static CSS gradients (no animation, no blur filter); cards are translucent with a
+   thin bright edge; real backdrop blur only on things that open one at a time (sheets, rest overlay). */
+html[data-theme="aurora"]{--bg:#08070b;--bg2:#141019;--card:#ffffff10;--card2:#ffffff1c;--line:#ffffff24;
+  --volt:#ff8a4c;--volt2:#ff5a36;--accent-text:#ffd36b;--volt-rgb:255,138,76;--volt-dark:#4a1e12;--volt-dim:#8a3a1e;--voltglow:rgba(255,110,60,.4)}
+html[data-theme="aurora"] body{background:
+  radial-gradient(60vmax 60vmax at 0% 8%,rgba(229,38,56,.55),transparent 60%),
+  radial-gradient(55vmax 55vmax at 105% 42%,rgba(255,122,26,.40),transparent 60%),
+  radial-gradient(55vmax 55vmax at 10% 92%,rgba(255,190,40,.26),transparent 60%),
+  radial-gradient(45vmax 45vmax at 100% 100%,rgba(160,40,120,.38),transparent 60%),#08070b;background-attachment:fixed}
+html[data-theme="aurora"] .glow{display:none}
+html[data-theme="aurora"] .hero{background:linear-gradient(150deg,rgba(255,255,255,.13),rgba(255,255,255,.04) 55%,rgba(255,255,255,.02));
+  box-shadow:0 0 0 1px rgba(255,255,255,.16) inset,0 24px 60px -24px rgba(255,90,54,.55)}
+html[data-theme="aurora"] .hero:before{background:radial-gradient(circle,rgba(255,170,60,.35),transparent 70%)}
+html[data-theme="aurora"] .hero p{color:#e6c9b8}
+html[data-theme="aurora"] .wcard,html[data-theme="aurora"] .list .it,html[data-theme="aurora"] .stat,html[data-theme="aurora"] .bodycard,
+html[data-theme="aurora"] .kpi,html[data-theme="aurora"] .card{box-shadow:0 0 0 1px rgba(255,255,255,.10) inset}
+html[data-theme="aurora"] .ex{background:rgba(10,8,14,.58);box-shadow:0 0 0 1px rgba(255,255,255,.12) inset,0 30px 60px -30px rgba(0,0,0,.8)}
+html[data-theme="aurora"] .rest{background:radial-gradient(circle at 50% 40%,rgba(255,110,60,.16),transparent 70%),rgba(8,7,11,.72)}
+html[data-theme="aurora"] .sheet{background:rgba(20,16,25,.78)}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  html[data-theme="aurora"] .sheet{background:rgba(20,16,25,.62);backdrop-filter:blur(28px) saturate(140%);-webkit-backdrop-filter:blur(28px) saturate(140%)}
+}
 /* ambient glow */
 .glow{position:fixed;width:520px;height:520px;border-radius:50%;filter:blur(90px);opacity:.16;pointer-events:none;z-index:-1;
   background:radial-gradient(circle,var(--volt) 0,transparent 65%);top:-260px;right:-200px;animation:drift 14s ease-in-out infinite alternate}
@@ -417,7 +440,9 @@ textarea.txt{min-height:96px;resize:none}
 .wrnew::before{content:"";width:5px;height:5px;border-radius:50%;background:#0c0e12}
 .wrnew[hidden]{display:none}
 #wrMap .bodymap{max-height:230px}
-</style></head>
+</style>
+<link rel="stylesheet" href="revamp.css">
+</head>
 <body>
 <div class="glow"></div>
 
@@ -600,8 +625,19 @@ function now() { return Date.now() + clockSkew; }
 
 /* ---------- home */
 /* ---------- character skin tone (saved via Store, so it is in backups) */
+var BODIES = [{id: 'm', name: 'Male'}, {id: 'f', name: 'Female'}];
+/* Hairstyles come from the art; the row only appears once a body has more than one. */
+function hairRow() {
+  var l = Lifter.hairs(); if (l.length < 2) return '<div class="char-row" id="hairRow" hidden></div>';
+  return '<div class="char-row" id="hairRow">' + l.map(function (h) {
+    return '<button data-hair="' + h.id + '"' + (h.id === Lifter.hair() ? ' class="on"' : '') + '>' + h.name + '</button>';
+  }).join('') + '</div>';
+}
 function toneRow() {
-  return '<div class="label" style="margin:2px 0 0">Your character</div><div class="tones" id="toneRow">' +
+  return '<div class="label" style="margin:2px 0 0">Your character</div>' +
+    '<div class="char-row" id="bodyRow">' + BODIES.map(function (b) {
+      return '<button data-body="' + b.id + '"' + (b.id === Lifter.body() ? ' class="on"' : '') + '>' + b.name + '</button>';
+    }).join('') + '</div>' + hairRow() + '<div class="tones" id="toneRow">' +
     Lifter.tones().map(function (t) {
       return '<button data-tone="' + t.id + '" aria-label="Skin tone ' + t.id + '" style="background:' + t.color + '"' +
         (t.id === Lifter.tone() ? ' class="on"' : '') + '></button>';
@@ -615,11 +651,32 @@ function wireToneRow() {
     Array.prototype.forEach.call(row.querySelectorAll('button'), function (b) { b.classList.toggle('on', b === e.target); });
     if (prog) renderLifter();
   };
+  var br = $('bodyRow'); if (!br) return;
+  br.onclick = function (e) {   // explicit choice; until then the character follows the profile sex
+    var id = e.target && e.target.getAttribute('data-body'); if (!id) return;
+    buzz(); Lifter.setBody(id); Store.set('charBody', id);
+    Array.prototype.forEach.call(br.querySelectorAll('button'), function (b) { b.classList.toggle('on', b === e.target); });
+    refreshHairRow();
+    if (prog) renderLifter();
+  };
+  refreshHairRow();
+}
+function refreshHairRow() {   // the hairstyle list depends on the body, so redraw it when that changes
+  var hr = $('hairRow'); if (!hr) return;
+  var tmp = document.createElement('div'); tmp.innerHTML = hairRow(); hr.parentNode.replaceChild(tmp.firstChild, hr);
+  hr = $('hairRow');
+  hr.onclick = function (e) {
+    var id = e.target && e.target.getAttribute('data-hair'); if (!id) return;
+    buzz(); Lifter.setHair(id); Store.set('charHair', id);
+    Array.prototype.forEach.call(hr.querySelectorAll('button'), function (b) { b.classList.toggle('on', b === e.target); });
+    if (prog) renderLifter();
+  };
 }
 function applyTone() {
-  return Store.get('skinTone').then(function (t) {
-    var before = Lifter.tone();
-    if (Lifter.setTone(t) !== before && prog) renderLifter();
+  return Promise.all([Store.get('skinTone'), Store.get('charBody'), Store.get('sex'), Store.get('charHair')]).then(function (v) {
+    var before = Lifter.tone() + Lifter.body() + Lifter.hair();
+    Lifter.setSex(v[2]); Lifter.setBody(v[1]); Lifter.setHair(v[3]);
+    if (Lifter.setTone(v[0]) + Lifter.body() + Lifter.hair() !== before && prog) renderLifter();
   }).catch(function () {});
 }
 /* ---------- profile: physiology and goals. Benchmarks are estimates, not prescriptions. */
@@ -795,7 +852,8 @@ var THEMES = [
   {id: 'midnight', name: 'Midnight', color: '#63d7ff'},
   {id: 'ember', name: 'Ember', color: '#ff9d5c'},
   {id: 'bloom', name: 'Bloom', color: '#e879f9'},
-  {id: 'violet', name: 'Violet', color: '#a98bff'}
+  {id: 'violet', name: 'Violet', color: '#a98bff'},
+  {id: 'aurora', name: 'Aurora', color: 'linear-gradient(135deg,#ffcf3a,#ff5a36 50%,#a0287a)'}
 ];
 var ACCENT = '#d7ff3e', ACCENT_DARK = '#3a4718', ACCENT_DIM = '#5e7420';
 var ACCENT_VARS = ['--volt', '--volt2', '--volt-rgb', '--volt-dark', '--volt-dim', '--voltglow', '--accent-text'];
@@ -2208,6 +2266,7 @@ function settingsSheet() {
   var sexBox = {value: null}, goalBox = {value: null};
   wireChoiceRow('sex', sexBox, function (id) {
     Store.set('sex', id === 'none' ? null : id); showCycleFor(id);
+    Lifter.setSex(id === 'none' ? null : id); markChoice('body', Lifter.body()); refreshHairRow();
     if (window.Progress && Progress.invalidate) Progress.invalidate();
     loadProgress();
   });

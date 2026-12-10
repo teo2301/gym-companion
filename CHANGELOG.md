@@ -3,6 +3,18 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.31 — 10 Dec 2026: new look, new characters, character on the watch
+
+- **New characters.** The lifter is now an illustrated male or female character that changes look at every tier
+  (Beginner → Elite, Lv 1–50 unchanged). Pick **Male / Female**, one of **20 hairstyles** (afro, high-top, twists,
+  locs, cornrows, fade, buzz, box braids, afro puffs, bun, pixie, sport hijab and more) and one of **six skin tones**
+  in Settings → Your character.
+- **Character on the watch.** The watch home card, Growth screen and level-up now show your own character (same body,
+  hairstyle and skin tone as the phone), sent from the phone whenever you change it.
+- **Refined style.** Home, live workout and rest timer get stronger type, a bigger Up Next card, wider set controls
+  and a two-row effort picker. Works with every theme and custom colours.
+- **Aurora theme.** A sixth theme with soft glass cards over an aurora gradient (Settings → Theme).
+
 ## 1.25 — 9 Dec 2026: ramp-aware set tips
 
 - **Coach tip mid-ramp.** When the next planned set is heavier (a ramp), the tip after rating a set follows the plan:

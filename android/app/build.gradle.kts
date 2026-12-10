@@ -20,8 +20,8 @@ android {
         applicationId = "io.github.teo2301.gymcompanion"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
-        versionName = "1.29"
+        versionCode = 31
+        versionName = "1.31"
     }
 
     signingConfigs {

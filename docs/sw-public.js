@@ -3,10 +3,32 @@
  * Strategy: serve from cache, refresh in the background; a new CACHE name drops old copies.
  * Bump CACHE whenever any shipped file changes (tools/build.sh does this from a content hash).
  */
-var CACHE = 'gym-public-e8924de6fa57';
+var CACHE = 'gym-public-c2971a25848c';
 var SHELL = ['./', 'index.html', 'config.js', 'body.js', 'character.js', 'gymcore.js', 'gymstore.js',
   'backup.js', 'pwa.js', 'photo.js', 'social.js', 'charts.js', 'progress.js', 'wrap.js', 'cardio.js', 'watchlink.js', 'sharecard.js', 'fonts/inter-var.woff2', 'exercises.json',
-  'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+  'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'revamp.css'].concat(
+  ['m', 'f'].reduce(function (a, b) { for (var i = 1; i <= 5; i++) a.push('lifter/' + b + i + '.webp', 'lifter/' + b + i + '.skin.png'); return a; }, []))
+  // Extra hairstyles: written by avatar/tools/cut.py --register (one line per style = 10 paths).
+  .concat([
+    'lifter/m1-buzz.webp', 'lifter/m1-buzz.skin.png', 'lifter/m2-buzz.webp', 'lifter/m2-buzz.skin.png', 'lifter/m3-buzz.webp', 'lifter/m3-buzz.skin.png', 'lifter/m4-buzz.webp', 'lifter/m4-buzz.skin.png', 'lifter/m5-buzz.webp', 'lifter/m5-buzz.skin.png',
+    'lifter/m1-fade.webp', 'lifter/m1-fade.skin.png', 'lifter/m2-fade.webp', 'lifter/m2-fade.skin.png', 'lifter/m3-fade.webp', 'lifter/m3-fade.skin.png', 'lifter/m4-fade.webp', 'lifter/m4-fade.skin.png', 'lifter/m5-fade.webp', 'lifter/m5-fade.skin.png',
+    'lifter/m1-afro.webp', 'lifter/m1-afro.skin.png', 'lifter/m2-afro.webp', 'lifter/m2-afro.skin.png', 'lifter/m3-afro.webp', 'lifter/m3-afro.skin.png', 'lifter/m4-afro.webp', 'lifter/m4-afro.skin.png', 'lifter/m5-afro.webp', 'lifter/m5-afro.skin.png',
+    'lifter/m1-hightop.webp', 'lifter/m1-hightop.skin.png', 'lifter/m2-hightop.webp', 'lifter/m2-hightop.skin.png', 'lifter/m3-hightop.webp', 'lifter/m3-hightop.skin.png', 'lifter/m4-hightop.webp', 'lifter/m4-hightop.skin.png', 'lifter/m5-hightop.webp', 'lifter/m5-hightop.skin.png',
+    'lifter/m1-twists.webp', 'lifter/m1-twists.skin.png', 'lifter/m2-twists.webp', 'lifter/m2-twists.skin.png', 'lifter/m3-twists.webp', 'lifter/m3-twists.skin.png', 'lifter/m4-twists.webp', 'lifter/m4-twists.skin.png', 'lifter/m5-twists.webp', 'lifter/m5-twists.skin.png',
+    'lifter/m1-locs.webp', 'lifter/m1-locs.skin.png', 'lifter/m2-locs.webp', 'lifter/m2-locs.skin.png', 'lifter/m3-locs.webp', 'lifter/m3-locs.skin.png', 'lifter/m4-locs.webp', 'lifter/m4-locs.skin.png', 'lifter/m5-locs.webp', 'lifter/m5-locs.skin.png',
+    'lifter/m1-cornrows.webp', 'lifter/m1-cornrows.skin.png', 'lifter/m2-cornrows.webp', 'lifter/m2-cornrows.skin.png', 'lifter/m3-cornrows.webp', 'lifter/m3-cornrows.skin.png', 'lifter/m4-cornrows.webp', 'lifter/m4-cornrows.skin.png', 'lifter/m5-cornrows.webp', 'lifter/m5-cornrows.skin.png',
+    'lifter/m1-curly.webp', 'lifter/m1-curly.skin.png', 'lifter/m2-curly.webp', 'lifter/m2-curly.skin.png', 'lifter/m3-curly.webp', 'lifter/m3-curly.skin.png', 'lifter/m4-curly.webp', 'lifter/m4-curly.skin.png', 'lifter/m5-curly.webp', 'lifter/m5-curly.skin.png',
+    'lifter/m1-bald.webp', 'lifter/m1-bald.skin.png', 'lifter/m2-bald.webp', 'lifter/m2-bald.skin.png', 'lifter/m3-bald.webp', 'lifter/m3-bald.skin.png', 'lifter/m4-bald.webp', 'lifter/m4-bald.skin.png', 'lifter/m5-bald.webp', 'lifter/m5-bald.skin.png',
+    'lifter/m1-long.webp', 'lifter/m1-long.skin.png', 'lifter/m2-long.webp', 'lifter/m2-long.skin.png', 'lifter/m3-long.webp', 'lifter/m3-long.skin.png', 'lifter/m4-long.webp', 'lifter/m4-long.skin.png', 'lifter/m5-long.webp', 'lifter/m5-long.skin.png',
+    'lifter/f1-afro.webp', 'lifter/f1-afro.skin.png', 'lifter/f2-afro.webp', 'lifter/f2-afro.skin.png', 'lifter/f3-afro.webp', 'lifter/f3-afro.skin.png', 'lifter/f4-afro.webp', 'lifter/f4-afro.skin.png', 'lifter/f5-afro.webp', 'lifter/f5-afro.skin.png',
+    'lifter/f1-puffs.webp', 'lifter/f1-puffs.skin.png', 'lifter/f2-puffs.webp', 'lifter/f2-puffs.skin.png', 'lifter/f3-puffs.webp', 'lifter/f3-puffs.skin.png', 'lifter/f4-puffs.webp', 'lifter/f4-puffs.skin.png', 'lifter/f5-puffs.webp', 'lifter/f5-puffs.skin.png',
+    'lifter/f1-braids.webp', 'lifter/f1-braids.skin.png', 'lifter/f2-braids.webp', 'lifter/f2-braids.skin.png', 'lifter/f3-braids.webp', 'lifter/f3-braids.skin.png', 'lifter/f4-braids.webp', 'lifter/f4-braids.skin.png', 'lifter/f5-braids.webp', 'lifter/f5-braids.skin.png',
+    'lifter/f1-locs.webp', 'lifter/f1-locs.skin.png', 'lifter/f2-locs.webp', 'lifter/f2-locs.skin.png', 'lifter/f3-locs.webp', 'lifter/f3-locs.skin.png', 'lifter/f4-locs.webp', 'lifter/f4-locs.skin.png', 'lifter/f5-locs.webp', 'lifter/f5-locs.skin.png',
+    'lifter/f1-bun.webp', 'lifter/f1-bun.skin.png', 'lifter/f2-bun.webp', 'lifter/f2-bun.skin.png', 'lifter/f3-bun.webp', 'lifter/f3-bun.skin.png', 'lifter/f4-bun.webp', 'lifter/f4-bun.skin.png', 'lifter/f5-bun.webp', 'lifter/f5-bun.skin.png',
+    'lifter/f1-curly.webp', 'lifter/f1-curly.skin.png', 'lifter/f2-curly.webp', 'lifter/f2-curly.skin.png', 'lifter/f3-curly.webp', 'lifter/f3-curly.skin.png', 'lifter/f4-curly.webp', 'lifter/f4-curly.skin.png', 'lifter/f5-curly.webp', 'lifter/f5-curly.skin.png',
+    'lifter/f1-pixie.webp', 'lifter/f1-pixie.skin.png', 'lifter/f2-pixie.webp', 'lifter/f2-pixie.skin.png', 'lifter/f3-pixie.webp', 'lifter/f3-pixie.skin.png', 'lifter/f4-pixie.webp', 'lifter/f4-pixie.skin.png', 'lifter/f5-pixie.webp', 'lifter/f5-pixie.skin.png',
+    'lifter/f1-hijab.webp', 'lifter/f1-hijab.skin.png', 'lifter/f2-hijab.webp', 'lifter/f2-hijab.skin.png', 'lifter/f3-hijab.webp', 'lifter/f3-hijab.skin.png', 'lifter/f4-hijab.webp', 'lifter/f4-hijab.skin.png', 'lifter/f5-hijab.webp', 'lifter/f5-hijab.skin.png',
+  ]);
 
 self.addEventListener('install', function (e) {
   // cache: 'reload' skips the browser's HTTP cache (GitHub Pages sets max-age=600), so a new version

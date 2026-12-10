@@ -6,8 +6,9 @@
  * and plan back to the watch. JavaScript cannot reach the Data Layer itself, so it goes through
  * window.GymWatchNative (added to the WebView by the Android app; absent in browsers, so this file is then inert).
  *
- * Only the plan, the live session and the level are ever published. Nothing about sex, cycle, height, weight,
- * photos or friends goes to the watch.
+ * Only the plan, the live session, the level and the character pictures (as drawn, so body type, hairstyle and
+ * skin tone are visible on the watch) are ever published. Nothing else about sex, cycle, height, weight, photos
+ * or friends goes to the watch.
  * ES5 on purpose (same as the rest of the app). */
 (function (g) {
 'use strict';
@@ -15,7 +16,7 @@ var N = g.GymWatchNative;
 if (!N) return;
 
 var running = false, again = false, quiet = false, timer = null, retry = null, attached = null;
-var lastLive = '', lastPlan = '';
+var lastLive = '', lastPlan = '', lastAvatar = '';
 var MAX_ITEM = 90000;          // a Data Layer item is limited to 100 KB
 
 function parse(s, d) { try { return JSON.parse(s); } catch (e) { return d; } }
@@ -82,6 +83,27 @@ function publishPlan(s) {
   });
 }
 
+/* The character's five level pictures, re-sent only when body / hairstyle / skin tone change. The saved choices are
+   read here (not taken from the page) so the invisible background page sends the right character too. */
+var AVATAR_PX = 200, AVATAR_KEY = 'gymWatchAvatar';
+function publishAvatar(s) {
+  var L = g.Lifter;
+  if (!N.publishAvatar || !L || !L.watchImages || !s.get) return Promise.resolve();
+  return Promise.all([s.get('skinTone'), s.get('charBody'), s.get('sex'), s.get('charHair')]).then(function (v) {
+    L.setSex(v[2]); L.setBody(v[1]); L.setHair(v[3]); L.setTone(v[0]);
+    var key = L.body() + '|' + L.hair() + '|' + L.tone() + '|' + AVATAR_PX;
+    var saved = null; try { saved = g.localStorage.getItem(AVATAR_KEY); } catch (e) {}
+    if (key === lastAvatar || key === saved) { lastAvatar = key; return; }
+    return L.watchImages(AVATAR_PX).then(function (a) {
+      var str = JSON.stringify(a);
+      if (str.length > MAX_ITEM) return;
+      N.publishAvatar(str);
+      lastAvatar = key;
+      try { g.localStorage.setItem(AVATAR_KEY, key); } catch (e) {}
+    });
+  }).catch(function (e) { if (g.console) console.error('watch avatar', e); });
+}
+
 /* A rating from the watch carries only the number: once it is applied, add the coach tip the phone screen would
    give (same GymCore.coachTip + "more sets coming" rule as rate() in index.html) as a follow-up rate op. */
 function tipsFor(s, ops) {
@@ -116,6 +138,7 @@ function sync() {
     // live first, then the ack: the watch adopts the phone's state when the queue is empty
     return publishLive(s).then(function () { if (ids.length) N.ackWatchOps(JSON.stringify(ids)); });
   }).then(function () { return publishPlan(s); })
+    .then(function () { return publishAvatar(s); })
     .catch(function (e) { failed = true; if (g.console) console.error('watch link', e); })
     .then(function () {
       running = false; quiet = false;

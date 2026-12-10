@@ -23,6 +23,8 @@ class GymWatchNative(private val ctx: Context, private val onDone: () -> Unit = 
     }
     @JavascriptInterface fun publishLive(json: String) = WatchLink.get(ctx).publish("/gym/live", json)
     @JavascriptInterface fun publishPlan(json: String) = WatchLink.get(ctx).publish("/gym/plan", json)
+    /** The character's five level pictures as drawn on the phone (body, hairstyle, skin tone applied). */
+    @JavascriptInterface fun publishAvatar(json: String) = WatchLink.get(ctx).publish("/gym/avatar", json)
     @JavascriptInterface fun done() = onDone()
 }
 

@@ -1,9 +1,12 @@
 package io.github.teo2301.gymcompanion.wear
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataMapRequest
@@ -20,6 +23,8 @@ import java.util.UUID
  *   phone -> watch  /gym/live      {version, session, summary, server_time}
  *   phone -> watch  /gym/plan      {routines, suggested, week, lifter, generated, progress{overall, weeks}}
  *   phone -> watch  /gym/ack/<id>  "the phone applied op <id>"
+ *   phone -> watch  /gym/avatar    {key, size, imgs[5]}: the character's level 1-5 pictures (base64 webp), drawn by
+ *                                  the phone with the chosen body, hairstyle and skin tone
  *
  * Offline-first: every action is applied to the local copy straight away (same rules as the web app's
  * GymCore.applyOp), saved, and queued as a Data Layer item. The system delivers queued items whenever the
@@ -37,6 +42,10 @@ object Store {
     var lifter: JSONObject? = null; private set     // overall score/level/tier (also inside plan)
     var progress: JSONObject? = null; private set   // {overall, weeks}, refreshed by the phone after a workout
     var version = -1; private set
+    /** The phone's character, one picture per level (index 0 = level 1); empty until the phone sends them. */
+    var avatar: List<Bitmap> = emptyList(); private set
+    private var avatarKey = ""
+    var avatarVersion = 0; private set
     var clockSkew = 0L; private set          // always 0: both devices follow network time
     var sync = Sync.UNKNOWN; private set
     enum class Sync { UNKNOWN, OK, PENDING, OFFLINE }
@@ -54,6 +63,7 @@ object Store {
         C.apply(plan?.optJSONObject("theme"))
         lifter = prefs.getString("lifter", null)?.let { JSONObject(it) }
         progress = prefs.getString("progress", null)?.let { JSONObject(it) }
+        prefs.getString("avatar", null)?.let { try { adoptAvatar(JSONObject(it), save = false) } catch (e: Exception) { } }
         queue = JSONArray(prefs.getString("queue", "[]"))
         version = prefs.getInt("version", -1)
         liveSeen = prefs.getBoolean("live_seen", false)
@@ -292,6 +302,7 @@ object Store {
         when {
             path == "/gym/plan" -> adoptPlan(o)
             path == "/gym/live" -> adoptLive(o)
+            path == "/gym/avatar" -> adoptAvatar(o)
             path.startsWith("/gym/ack/") -> ack(path.removePrefix("/gym/ack/"))
         }
         if (!quiet) { recomputeSync(); changed() }
@@ -305,6 +316,20 @@ object Store {
         p.optJSONObject("lifter")?.let { lifter = it }
         progress?.optJSONObject("overall")?.let { lifter = it }
         prefs.edit().putString("plan", p.toString()).putString("lifter", lifter?.toString()).apply()
+    }
+
+    private fun adoptAvatar(a: JSONObject, save: Boolean = true) {
+        val key = a.optString("key")
+        if (key.isNotEmpty() && key == avatarKey) return
+        val imgs = a.optJSONArray("imgs") ?: return
+        val out = ArrayList<Bitmap>()
+        for (i in 0 until imgs.length()) {
+            val b = try { Base64.decode(imgs.getString(i), Base64.DEFAULT) } catch (e: Exception) { return }
+            out.add(BitmapFactory.decodeByteArray(b, 0, b.size) ?: return)
+        }
+        if (out.size != 5) return
+        avatar = out; avatarKey = key; avatarVersion++
+        if (save) prefs.edit().putString("avatar", a.toString()).apply()
     }
 
     /** The phone applied this op: forget it, and tidy up its items. */

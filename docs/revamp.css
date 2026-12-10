@@ -1,0 +1,447 @@
+/* ============================================================================
+   Gym Companion — "revamp" visual layer (optional, style only)
+   ----------------------------------------------------------------------------
+   Activates only when <html class="revamp"> is present. Every rule is scoped
+   to html.revamp so the stock look is untouched when the class is absent.
+   No JS, markup or id changes.
+
+   COLOUR KNOBS
+   The defaults below read the app's own theme + colour-picker variables, so
+   Settings > Colours (Buttons / Text & icons / Background / Cards) recolours
+   the revamp layer automatically: --volt, --volt2, --volt-rgb, --voltglow,
+   --accent-text, --bg, --card. You can also override the extras directly:
+     --rv-accent       main fill: buttons, tag, done-set check, bars
+     --rv-accent-rgb   same colour as "r,g,b" (drives the soft tints)
+     --rv-accent-2     second stop of accent gradients
+     --rv-accent-text  small accent text, chips, RPE, rest ring
+     --rv-glow         halo behind accent buttons / timer
+     --rv-ink          text that sits on top of an accent fill
+     --rv-lift         top highlight on flat cards
+     --rv-sink         bottom shade on flat cards
+     --rv-edge         card border / hairline colour
+   Example (inline, no rebuild):
+     document.documentElement.style.setProperty('--rv-accent','#5eead4');
+     ... and --rv-accent-rgb to the same colour as "94,234,212".
+   ========================================================================== */
+
+html.revamp{
+  /* ---- accent: inherits the theme unless overridden ---- */
+  --rv-accent:var(--volt);
+  --rv-accent-rgb:var(--volt-rgb);
+  --rv-accent-2:var(--volt2);
+  --rv-accent-text:var(--accent-text);
+  --rv-glow:var(--voltglow);
+  --rv-ink:#0b0d10;
+
+  /* ---- derived translucent accents (follow --rv-accent-rgb) ---- */
+  --rv-acc:rgba(var(--rv-accent-rgb),.10);
+  --rv-acc-line:rgba(var(--rv-accent-rgb),.26);
+
+  /* ---- surface character ---- */
+  --rv-lift:rgba(255,255,255,.055);
+  --rv-sink:rgba(0,0,0,.16);
+  --rv-edge:rgba(255,255,255,.075);
+  --rv-edge-soft:rgba(255,255,255,.05);
+
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+}
+
+/* ---------- shared rhythm: labels + section headers ---------------------- */
+html.revamp .label{
+  display:flex;align-items:center;gap:9px;
+  font-size:11px;font-weight:800;letter-spacing:.17em;color:var(--dim);
+  margin:30px 2px 12px}
+html.revamp .label:before{
+  content:"";width:3px;height:12px;border-radius:2px;flex:none;
+  background:var(--rv-accent);box-shadow:0 0 10px var(--rv-glow)}
+html.revamp .labelrow{margin:30px 2px 12px}
+html.revamp .labelrow .label{margin:0}
+html.revamp .sub{font-size:13.5px;letter-spacing:.01em;color:var(--dim);margin:0 0 18px}
+
+/* ============================================================================
+   HOME
+   ========================================================================== */
+
+/* masthead */
+html.revamp .brand{margin-top:8px;font-size:18px;font-weight:800;letter-spacing:-.02em}
+html.revamp .brand .logo{
+  width:32px;height:32px;border-radius:10px;
+  box-shadow:0 0 0 1px var(--line),0 10px 22px -14px var(--rv-glow)}
+html.revamp .brand .logo path{fill:var(--rv-accent)}
+html.revamp .setbtn{
+  height:46px;margin-top:6px;padding:0 16px 0 13px;border-radius:23px;
+  background-color:var(--card2);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 70%);
+  border:1px solid var(--rv-edge);font-size:14.5px;font-weight:750;letter-spacing:.01em;
+  box-shadow:0 10px 22px -20px rgba(0,0,0,.9)}
+html.revamp .setbtn svg{width:19px;height:19px;stroke:var(--rv-accent-text)}
+
+/* greeting */
+html.revamp #hello{font-size:36px;font-weight:800;letter-spacing:-.035em;line-height:1.05;margin:18px 0 0}
+html.revamp .nowline{
+  font-size:12.5px;font-weight:750;letter-spacing:.07em;
+  color:var(--rv-accent-text);margin:6px 0 12px;opacity:.95}
+
+/* name prompt: one calm, clearly tappable row */
+html.revamp .nprompt{
+  gap:8px;padding:8px;margin:2px 0 14px;border-radius:18px;
+  background-color:var(--card);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 72%);
+  border:1px solid var(--rv-edge)}
+html.revamp .nprompt input{height:44px;margin:0;padding:0 10px;border-radius:12px;background:var(--bg2);border:1px solid var(--rv-edge-soft);font-size:13.5px;letter-spacing:-.005em}
+html.revamp .nprompt input:focus{outline:none;border-color:rgba(var(--rv-accent-rgb),.45);box-shadow:0 0 0 3px rgba(var(--rv-accent-rgb),.12)}
+html.revamp .nprompt .ok{background:var(--rv-accent);color:var(--rv-ink);height:44px;border-radius:12px;padding:0 12px;font-size:14px;font-weight:800;box-shadow:0 8px 20px -12px var(--rv-glow)}
+html.revamp .nprompt .no{height:44px;color:var(--dim);font-weight:700;padding:0 10px;font-size:14px}
+
+/* lifter / level card */
+html.revamp .lcard{
+  padding:14px 18px 14px 8px;border-radius:24px;
+  background-color:var(--bg2);
+  background-image:linear-gradient(135deg,rgba(var(--rv-accent-rgb),.07),transparent 46%),linear-gradient(180deg,var(--rv-lift),transparent 60%);
+  border:1px solid var(--rv-edge);
+  box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 22px 44px -34px rgba(0,0,0,.95)}
+html.revamp .lv{align-items:center}
+html.revamp .lv small{font-size:10.5px;font-weight:800;letter-spacing:.16em;color:var(--dim);margin-right:7px}
+html.revamp .lv b{font-size:46px;font-weight:850;letter-spacing:-.035em;line-height:.95}
+html.revamp .tier{font-size:11.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin:5px 0 10px}
+html.revamp .xp{
+  height:9px;border-radius:5px;background:var(--card2);
+  box-shadow:0 0 0 1px rgba(0,0,0,.22) inset,0 1px 0 rgba(255,255,255,.05) inset}
+html.revamp .xp i{background:linear-gradient(90deg,var(--rv-accent-2),var(--rv-accent));border-radius:5px;box-shadow:0 0 12px -1px var(--rv-glow)}
+html.revamp .lnext{font-size:12px;line-height:1.55;color:var(--dim);margin-top:9px}
+html.revamp .lnext b{font-weight:750}
+
+/* hero: the premium "up next" card */
+html.revamp body .hero{
+  position:relative;border-radius:28px;padding:22px 22px 22px;
+  background-color:var(--card);
+  background-image:
+    radial-gradient(120% 120% at 100% 0%,rgba(var(--rv-accent-rgb),.24),transparent 58%),
+    radial-gradient(130% 90% at 0% 108%,rgba(var(--rv-accent-rgb),.10),transparent 62%),
+    linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,0) 46%);
+  border:1px solid rgba(var(--rv-accent-rgb),.24);
+  box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 30px 60px -34px var(--rv-glow),0 24px 50px -40px rgba(0,0,0,.95);
+  overflow:hidden}
+html.revamp body .hero:before{
+  inset:-32% -22% auto auto;width:330px;height:330px;
+  background:radial-gradient(circle,rgba(var(--rv-accent-rgb),.32),transparent 68%)}
+html.revamp body .hero:after{
+  content:"";position:absolute;right:-56px;bottom:-96px;width:220px;height:220px;border-radius:50%;
+  border:1px solid rgba(var(--rv-accent-rgb),.20);
+  box-shadow:0 0 0 26px rgba(var(--rv-accent-rgb),.045),0 0 0 54px rgba(var(--rv-accent-rgb),.025);
+  pointer-events:none}
+html.revamp .hero .tagrow{position:relative;z-index:1}
+html.revamp .hero .tag{
+  display:inline-flex;align-items:center;height:26px;padding:0 11px;
+  font-size:10px;font-weight:800;letter-spacing:.18em;border-radius:999px;
+  background:var(--rv-accent);color:var(--rv-ink);
+  box-shadow:0 10px 24px -12px var(--rv-glow)}
+html.revamp .hero .hedit{
+  position:relative;z-index:1;height:44px;padding:0 16px;border-radius:22px;
+  background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.10);
+  font-size:13px;font-weight:750;letter-spacing:.01em;color:var(--text)}
+html.revamp .hero .hedit:active{background:rgba(255,255,255,.12)}
+html.revamp body .hero h2{
+  position:relative;z-index:1;font-size:42px;font-weight:850;letter-spacing:-.038em;line-height:1.04;
+  margin:16px 0 8px}
+html.revamp body .hero p{
+  position:relative;z-index:1;font-size:13.5px;line-height:1.5;letter-spacing:.005em;
+  color:var(--dim);max-width:31ch;text-wrap:balance}
+html.revamp .hero .go{
+  position:relative;z-index:1;display:flex;align-items:center;justify-content:center;
+  height:58px;padding:0 52px;margin-top:20px;border-radius:18px;
+  background-color:var(--rv-accent);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.20),transparent 55%);
+  color:var(--rv-ink);
+  font-size:17px;font-weight:800;letter-spacing:.005em;
+  box-shadow:0 1px 0 rgba(255,255,255,.32) inset,0 16px 32px -14px var(--rv-glow)}
+html.revamp .hero .go:after{
+  content:"\2192";position:absolute;right:20px;font-size:21px;line-height:1;opacity:.6;
+  transition:transform .16s var(--ease)}
+html.revamp .hero .go:active:after{transform:translateX(3px)}
+
+/* week card */
+html.revamp .wkcard{
+  padding:15px;border-radius:22px;
+  background-color:var(--card);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 62%),linear-gradient(0deg,var(--rv-sink),transparent 45%);
+  border:1px solid var(--rv-edge)}
+html.revamp .wkstats{gap:9px}
+html.revamp .wkstats div{
+  padding:11px 10px 10px;border-radius:14px;background-color:var(--card2);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.045),transparent 75%);
+  border:1px solid var(--rv-edge-soft)}
+html.revamp .wkstats small{font-size:10px;letter-spacing:.12em;color:var(--dim);font-weight:800}
+html.revamp .wkstats b{font-size:27px;font-weight:850;letter-spacing:-.03em;margin-top:3px}
+html.revamp .wkstats b i{font-size:10.5px;letter-spacing:.02em;margin-left:4px}
+html.revamp .wkbars{height:62px;gap:5px;margin:16px 2px 6px}
+html.revamp .wkbars span{border-radius:4px 4px 2px 2px;background:var(--line)}
+html.revamp .wkbars span.on{background:linear-gradient(180deg,var(--rv-accent),var(--rv-accent-2));opacity:.62}
+html.revamp .wkbars span.now{background:linear-gradient(180deg,var(--rv-accent),var(--rv-accent-2));box-shadow:0 0 16px -4px var(--rv-glow)}
+html.revamp .wkax{font-size:10px;letter-spacing:.06em;color:var(--dim2)}
+html.revamp .wknote{font-size:12px;margin-top:10px}
+
+/* shortcut rows */
+html.revamp .pgopen{
+  display:flex;align-items:center;gap:12px;text-align:left;
+  height:52px;padding:0 16px;border-radius:16px;
+  background-color:var(--card);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 75%);
+  border:1px solid var(--rv-edge);
+  font-size:15px;font-weight:700;letter-spacing:.005em;color:var(--text)}
+html.revamp .pgopen span{color:var(--text);font-weight:700}
+html.revamp .pgopen:after{content:"\203A";margin-left:auto;font-size:21px;line-height:1;color:var(--dim2)}
+html.revamp .pgopen:active{background-color:var(--card2)}
+
+/* routine rows */
+html.revamp .rcard{
+  min-height:68px;padding:13px 16px;border-radius:20px;
+  background-color:var(--card);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 72%);
+  border:1px solid var(--rv-edge)}
+html.revamp .rcard .ic{
+  width:44px;height:44px;border-radius:14px;margin-right:14px;
+  background:var(--rv-acc);box-shadow:0 0 0 1px var(--rv-acc-line) inset;
+  color:var(--rv-accent-text);font-size:14px;font-weight:800;letter-spacing:.02em}
+html.revamp .rcard b{font-size:16.5px;font-weight:750;letter-spacing:-.01em}
+html.revamp .rcard small{font-size:12.5px;color:var(--dim)}
+html.revamp .rcard .chev{width:18px;height:18px;color:var(--dim2)}
+html.revamp .redit{
+  border-radius:20px;background-color:var(--card);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 72%);
+  border:1px solid var(--rv-edge);font-size:12px;font-weight:750;color:var(--rv-accent-text)}
+html.revamp .redit .pen{font-size:17px}
+
+/* body map + insight cards */
+html.revamp .bodycard{
+  border-radius:24px;
+  background-color:var(--card);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 58%);
+  border:1px solid var(--rv-edge)}
+html.revamp .ins{
+  border-radius:16px;background-color:var(--card);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 72%);
+  border:1px solid var(--rv-edge-soft)}
+html.revamp .ins small{font-size:10px;letter-spacing:.13em}
+html.revamp .ins b{font-size:15.5px;font-weight:750;letter-spacing:-.01em}
+
+/* small home controls: keep every tap target at least 44px */
+html.revamp .mini{min-height:44px;display:inline-flex;align-items:center;padding:0 8px}
+html.revamp .seg{padding:4px}
+html.revamp .seg button{min-height:44px;padding:0 13px}
+html.revamp .tl button{width:44px;height:44px}
+
+/* ============================================================================
+   LIVE WORKOUT
+   ========================================================================== */
+
+html.revamp .topbar{margin-bottom:16px;align-items:flex-start}
+html.revamp .rt{font-size:27px;font-weight:800;letter-spacing:-.025em;line-height:1.02}
+html.revamp .rt small{font-size:12px;font-weight:600;letter-spacing:.055em;margin-top:4px;color:var(--dim)}
+html.revamp .pill{
+  height:32px;padding:0 11px;border-radius:999px;
+  background-color:var(--card);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 75%);
+  border:1px solid var(--rv-edge);font-size:13px;font-weight:700}
+html.revamp .dot{width:7px;height:7px}
+
+html.revamp .prog{
+  height:6px;border-radius:999px;background:rgba(255,255,255,.07);
+  box-shadow:0 0 0 1px rgba(0,0,0,.25) inset;margin:2px 0 20px}
+html.revamp .prog i{background:linear-gradient(90deg,var(--rv-accent-2),var(--rv-accent));border-radius:999px;box-shadow:0 0 14px -2px var(--rv-glow)}
+
+html.revamp body .ex{
+  padding:20px;border-radius:26px;
+  background-image:linear-gradient(180deg,rgba(255,255,255,.05),transparent 40%);
+  border:1px solid var(--rv-edge);
+  box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 30px 60px -40px rgba(0,0,0,.95)}
+html.revamp .ex .grp{
+  display:flex;align-items:center;gap:8px;
+  font-size:10.5px;font-weight:800;letter-spacing:.18em;color:var(--rv-accent-text)}
+html.revamp .ex .grp:before{
+  content:"";width:3px;height:10px;border-radius:2px;background:currentColor;opacity:.85}
+html.revamp .ex h2{font-size:27px;font-weight:800;letter-spacing:-.028em;line-height:1.15;margin:8px 0 6px}
+html.revamp .ex .last{font-size:12.5px;letter-spacing:.01em;color:var(--dim)}
+html.revamp .why{
+  margin-top:12px;padding:6px 11px;border-radius:999px;
+  font-size:11px;font-weight:750;letter-spacing:.015em;color:var(--rv-accent-text);
+  background:var(--rv-acc);box-shadow:0 0 0 1px var(--rv-acc-line) inset}
+html.revamp .chips{margin-top:12px;gap:6px}
+html.revamp .chip{
+  margin:0;padding:6px 11px;border-radius:999px;font-size:11px;font-weight:750;letter-spacing:.01em;
+  background:var(--rv-acc);color:var(--rv-accent-text);box-shadow:0 0 0 1px var(--rv-acc-line) inset}
+html.revamp .chip.s{
+  background:transparent;color:var(--dim);box-shadow:0 0 0 1px var(--rv-edge) inset;font-weight:650}
+html.revamp .note{border-radius:12px;border-left-width:3px;font-size:13px}
+
+html.revamp .tools{margin:14px -4px 0}
+html.revamp .tools button{
+  height:44px;border-radius:14px;font-size:12.5px;font-weight:700;letter-spacing:.005em;color:var(--text);
+  background-color:var(--card2);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 80%);
+  border:1px solid var(--rv-edge-soft)}
+
+/* set ledger */
+html.revamp .sets{margin-top:18px}
+html.revamp .wlab{font-size:9.5px;letter-spacing:.17em;color:var(--dim2);margin:2px 2px 7px}
+html.revamp .set{
+  height:54px;padding:0 14px;margin-bottom:7px;border-radius:15px;
+  background:rgba(255,255,255,.028);border:1px solid rgba(255,255,255,.045);
+  font-size:17px}
+html.revamp .set .n{
+  width:30px;height:30px;border-radius:10px;margin-right:12px;
+  font-size:12.5px;font-weight:800;letter-spacing:0}
+html.revamp .set .v{font-weight:750;letter-spacing:-.012em}
+html.revamp .set .v small{
+  font-size:10px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--dim);margin-left:8px;vertical-align:1px}
+html.revamp .set.done{opacity:1;background:rgba(255,255,255,.042);border-color:rgba(255,255,255,.065)}
+html.revamp .set.done .n{
+  background:var(--rv-accent);color:var(--rv-ink);
+  box-shadow:0 1px 0 rgba(255,255,255,.28) inset,0 0 16px -4px var(--rv-glow)}
+html.revamp .set.todo{opacity:.5;background:transparent;border-color:rgba(255,255,255,.04)}
+html.revamp .set.cur{
+  background:linear-gradient(180deg,rgba(var(--rv-accent-rgb),.15),rgba(var(--rv-accent-rgb),.06));
+  border-color:rgba(var(--rv-accent-rgb),.42);
+  box-shadow:0 0 0 1px rgba(var(--rv-accent-rgb),.16),0 16px 30px -24px var(--rv-glow)}
+html.revamp .set.cur .n{background:var(--rv-acc);color:var(--rv-accent-text);box-shadow:0 0 0 1px var(--rv-acc-line) inset}
+html.revamp .set .rp{
+  margin-right:6px;padding:3px 8px;border-radius:999px;
+  font-size:10.5px;font-weight:800;letter-spacing:.10em;
+  background:var(--rv-acc);color:var(--rv-accent-text);box-shadow:0 0 0 1px var(--rv-acc-line) inset}
+html.revamp .set .x{
+  width:44px;height:44px;padding:0;margin-right:-10px;display:flex;align-items:center;justify-content:center;
+  color:var(--dim);font-size:17px}
+html.revamp .badge{padding:3px 7px;border-radius:7px;font-size:10px}
+
+/* steppers: the "control panel" of the workout screen */
+html.revamp .steppers{margin:18px -5px 0}
+html.revamp .stp{
+  padding:12px 8px 14px;border-radius:20px;background-color:var(--bg2);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.04),transparent 70%),linear-gradient(0deg,var(--rv-sink),transparent 52%);
+  border:1px solid var(--rv-edge-soft);
+  box-shadow:0 1px 0 rgba(255,255,255,.035) inset}
+html.revamp .stp .cap{font-size:9.5px;font-weight:800;letter-spacing:.20em;color:var(--dim)}
+html.revamp .stp .row{
+  display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 44px;
+  gap:6px;margin-top:6px}
+html.revamp .stp .row button{
+  width:100%;height:44px;border-radius:12px;font-size:23px;font-weight:600;line-height:1;
+  background-color:var(--card2);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.05),transparent 80%);
+  border:1px solid var(--rv-edge)}
+html.revamp .stp .row button:first-child{grid-column:1;grid-row:2}
+html.revamp .stp .row button:last-child{grid-column:2;grid-row:2}
+html.revamp .stp .val{
+  grid-column:1/-1;grid-row:1;align-self:center;padding:4px 0 2px;
+  font-size:clamp(30px,9.4vw,40px);font-weight:850;letter-spacing:-.04em;
+  line-height:1.05;color:var(--text)}
+html.revamp .stp .val input{border-radius:12px;background:var(--card2);outline-width:2px}
+
+html.revamp .log{
+  height:64px;margin-top:16px;border-radius:20px;font-size:18px;font-weight:850;letter-spacing:.012em;
+  background-color:var(--rv-accent);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.22),transparent 55%);
+  color:var(--rv-ink);
+  box-shadow:0 1px 0 rgba(255,255,255,.34) inset,0 18px 36px -16px var(--rv-glow)}
+
+/* lower half of the workout screen */
+html.revamp .list .it{
+  padding:12px 14px;border-radius:16px;
+  background-color:var(--card);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 75%);
+  border:1px solid var(--rv-edge-soft)}
+html.revamp .list .it b{font-size:15.5px;font-weight:700;letter-spacing:-.01em}
+html.revamp .ghost{
+  height:52px;border-radius:16px;border:1.5px dashed var(--line);
+  font-size:14px;font-weight:700;color:var(--dim)}
+html.revamp .finish{
+  height:56px;border-radius:18px;font-weight:800;font-size:15px;
+  background-color:var(--card2);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 80%);
+  border:1px solid var(--rv-edge)}
+html.revamp .danger{height:44px;font-size:12.5px;letter-spacing:.05em}
+
+/* ============================================================================
+   REST TIMER
+   ========================================================================== */
+
+html.revamp body .rest{
+  padding:24px 18px calc(24px + env(safe-area-inset-bottom));
+  background-color:var(--bg);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  background-image:
+    radial-gradient(115% 62% at 50% 32%,rgba(var(--rv-accent-rgb),.17),transparent 62%),
+    linear-gradient(180deg,rgba(0,0,0,.20),rgba(0,0,0,0) 26%,rgba(0,0,0,.28))}
+html.revamp .rest .cap{
+  display:inline-flex;align-items:center;height:30px;padding:0 14px;
+  font-size:10px;font-weight:800;letter-spacing:.26em;color:var(--rv-accent-text);
+  background:var(--rv-acc);box-shadow:0 0 0 1px var(--rv-acc-line) inset;border-radius:999px}
+
+html.revamp .ringwrap{
+  width:min(300px,78vw);height:min(300px,78vw);
+  margin:20px 0 14px}
+html.revamp .ringwrap svg{overflow:visible}
+html.revamp .ringwrap circle{stroke-width:9}
+html.revamp .ringwrap .bg{stroke:var(--card2)}
+html.revamp .ringwrap .fg{stroke:var(--rv-accent-text)}
+html.revamp .ringwrap:before{inset:4%;box-shadow:0 0 64px 8px rgba(var(--rv-accent-rgb),.26)}
+html.revamp .ringwrap:after{
+  content:"";position:absolute;inset:-11px;border-radius:50%;
+  border:1px solid rgba(var(--rv-accent-rgb),.16);
+  box-shadow:0 0 0 1px rgba(255,255,255,.02) inset;
+  pointer-events:none}
+html.revamp .rest.ending .ringwrap:before{box-shadow:0 0 64px 8px rgba(255,90,110,.34)}
+html.revamp .ringwrap .t b{
+  font-size:clamp(56px,19.5vw,78px);font-weight:850;letter-spacing:-.045em;line-height:1;
+  text-shadow:0 6px 34px rgba(var(--rv-accent-rgb),.22)}
+html.revamp .ringwrap .t small{font-size:12px;letter-spacing:.10em;color:var(--dim);margin-top:8px}
+
+html.revamp .rest .next{
+  max-width:min(360px,92vw);margin:0 0 20px;padding:12px 20px 14px;border-radius:18px;
+  background-color:var(--card);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 72%);
+  border:1px solid var(--rv-edge);
+  font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);
+  line-height:1.2}
+html.revamp .rest .next b{
+  display:block;margin-top:7px;font-size:20px;font-weight:800;letter-spacing:-.02em;
+  line-height:1.25;text-transform:none;color:var(--text)}
+
+/* RPE: two rows of five so every number is a >=44px target */
+html.revamp .rpe{width:min(360px,92vw);margin:0 0 18px}
+html.revamp .rpe .q{font-size:11.5px;letter-spacing:.02em;color:var(--dim);margin-bottom:10px}
+html.revamp .rpe .q b{font-weight:750;letter-spacing:-.005em}
+html.revamp .rpe .row{grid-template-columns:repeat(5,1fr);gap:6px}
+html.revamp .rpe .row button{
+  height:44px;border-radius:12px;font-size:15.5px;font-weight:800;
+  background-color:var(--card2);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 80%);
+  border:1px solid var(--rv-edge);color:var(--text)}
+html.revamp .rpe .row button.on{
+  background-color:var(--rv-accent);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.22),transparent 60%);
+  border-color:rgba(255,255,255,.30);color:var(--rv-ink);
+  box-shadow:0 12px 26px -14px var(--rv-glow)}
+html.revamp .rpe .ends{font-size:10px;letter-spacing:.05em;color:var(--dim2);margin-top:7px}
+
+html.revamp .tip{
+  margin:10px 0 0;padding:12px 14px;border-radius:14px;font-size:13px;
+  background:var(--rv-acc);box-shadow:0 0 0 1px var(--rv-acc-line) inset}
+html.revamp .tip .ic{color:var(--rv-accent-text)}
+html.revamp .tip button{height:44px;padding:0 14px;border-radius:12px;font-size:12.5px;font-weight:800;background:var(--rv-accent);color:var(--rv-ink)}
+html.revamp .tip button.ok{background:var(--card2);color:var(--dim);box-shadow:0 0 0 1px var(--rv-edge) inset}
+
+html.revamp .rest .btns{gap:12px;margin-top:2px}
+html.revamp .rest .btns button{
+  height:56px;padding:0 30px;margin:0;min-width:122px;border-radius:18px;
+  font-size:15.5px;font-weight:800;letter-spacing:.01em;
+  background-color:var(--card2);
+  background-image:linear-gradient(180deg,var(--rv-lift),transparent 80%);
+  border:1px solid var(--rv-edge)}
+html.revamp .rest .btns .skip{
+  background-color:var(--rv-accent);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.24),transparent 62%);
+  color:var(--rv-ink);border-color:rgba(255,255,255,.18);
+  box-shadow:0 18px 36px -16px var(--rv-glow)}

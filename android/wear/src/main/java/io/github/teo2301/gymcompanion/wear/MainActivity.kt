@@ -127,7 +127,7 @@ class MainActivity : ComponentActivity() {
         val key = want.name + "|" + (s?.toString()?.hashCode() ?: 0) + "|" + Store.sync + "|" +
             (Store.lifter?.optInt("lv") ?: 0) + "|" +
             (Store.progress?.optJSONObject("overall")?.optInt("lv") ?: 0) + "|" +
-            (if (want == Screen.HOME) Store.plan?.optLong("generated") else "") + ambient + "|" + C.version
+            (if (want == Screen.HOME) Store.plan?.optLong("generated") else "") + ambient + "|" + C.version + "|" + Store.avatarVersion
         if (key == shownKey && want == screen) return
         val changedScreen = want != screen
         shownKey = key
@@ -246,7 +246,7 @@ class MainActivity : ComponentActivity() {
                 score = l.optDouble("score", 0.0).toFloat()
                 ambient = this@MainActivity.ambient
             }
-            card.addView(fig, LinearLayout.LayoutParams((W * 0.18f).toInt(), (W * 0.225f).toInt()))
+            card.addView(fig, LinearLayout.LayoutParams((W * (if (Store.avatar.isNotEmpty()) 0.23f else 0.18f)).toInt(), (W * 0.225f).toInt()))
             val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             info.addView(tv("LV $lv · ${l.optString("tier")}", 9.5f, C.VOLT, true))
             val xp = XpBar(this).apply { progress = l.optDouble("xp", 0.0).toFloat() }
@@ -807,7 +807,8 @@ class MainActivity : ComponentActivity() {
         col.addView(tv("Lv $a → $b", 17f, Color.WHITE, true))
         col.addView(tv(l.optString("tier"), 11f, C.DIM, true))
         if (newTier > oldTier && newTier >= 1) {
-            col.addView(tv("UNLOCKED " + unlocks[newTier - 1].uppercase(Locale.UK), 9f, C.PR, true))
+            val what = if (Store.avatar.isNotEmpty()) "NEW LOOK" else "UNLOCKED " + unlocks[newTier - 1].uppercase(Locale.UK)
+            col.addView(tv(what, 9f, C.PR, true))
         }
         overlay.addView(col, FrameLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER })
         // between content and Burst, so a Store redraw can't dismiss it and confetti stays on top

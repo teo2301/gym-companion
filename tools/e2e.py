@@ -29,6 +29,16 @@ SITE = Path(tempfile.mkdtemp(prefix="gym-e2e-"))
 BODY_JPG = SITE.parent / "gym-e2e-body.jpg"
 
 
+
+def tone_shown(page, tone):
+    """The character is a picture recoloured on a canvas: the tone must be active and the drawn image must be the
+    recoloured copy (a data: URL), not the stock sprite."""
+    try:
+        page.wait_for_function("Lifter.tone() === '%s' && /^data:/.test((document.querySelector('#lifterFig image') || {getAttribute: function () { return '' }}).getAttribute('href') || '')" % tone, timeout=5000)
+        return True
+    except Exception:
+        return False
+
 def body_photo():
     """A plain full-body silhouette on a light background, used as the photo character."""
     from PIL import Image, ImageDraw
@@ -273,7 +283,7 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.reload()
     page.wait_for_function("window.Store && document.getElementById('lvNum').textContent.trim() !== '–'", timeout=10000)
     page.wait_for_timeout(500)
-    if "#5f3b23" not in page.inner_html("#lifterFig"):
+    if not tone_shown(page, "deep"):
         problems.append(f"skin tone not kept after reload (tone={page.evaluate('Lifter.tone()')})")
     data = page.evaluate("Store.backupData()")
     if (data.get("settings") or {}).get("skinTone") != "deep":
@@ -298,7 +308,7 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.reload()
     page.wait_for_function("window.Store && document.getElementById('lvNum').textContent.trim() !== '–'", timeout=10000)
     lv_off = page.inner_text("#lvNum")
-    if "#5f3b23" not in page.inner_html("#lifterFig"):
+    if not tone_shown(page, "deep"):
         problems.append("skin tone lost offline")
     page.screenshot(path=SHOTS / f"{tag}-5-offline.png")
     ctx.set_offline(False)

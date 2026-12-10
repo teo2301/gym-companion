@@ -6,12 +6,12 @@
 'use strict';
 
 var DB_NAME = 'gym-companion';
-var KEYS = ['bodyweight', 'lastLv', 'lastBackupAt', 'onboarded', 'seedBests', 'routines', 'notes', 'custom', 'snapshot', 'skinTone', 'socialToken', 'socialMe', 'bwLog', 'userName', 'namePrompted', 'deletedWorkouts', 'sex', 'goal', 'height', 'favLift', 'shareBody'];
+var KEYS = ['bodyweight', 'lastLv', 'lastBackupAt', 'onboarded', 'seedBests', 'routines', 'notes', 'custom', 'snapshot', 'skinTone', 'charBody', 'charHair', 'socialToken', 'socialMe', 'bwLog', 'userName', 'namePrompted', 'deletedWorkouts', 'sex', 'goal', 'height', 'favLift', 'shareBody'];
 var LS_KEYS = {
   bodyweight: 'gymBodyweight', lastLv: 'gymLv', lastBackupAt: 'gymLastBackupAt',
   onboarded: 'gymOnboarded', seedBests: 'gymSeedBests', routines: 'gymRoutines',
   notes: 'gymNotes', custom: 'gymCustom', snapshot: 'gymSnapshot', lastBackupNudge: 'gymBackupNudge',
-  skinTone: 'gymSkinTone', socialToken: 'gymSocialToken', socialMe: 'gymSocialMe', bwLog: 'gymBwLog',
+  skinTone: 'gymSkinTone', charBody: 'gymCharBody', charHair: 'gymCharHair', socialToken: 'gymSocialToken', socialMe: 'gymSocialMe', bwLog: 'gymBwLog',
   userName: 'gymUserName', namePrompted: 'gymNamePrompted', deletedWorkouts: 'gymDeletedWorkouts',
   sex: 'gymSex', goal: 'gymGoal', cycle: 'gymCycle', height: 'gymHeight', favLift: 'gymFavLift', shareBody: 'gymShareBody'
 };
@@ -644,6 +644,7 @@ function makePublic(c) {
         next.bodyweight = pick('bodyweight', 75);
         next.lastLv = pick('lastLv', 0);
         next.skinTone = pick('skinTone', null);
+        next.charBody = pick('charBody', null); next.charHair = pick('charHair', null);
         next.socialToken = pick('socialToken', null); next.socialMe = pick('socialMe', null);   // friends login
         next.bwLog = asArray(pick('bwLog', []));
         next.userName = pick('userName', null);
@@ -684,6 +685,8 @@ function makePublic(c) {
         next.bodyweight = v[5] == null ? pick('bodyweight', 75) : v[5];
         next.lastLv = v[6] == null ? pick('lastLv', 0) : v[6];
         var tn = pick('skinTone', null); if (tn) next.skinTone = tn;
+        var cb = pick('charBody', null); if (cb) next.charBody = cb;
+        var ch = pick('charHair', null); if (ch) next.charHair = ch;
         var bwm = {}; asArray(v[8]).concat(asArray(pick('bwLog', []))).forEach(function (x) { if (x && x.date) bwm[x.date] = x; });
         next.bwLog = Object.keys(bwm).sort().map(function (d) { return bwm[d]; });   // merge weigh-ins by day
         var un = pick('userName', null);                 // merge: keep your name unless this phone has none
