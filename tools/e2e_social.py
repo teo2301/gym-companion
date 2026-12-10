@@ -1,7 +1,7 @@
 """End-to-end test of friends + posts with two real browser engines and a throwaway gym-social server.
 
-Alice = iPhone (WebKit), Bob = Android phone (Chromium). Alice joins with a profile photo, Bob opens her
-invite link on a fresh install (onboarding first, then join), they become friends, Alice finishes a
+Alice = iPhone (WebKit), Bob = Android phone (Chromium). Alice joins by email with a profile photo, Bob opens her
+invite link on a fresh install (onboarding first, then join without an email), both confirm their recovery keys, they become friends, Alice finishes a
 workout and shares it with a caption + progress photo, Bob sees it (photo loads), likes and comments,
 Alice sees both. 1.19: Bob opens Alice's profile: her calendar (read-only, today lit, tap shows the workout),
 her full Progress (read-only, no bodyweight), photos she marked Public (progress + character, with badges)
@@ -58,7 +58,7 @@ def main():
     shutil.copytree(ROOT / "docs", site)
     (site / "config.js").write_text("window.GYM_PUBLIC = true;\nwindow.GYM_SOCIAL_API = 'http://localhost:%d/gs';\n" % api_port)
 
-    env = dict(os.environ, DATA_DIR=str(data), PORT=str(api_port), ORIGINS=site_origin)
+    env = dict(os.environ, DATA_DIR=str(data), PORT=str(api_port), ORIGINS=site_origin, AUTH_DEBUG="1")   # email codes come back in the response
     priv, owner_proc, owner_tmp = os.environ.get("GYM_PRIVATE_SERVER"), None, tmp / "owner"
     if priv and (Path(priv) / "tests" / "owner_upstream.py").exists():
         up_port = port()
@@ -98,16 +98,34 @@ def main():
             if pg.locator("#lvup.on").count():
                 pg.click("#lvup")
 
-        # --- Alice joins with a profile photo
+        def save_recovery_key(pg, who):
+            """New accounts must confirm they saved the key before Done works."""
+            pg.wait_for_function("document.getElementById('sKey') && /^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/.test(document.getElementById('sKey').textContent)", timeout=10000)
+            check(pg.is_disabled("#sKeyDone"), who + ": Done stays disabled until the key is confirmed")
+            pg.check("#sKeyAck"); pg.click("#sKeyDone")
+            pg.wait_for_function("!document.getElementById('sheet').classList.contains('on')", timeout=5000)
+
+        # --- Alice joins by email (default path) with a profile photo; AUTH_DEBUG returns the code
         A.goto(site_origin + "/")
         onboard(A, 80)
         A.locator("#sJoin").scroll_into_view_if_needed(); A.click("#sJoin")
-        A.fill("#sName", "Alice"); A.set_input_files("#sAva", ava)
+        A.fill("#sEm", "alice@example.com"); A.fill("#sName", "Alice"); A.set_input_files("#sAva", ava)
         A.wait_for_selector("#sAvaPrev img", timeout=5000)
-        A.click("#sGo")
-        A.wait_for_function("document.getElementById('sKey') && /^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/.test(document.getElementById('sKey').textContent)", timeout=10000)
-        check(True, "joining shows a recovery key " + A.inner_text("#sKey"))
-        A.click("#sKeyDone")
+        with A.expect_response(lambda r: r.url.endswith("/api/auth/start")) as resp:
+            A.click("#sEmGo")
+        dev_code = resp.value.json().get("dev_code", "")
+        check(len(dev_code) == 6, "email sign-in sends a 6-digit code")
+        A.wait_for_selector("#sEmC", state="visible", timeout=5000)
+        A.fill("#sEmC", dev_code); A.click("#sEmOk")
+        save_recovery_key(A, "Alice")
+        check(True, "Alice joined by email and saved her recovery key")
+        A.wait_for_selector("#dashSec #dOpen", state="visible", timeout=10000)
+        check(A.is_visible("#devSec #dDev"), "home shows Web dashboard + Other devices once joined")
+        A.click("#dDev")
+        A.wait_for_function("/^[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test((document.getElementById('sDev') || {}).textContent || '')", timeout=10000)
+        check("dashboard.html" in A.inner_text("#sheetBody"), "Other devices gives a one-time code and the dashboard address")
+        A.click("#sDevDone"); A.wait_for_timeout(400)
+        A.evaluate("Social.friends()")
         A.wait_for_selector("#sInvite", timeout=10000)
         code = A.inner_text(".scode").strip()
         check(len(code) == 9 and code[4] == "-", "Alice joined, friend code " + code)
@@ -118,7 +136,8 @@ def main():
         B.goto(site_origin + "/#friend=" + code)
         onboard(B, 60)
         B.wait_for_selector("#sName", state="visible", timeout=15000)
-        B.fill("#sName", "Bob"); B.click("#sGo")
+        B.fill("#sName", "Bob"); B.click("#sAnon")          # the no-email path
+        save_recovery_key(B, "Bob")
         B.wait_for_function("document.querySelector('#sList .sfr') !== null || document.querySelector('#socialBox #sOpen') !== null", timeout=15000)
         B.wait_for_timeout(1500)
         B.evaluate("Social.friends()")
