@@ -71,13 +71,16 @@ function readToken() {
   try { var j = JSON.parse(raw); if (typeof j === 'string') return j; } catch (e) {}
   return /^[A-Za-z0-9_-]{20,80}$/.test(raw) ? raw : null;
 }
+var NET_HELP = 'Can’t reach the friends server. If this device uses Tailscale, Chrome blocks this page from it: ' +
+  'tap the icon left of the address bar → Permissions (Site settings) → allow Local network access, then reload.';
+function netFail() { var e = new Error(NET_HELP); e.net = true; throw e; }
 function api(path) {
-  return fetch(API + path, { headers: { Authorization: 'Bearer ' + state.token } }).then(readJson);
+  return fetch(API + path, { headers: { Authorization: 'Bearer ' + state.token } }).then(readJson, netFail);
 }
 function apiPublic(path, body) {
   return fetch(API + path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {})
-  }).then(readJson);
+  }).then(readJson, netFail);
 }
 function readJson(r) {
   return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }).then(function (j) {
@@ -92,6 +95,7 @@ function readJson(r) {
 
 /* ---------------------------------------------------------------- boot */
 function boot() {
+  loadTheme();   // before readToken(), which clears the link's #hash
   if (!API) {
     $('app').innerHTML = '<div class="center"><div class="signin"><h1>Dashboard unavailable</h1>' +
       '<p>This build has no friends server configured.</p></div></div>';
@@ -120,7 +124,7 @@ function bootFromToken() {
       if (e) e.textContent = 'That login has expired. Open a fresh link from the app.';
       return;
     }
-    $('app').innerHTML = '<div class="empty">Couldn’t reach the friends server.<br><br>' +
+    $('app').innerHTML = '<div class="empty">' + (err.net ? '' : 'Couldn’t reach the friends server.<br><br>') +
       esc(err.message) + '</div>';
   });
 }
@@ -207,18 +211,18 @@ function barChart(items, opts) {
   var g = '';
   for (var t = 0; t <= 4; t++) {
     var y = mt + ph - ph * t / 4;
-    g += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y + '" y2="' + y + '" stroke="#2a303a"/>';
-    g += '<text x="' + (ml - 9) + '" y="' + (y + 4) + '" text-anchor="end" fill="#5d6470" font-size="11">' +
+    g += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y + '" y2="' + y + '" style="stroke:var(--line)"/>';
+    g += '<text x="' + (ml - 9) + '" y="' + (y + 4) + '" text-anchor="end" style="fill:var(--dim2)" font-size="11">' +
       esc(opts.tick ? opts.tick(top * t / 4) : fmt(top * t / 4)) + '</text>';
   }
   items.forEach(function (it, i) {
     var h = ph * (it.v / top), x = ml + step * i + (step - bw) / 2, y = mt + ph - h;
-    g += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + Math.max(0, h) + '" rx="3" fill="' +
-      (i === n - 1 ? '#d7ff3e' : '#6b7a2a') + '"><title>' + esc(it.label) + ': ' + esc(opts.tip ? opts.tip(it.v) : fmt(it.v)) + '</title></rect>';
+    g += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + Math.max(0, h) + '" rx="3" style="fill:' +
+      (i === n - 1 ? 'var(--volt)' : 'rgba(var(--volt-rgb),.42)') + '"><title>' + esc(it.label) + ': ' + esc(opts.tip ? opts.tip(it.v) : fmt(it.v)) + '</title></rect>';
     if (n <= 26 || i % Math.ceil(n / 9) === 0)
-      g += '<text x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle" fill="#5d6470" font-size="10">' + esc(it.short) + '</text>';
+      g += '<text x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle" style="fill:var(--dim2)" font-size="10">' + esc(it.short) + '</text>';
   });
-  if (!n) g += '<text x="' + (W / 2) + '" y="' + (H / 2) + '" text-anchor="middle" fill="#5d6470" font-size="13">No workouts in this period</text>';
+  if (!n) g += '<text x="' + (W / 2) + '" y="' + (H / 2) + '" text-anchor="middle" style="fill:var(--dim2)" font-size="13">No workouts in this period</text>';
   return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg>';
 }
 function lineChart(pts, opts) {
@@ -231,25 +235,25 @@ function lineChart(pts, opts) {
   var g = '';
   for (var t = 0; t <= 3; t++) {
     var y = mt + ph - ph * t / 3;
-    g += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y + '" y2="' + y + '" stroke="#2a303a"/>';
-    g += '<text x="' + (ml - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="#5d6470" font-size="11">' + Math.round(top * t / 3) + '</text>';
+    g += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y + '" y2="' + y + '" style="stroke:var(--line)"/>';
+    g += '<text x="' + (ml - 8) + '" y="' + (y + 4) + '" text-anchor="end" style="fill:var(--dim2)" font-size="11">' + Math.round(top * t / 3) + '</text>';
   }
   if (n > 1) {
     var xy = pts.map(function (p, i) {
       return [ml + (n === 1 ? pw / 2 : pw * i / (n - 1)), mt + ph - ph * (p.y / top)];
     });
     var d = 'M' + xy.map(function (a) { return a[0].toFixed(1) + ' ' + a[1].toFixed(1); }).join(' L');
-    g += '<path d="' + d + ' L' + xy[n - 1][0].toFixed(1) + ' ' + (mt + ph) + ' L' + xy[0][0].toFixed(1) + ' ' + (mt + ph) + ' Z" fill="rgba(215,255,62,.08)"/>';
-    g += '<path d="' + d + '" fill="none" stroke="#d7ff3e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    g += '<path d="' + d + ' L' + xy[n - 1][0].toFixed(1) + ' ' + (mt + ph) + ' L' + xy[0][0].toFixed(1) + ' ' + (mt + ph) + ' Z" style="fill:rgba(var(--volt-rgb),.08)"/>';
+    g += '<path d="' + d + '" fill="none" style="stroke:var(--volt)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
     xy.forEach(function (a, i) {
-      g += '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="' + (i === n - 1 ? 4 : 2.6) + '" fill="' + (i === n - 1 ? '#d7ff3e' : '#0c0e12') + '" stroke="#d7ff3e" stroke-width="1.5"><title>' +
+      g += '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="' + (i === n - 1 ? 4 : 2.6) + '" style="fill:' + (i === n - 1 ? 'var(--volt)' : 'var(--bg)') + ';stroke:var(--volt)" stroke-width="1.5"><title>' +
         esc(niceDate(pts[i].x)) + ': LV ' + pts[i].y + '</title></circle>';
     });
     [0, n - 1].forEach(function (i) {
-      g += '<text x="' + xy[i][0].toFixed(1) + '" y="' + (H - 7) + '" text-anchor="' + (i ? 'end' : 'start') + '" fill="#5d6470" font-size="10">' + esc(niceDate(pts[i].x, true)) + '</text>';
+      g += '<text x="' + xy[i][0].toFixed(1) + '" y="' + (H - 7) + '" text-anchor="' + (i ? 'end' : 'start') + '" style="fill:var(--dim2)" font-size="10">' + esc(niceDate(pts[i].x, true)) + '</text>';
     });
   } else {
-    g += '<text x="' + (W / 2) + '" y="' + (H / 2) + '" text-anchor="middle" fill="#5d6470" font-size="13">Not enough weeks yet</text>';
+    g += '<text x="' + (W / 2) + '" y="' + (H / 2) + '" text-anchor="middle" style="fill:var(--dim2)" font-size="13">Not enough weeks yet</text>';
   }
   return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg>';
 }
@@ -261,7 +265,7 @@ function heatmap(dayMap, cut) {
   for (var i = 0; i < total; i++) {
     var d = new Date(start); d.setDate(start.getDate() + i);
     var key = dstr(d), sets = dayMap[key] || 0, style = '';
-    if (key >= cut && sets > 0) style = 'background:rgba(215,255,62,' + Math.min(.9, .2 + sets / 22).toFixed(2) + ')';
+    if (key >= cut && sets > 0) style = 'background:rgba(var(--volt-rgb),' + Math.min(.9, .2 + sets / 22).toFixed(2) + ')';
     else if (key < cut) style = 'opacity:.25';
     cells += '<i style="' + style + '" title="' + key + (sets ? ' · ' + sets + ' sets' : '') + '"></i>';
   }
@@ -276,6 +280,52 @@ function render() {
   app.innerHTML = topBar() + '<div class="wrap">' + (j ? dashboardView(j) : '<div class="empty">Loading…</div>') + footer() + '</div>';
   wire();
 }
+/* ---------------------------------------------------------------- themes (same palettes as the app) */
+var THEMES = [['volt', 'Volt', '#d7ff3e'], ['midnight', 'Midnight', '#63d7ff'], ['ember', 'Ember', '#ff9d5c'],
+  ['violet', 'Violet', '#a98bff'], ['bloom', 'Bloom', '#e879f9'], ['aurora', 'Aurora', '#ff8a4c']];
+var THEME_KEY = 'gcDashTheme';
+function hexOk(h) { return /^[0-9a-f]{6}$/i.test(h || '') ? '#' + h.toLowerCase() : null; }
+/** Theme from the app link (#...&theme=ember&btn=ff00aa&bg=..&card=..), else the last one used in this browser. */
+function loadTheme() {
+  var t = null, h = location.hash, m = h.match(/[#&]theme=([a-z]+)/);
+  if (m) {
+    var q = function (k) { var x = h.match(new RegExp('[#&]' + k + '=([0-9a-fA-F]{6})')); return x ? hexOk(x[1]) : null; };
+    t = { id: m[1], btn: q('btn'), bg: q('bg'), card: q('card') };
+    try { localStorage.setItem(THEME_KEY, JSON.stringify(t)); } catch (e) {}
+  } else {
+    try { t = JSON.parse(localStorage.getItem(THEME_KEY) || 'null'); } catch (e) {}
+  }
+  applyTheme(t || { id: 'volt' });
+}
+function applyTheme(t) {
+  var root = document.documentElement, st = root.style;
+  var id = THEMES.some(function (x) { return x[0] === t.id; }) ? t.id : 'volt';
+  root.setAttribute('data-theme', id);
+  ['--volt', '--volt2', '--volt-rgb', '--bg', '--bg2', '--card', '--card2', '--line'].forEach(function (k) { st.removeProperty(k); });
+  if (t.btn) {   // the app's custom colours
+    var n = parseInt(t.btn.slice(1), 16);
+    st.setProperty('--volt', t.btn); st.setProperty('--volt2', t.btn);
+    st.setProperty('--volt-rgb', (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255));
+  }
+  if (t.bg) { st.setProperty('--bg', t.bg); st.setProperty('--bg2', 'color-mix(in srgb,' + t.bg + ',#fff 4%)'); }
+  if (t.card) {
+    st.setProperty('--card', t.card); st.setProperty('--card2', 'color-mix(in srgb,' + t.card + ',#fff 6%)');
+    st.setProperty('--line', 'color-mix(in srgb,' + t.card + ',#fff 12%)');
+  }
+  state.theme = { id: id, btn: t.btn || null, bg: t.bg || null, card: t.card || null };
+}
+function themePicker() {
+  var cur = state.theme && !state.theme.btn && !state.theme.bg && !state.theme.card ? state.theme.id : '';
+  return '<div class="themes" title="Theme">' + THEMES.map(function (x) {
+    return '<button data-theme-id="' + x[0] + '" aria-label="' + x[1] + ' theme" title="' + x[1] + '" style="background:' + x[2] + '"' +
+      (x[0] === cur ? ' class="on"' : '') + '></button>';
+  }).join('') + '</div>';
+}
+function pickTheme(id) {
+  var t = { id: id };
+  try { localStorage.setItem(THEME_KEY, JSON.stringify(t)); } catch (e) {}
+  applyTheme(t); render();
+}
 function topBar() {
   var chips = [{ id: state.me.id, name: state.me.name, avatar: state.me.avatar, me: true }]
     .concat(state.friends.map(function (f) { return { id: f.id, name: f.name, avatar: f.avatar }; }));
@@ -284,7 +334,7 @@ function topBar() {
       var pj = state.cache[c.id], lv = pj && pj.profile && pj.profile.lv;
       return '<button class="chip' + (c.id === state.who ? ' on' : '') + '" data-who="' + esc(c.id) + '">' +
         avatarImg(c, 'av') + '<b>' + esc(c.name) + (c.me ? ' (you)' : '') + '</b>' + (lv ? '<i>LV ' + lv + '</i>' : '') + '</button>';
-    }).join('') + '</div></div></div>';
+    }).join('') + '</div>' + themePicker() + '</div></div>';
 }
 function avatarImg(u, cls) {
   if (u && u.avatar) return '<img class="' + cls + '" src="' + esc(media(u.avatar)) + '" alt="">';
@@ -428,6 +478,7 @@ function dashboardView(j) {
 
   var grid = '<div class="grid">' +
     card('Training per week', metricSub(), trainingChart(ps), true, metricSwitch()) +
+    card('Recent workouts', 'Latest sessions, newest first.', recentCard(prof), true) +
     card('Consistency', 'Each square is a day; brighter = more sets.', heatCard(prof, cut)) +
     card('Lifter level', 'Your overall strength level, week by week.', levelCard(ps)) +
     card('Muscles trained', 'Average sets per week in this period. Most people grow best at about 10–20 per muscle.', muscleCard(ps)) +
@@ -583,6 +634,24 @@ function findLifts(prof, patterns) {
   return out;
 }
 function shortLift(name) { return String(name).replace(/\s*\(.*?\)\s*/g, ' ').trim(); }
+/** Latest workouts from the snapshot (newest first): date, title, time, sets, volume and the main lifts. */
+function recentCard(prof) {
+  var ws = (prof.workouts || []).filter(function (w) { return w && w.date; })
+    .sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 8);
+  if (!ws.length) return '<div class="empty">No workouts shared yet.</div>';
+  return '<div class="prs">' + ws.map(function (w) {
+    var bits = [];
+    if (n(w.minutes)) bits.push(Math.round(n(w.minutes)) + ' min');
+    if (n(w.sets)) bits.push(fmt(w.sets) + ' sets');
+    if (n(w.volume)) bits.push(fmt(Math.round(n(w.volume))) + ' kg');
+    var lifts = (w.lifts || []).slice(0, 4).map(function (l) {
+      return esc(l.name) + (n(l.w) ? ' ' + (Math.round(n(l.w) * 10) / 10) + '×' + n(l.r) : '');
+    }).join(' · ');
+    return '<div class="pr"><span class="dt">' + esc(niceDate(w.date, true)) + '</span><span><b>' + esc(w.title || 'Workout') +
+      '</b> · ' + esc(bits.join(' · ')) + (lifts ? '<br><small style="color:var(--dim)">' + lifts + '</small>' : '') +
+      '</span>' + ((w.prs && w.prs.length) ? '<span class="tag">' + w.prs.length + ' PR</span>' : '<span></span>') + '</div>';
+  }).join('') + '</div>';
+}
 function prCard(ps) {
   var prs = ps.prs.slice().sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 10);
   if (!prs.length) return '<div class="empty">No PRs in this period — yet.</div>';
@@ -639,6 +708,9 @@ function hbars(rows) {
 
 /* ---------------------------------------------------------------- wiring */
 function wire() {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-theme-id]'), function (b) {
+    b.onclick = function () { pickTheme(b.getAttribute('data-theme-id')); };
+  });
   Array.prototype.forEach.call(document.querySelectorAll('[data-who]'), function (b) {
     b.onclick = function () { state.who = b.getAttribute('data-who'); render(); window.scrollTo(0, 0); };
   });

@@ -3,6 +3,14 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.35 — 10 Dec 2026: dashboard on the home screen, themes, recent workouts
+
+- **Easier to find.** The home screen has two new sections under Friends: **Web dashboard** (Open dashboard) and
+  **Other devices** (get a one-time code to sign in on a computer). They're no longer tucked inside Friends.
+- **Dashboard themes.** The dashboard opens in your app theme (and custom colours), with a theme picker at the top.
+- **Recent workouts** on the dashboard: your latest sessions with time, sets, volume and main lifts.
+- A clear message instead of "Failed to fetch" when a browser can't reach the server.
+
 ## 1.34 — 10 Dec 2026: owner dashboard button
 
 - **Owner dashboard button.** The app owner's Friends screen gets a 📊 Owner dashboard button that opens the

@@ -1,62 +1,67 @@
 # Gym Companion
 
-A gym workout logger with a levelling character: log your sets, get double-progression targets
-for next time, and watch your lifter level up as your strength improves. Strength levels use
-bodyweight-relative standards per muscle group.
-
-**Your workouts stay on your phone.** No analytics, no ads. Back up to a file whenever you like
-(JSON for restore, CSV for spreadsheets). Also: 190 preset exercises, editable routines and workouts,
-weekly averages and streaks, and a character with a choice of skin tone.
-
-**Photo character (optional):** choose a full-body photo once and position it in the frame; it stays on the phone unless you mark it Public for friends. It gets a tier-coloured frame and LV badge, and Progress has a before/after slider. Photos stay in app storage and are only included if you download a JSON backup. The watch keeps the cartoon.
-
-**Calendar & profile:** a training calendar (gym days month by month, streaks, 1 vs 2+ workouts a day, Table view) where you can also add, edit or delete workouts on any past day, plus a dated progress-photo timeline. Every photo is Private (phone only) until you mark it Public for friends.
-
-**Progress & charts (free):** training per week (volume / sets / workouts / time), a consistency
-calendar, lifter level over time, sets per muscle vs the 10-20 range, strength by muscle, bodyweight
-trend, PR timeline, and per exercise: estimated 1RM / heaviest / volume / reps charts with PRs marked,
-rep maxes and recent sessions. One period filter (1M-All) scopes everything; every chart has a table view.
-
-**Friends (optional):** add friends with a code or invite link and share workouts with progress photos;
-only you and your friends see them. Friends can open your profile: calendar and full Progress, read-only (turn off **Share my stats** to show only your name and level). Runs on a small server (`server/`) for friends & family for now.
+A free gym logger with a character that levels up as you get stronger. Log your sets, get a target for
+next time, and see your progress. No ads, no tracking, and your workouts stay on your phone.
 
 ## Get it
 
-- **iPhone (and any browser):** open <https://teo2301.github.io/gym-companion/> in Safari, then
-  **Share → Add to Home Screen**. It runs full-screen and works offline.
-- **Android:** download the latest APK: <https://github.com/teo2301/gym-companion/releases/latest/download/gym-companion.apk>
-  (this link always gives the newest version; install it over the old one to update, your data is kept).
+- **Android:** [download the app](https://github.com/teo2301/gym-companion/releases/latest/download/gym-companion.apk).
+  To update, install the new version over the old one; your data is kept.
+- **iPhone or any browser:** open <https://teo2301.github.io/gym-companion/>, then in Safari tap
+  **Share → Add to Home Screen**. Works offline.
 
-Download page, what's new and the full feature list: <https://teo2301.github.io/gym-companion/download.html>
+More detail and what's new: [download page](https://teo2301.github.io/gym-companion/download.html) ·
+[privacy policy](https://teo2301.github.io/gym-companion/privacy.html)
 
-Privacy policy: <https://teo2301.github.io/gym-companion/privacy.html>
+## What it does
 
-## Layout
+- **Log workouts** with 190 preset exercises and your own routines; a coach suggests your next set.
+- **Progress & charts:** volume, consistency, strength by muscle, PRs and your level over time.
+- **Calendar & photos:** every gym day at a glance, and progress photos that stay private unless you share them.
+- **Friends (optional):** share workouts with friends and see theirs.
+- **Watch app** for Wear OS: log sets from your wrist.
+
+## Where things are
+
+All of these are on the **home screen**. Scroll down past **Friends**; they appear once you've joined Friends.
+
+| You want to… | Go to |
+|---|---|
+| See your training on a computer or big screen | **Web dashboard → Open dashboard** |
+| Sign in on a computer or tablet | **Other devices → Get a code**, then open the address it shows and type the code |
+| Add friends, share your invite | **Friends → 👥 Friends** |
+| Email, username, recovery key, encrypted backup, sign out | **Friends → 👥 Friends → 👤 Profile** |
+| Back up to a file, themes, your character | **Settings** (top right) |
+
+<details>
+<summary><b>For the server owner</b></summary>
+
+- **Dashboard on a Tailscale device:** the dashboard lives on GitHub Pages and talks to this server through
+  Funnel. On a phone or computer running Tailscale, Chrome treats the server as a local device and blocks the
+  page until you allow it once: address bar icon → Permissions (Site settings) → **Local network access → Allow**.
+  Devices without Tailscale need nothing. (`DASHBOARD_URL` in `social.env` can point the owner's button at
+  another copy; leave it empty to use the GitHub page.)
+- **Users:** `docker exec gym-social python /app/admin.py list` shows every user (no secrets).
+  `… admin.py reissue <name-or-id>` gives someone who lost their login a new one-off sign-in link, keeping
+  their friends, posts and photos. Each reissue is logged in `admin_audit`; tokens are never printed.
+- **Email sign-in** needs `SMTP_*` in `social.env` (Gmail app password). Without it, device codes and recovery keys still work.
+
+</details>
+
+<details>
+<summary><b>For developers</b></summary>
 
 | Path | What |
 |---|---|
-| `docs/` | The web app, served by GitHub Pages. **Generated** by `tools/build.sh`, don't edit by hand. |
-| `android/` | Android app: a WebView shell that bundles the same web app (`app/src/main/assets/gym/`, also generated). |
-| `tools/build.sh` | Builds `docs/` + the Android assets from the shared source, runs a leak check, `--apk` also builds the signed release APK. |
-| `tools/e2e.py` | End-to-end test in WebKit (iPhone) and Chromium (Android) via Playwright, including offline. |
-| `tools/site/` | Extra site pages: privacy policy, download page (`download.html`). |
-| `server/` | Friends API (`social.py`, stdlib + Pillow, SQLite), owner `admin.py` + `test_social.py`; run with `docker compose up -d gym-social`. |
-| `tools/e2e_social.py` | Two-person friends test (iPhone + Android engines) against a throwaway server. |
+| `docs/` | The web app on GitHub Pages. **Generated** by `tools/build.sh`; don't edit by hand. |
+| `android/` | Android WebView shell bundling the same web app (assets also generated). |
+| `tools/build.sh` | Builds `docs/` and the Android assets from the shared source and runs a leak check. `--apk` also builds the signed APK. |
+| `tools/site/` | Download page, privacy policy and the web dashboard. |
+| `server/` | Friends API (`social.py`, SQLite) with `admin.py` and `test_social.py`. Run with `docker compose up -d gym-social`. |
+| `tools/e2e.py`, `tools/e2e_social.py` | End-to-end tests (Playwright, iPhone and Android engines). |
 
-## Friends server admin (owner only)
+**Release:** bump the version in `android/app/build.gradle.kts`, add the `CHANGELOG.md` entry, update
+"What's new" in `tools/site/download.html`, run `tools/build.sh --apk` and `tools/e2e.py` (expect `E2E OK`),
+commit and push, then `gh release create` with the APKs and a short note written from the changelog.
 
-`server/admin.py` runs on the server only; it has no HTTP endpoint, so it can't be reached through `/gs`.
-`docker exec gym-social python /app/admin.py list` shows every user (id, name, created, last seen,
-friend count; no secrets). `docker exec gym-social python /app/admin.py reissue <name-or-id>` gives a
-user who lost their login a new one, the same way the recovery key does: friends, posts, profile, photos
-and their recovery key are kept, the old login stops working, and it prints a one-off
-`…/gym-companion/#social-login=<token>` link to send them privately (anyone holding it can sign in as
-them). Each reissue is recorded (who, when) in the `admin_audit` table; tokens and recovery keys are
-never printed or logged.
-
-## Release checklist
-
-1. `tools/build.sh --apk` (bump `versionCode`/`versionName` in `android/app/build.gradle.kts` first).
-2. `<venv with playwright>/bin/python tools/e2e.py` → `E2E OK`.
-3. Commit + push (Pages redeploys `docs/`), then create the GitHub release with TWO files, `"release/gym-companion.apk#Gym Companion (v<version>, released <date>)"` and `"release/gym-companion-watch.apk#Gym Companion watch app (v<version>)"` (fixed names for the permanent links, label shows version + date), and delete the previous release (only after the new one is up, so the permanent link never breaks).
-4. Every release updates `CHANGELOG.md` first, then the "What's new" (and, if features changed, "Everything it can do" + version history) on `tools/site/download.html`, and uses the same text for the GitHub release notes (`gh release create --notes-file`).
+</details>

@@ -137,7 +137,6 @@ function styles() {
     '.sfr{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:8px 10px;margin-bottom:6px}.sfr b{flex:1}.sfr button{color:var(--dim);font-size:13.5px;padding:8px}',
     '.spick{display:flex;align-items:center;gap:12px;margin:4px 0 12px}.spick label{height:44px;padding:0 16px;border-radius:14px;background:var(--card2);display:flex;align-items:center;font-weight:700;color:var(--volt)}',
     '.spick input{display:none}.sprev{width:84px;height:84px;border-radius:14px;object-fit:cover}',
-    '.sdash{flex:1;min-width:96px;height:44px;border-radius:14px;background:var(--card2);color:var(--text);font-weight:700;font-size:14.5px;display:flex;align-items:center;justify-content:center;text-decoration:none;border:0;font-family:inherit;cursor:pointer}',
     '.sfn{cursor:pointer}.sfn small{color:var(--dim);font-weight:600;font-size:12.5px;margin-left:4px}',
     '.sph[data-a=prof]{cursor:pointer}',
     '.pvh{display:flex;align-items:center;gap:14px;margin-bottom:14px}',
@@ -161,6 +160,7 @@ function renderHome() {
   var box = $('socialBox'), sec = $('socialSec');
   if (!box || !sec) return;
   sec.style.display = enabled() ? '' : 'none';
+  renderAccountSecs();
   if (!enabled()) return;
   if (!token) {
     box.innerHTML = '<div class="shome"><b style="font-size:17px">Train with your friends</b><p>Share your workouts and progress photos with friends and family, and see theirs. Only people you add can see your posts.</p>' +
@@ -169,11 +169,9 @@ function renderHome() {
     return;
   }
   box.innerHTML = '<div class="shome"><div id="sMini"><p>Loading…</p></div><div class="sbtns" style="margin-top:10px">' +
-    '<button class="pri" id="sOpen">Open feed</button><button id="sFriends">👥 Friends</button>' +
-    (owner ? '<button class="sdash" id="sDash">📊 Dashboard</button>' : '') + '</div></div>';
+    '<button class="pri" id="sOpen">Open feed</button><button id="sFriends">👥 Friends</button></div></div>';
   $('sOpen').onclick = function () { buzz(); feedSheet(); };
   $('sFriends').onclick = function () { buzz(); friendsSheet(); };
-  if ($('sDash')) $('sDash').onclick = function () { buzz(); if (window.Progress) Progress.open(); };   // the app's own Progress dashboard, not an external page
   api('GET', '/api/feed').then(function (j) {
     feedCache = j.posts;
     if (!$('sMini')) return;
@@ -409,17 +407,11 @@ function maybeOfferCloud() {
 /* ---------- friends */
 function friendsSheet() {
   var link = INVITE_URL + encodeURIComponent(me.code);
-  var web = (window.GYM_PUBLIC && !/appassets\.androidplatform\.net/.test(location.origin))
-    ? '<button class="finish" id="sWeb">🖥 Open web dashboard</button>' : '';
-  // Owner only: the server's DASHBOARD_URL (skipped when it is the page the button above already opens).
-  var ownUrl = owner && owner.dashboard_url, here = location.origin + location.pathname.replace(/[^/]*$/, '') + 'dashboard.html';
-  if (ownUrl && !(web && ownUrl === here)) web += '<button class="finish" id="sOwnDash">📊 Owner dashboard</button>';
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">Friends</h2><p class="sub" style="margin-bottom:6px">Your friend code</p>' +
     '<div class="scode">' + e(me.code) + '</div>' +
     '<div class="sbtns" style="margin-bottom:16px"><button class="pri" id="sInvite">Share invite</button><button id="sCopy">Copy code</button><button id="sProf">👤 Profile</button></div>' +
     '<div class="scin" style="margin-bottom:16px"><input class="txt" id="sAdd" placeholder="Friend’s code or username" autocomplete="off" autocapitalize="characters"><button id="sAddGo">Add</button></div>' +
-    '<div class="label" style="margin:0 2px 8px">Your friends</div><div id="sList"><p class="sub">Loading…</p></div>' +
-    web + '<button class="finish" id="sDevice">🔗 Sign in on another device</button>');
+    '<div class="label" style="margin:0 2px 8px">Your friends</div><div id="sList"><p class="sub">Loading…</p></div>');
   $('sInvite').onclick = function () {
     var txt = 'Add me on Gym Companion: ' + link;
     if (navigator.share) navigator.share({title: 'Gym Companion', text: 'Add me on Gym Companion (code ' + me.code + ')', url: link}).catch(function () {});
@@ -428,27 +420,56 @@ function friendsSheet() {
   $('sCopy').onclick = function () { copy(me.code); };
   $('sProf').onclick = function () { profileSheet(); };
   $('sAddGo').onclick = function () { addFriend($('sAdd').value); };
-  if ($('sWeb')) $('sWeb').onclick = function () {
-    var base = location.origin + location.pathname.replace(/[^/]*$/, '');   // …/gym-companion/
-    window.open(base + 'dashboard.html#social-login=' + encodeURIComponent(token), '_blank');
-  };
-  if ($('sOwnDash')) $('sOwnDash').onclick = function () {
-    buzz();
-    var url = owner.dashboard_url + '#social-login=' + encodeURIComponent(token);
-    // In the APK, navigating hands non-asset links to the phone's browser (MainActivity.shouldOverrideUrlLoading).
-    if (/appassets\.androidplatform\.net/.test(location.origin)) location.href = url;
-    else window.open(url, '_blank');
-  };
-  $('sDevice').onclick = function () { deviceSheet(); };
   loadFriends();
+}
+
+/* ---------- home sections: web dashboard + other devices (need a Friends login) */
+var IN_APK = /appassets\.androidplatform\.net/.test(location.origin);
+var PUBLIC_DASH = INVITE_URL.replace(/#.*$/, '') + 'dashboard.html';
+/** Where "Open dashboard" goes: the owner's DASHBOARD_URL (served on the tailnet, so Chrome's
+ *  local-network block never applies), else this site's own copy, else the public one (APK). */
+function dashUrl() {
+  if (owner && owner.dashboard_url) return owner.dashboard_url;
+  if (window.GYM_PUBLIC && !IN_APK) return location.origin + location.pathname.replace(/[^/]*$/, '') + 'dashboard.html';
+  return PUBLIC_DASH;
+}
+/** The app's theme (and custom colours, if set) so the dashboard opens looking the same. */
+function themeParams() {
+  var root = document.documentElement, st = root.style, out = '&theme=' + (root.getAttribute('data-theme') || 'volt');
+  [['btn', '--volt'], ['bg', '--bg'], ['card', '--card']].forEach(function (p) {
+    var v = st.getPropertyValue(p[1]).trim().replace(/^#/, '');   // only set inline when the user picked custom colours
+    if (/^[0-9a-f]{6}$/i.test(v)) out += '&' + p[0] + '=' + v.toLowerCase();
+  });
+  return out;
+}
+function openDash() {
+  var url = dashUrl() + '#social-login=' + encodeURIComponent(token) + themeParams();
+  // In the APK, navigating hands non-asset links to the phone's browser (MainActivity.shouldOverrideUrlLoading).
+  if (IN_APK) location.href = url; else window.open(url, '_blank');
+}
+function renderAccountSecs() {
+  var on = enabled() && !!token, ds = $('dashSec'), vs = $('devSec');
+  if (!ds || !vs) return;
+  ds.style.display = vs.style.display = on ? '' : 'none';
+  if (!on) return;
+  $('dashBox').innerHTML = '<div class="shome"><b style="font-size:17px">Your training on a big screen</b>' +
+    '<p>Weekly volume, consistency, level over time, muscles, strength, PRs, and your friends’ too. Read-only.</p>' +
+    '<div class="sbtns"><button class="pri" id="dOpen">🖥 Open dashboard</button></div></div>';
+  $('devBox').innerHTML = '<div class="shome"><b style="font-size:17px">Sign in on another device</b>' +
+    '<p>Get a one-time code to open the dashboard on a computer or tablet. Signing in elsewhere never signs out this phone.</p>' +
+    '<div class="sbtns"><button class="pri" id="dDev">🔗 Get a code</button></div></div>';
+  $('dOpen').onclick = function () { buzz(); openDash(); };
+  $('dDev').onclick = function () { buzz(); deviceSheet(); };
 }
 /* One-time code the web dashboard can swap for its own login (the phone stays signed in). */
 function deviceSheet() {
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">Sign in on another device</h2>' +
-    '<p class="sub" style="margin-bottom:12px">Open the dashboard in a browser, then enter this code. It works once and expires in 5 minutes.</p>' +
+    '<p class="sub" style="margin-bottom:6px">On the other device, open this address in a browser:</p>' +
+    '<p style="margin:0 0 12px;word-break:break-all;font-weight:600">' + e(dashUrl().replace(/^https:\/\//, '')) + '</p>' +
+    '<p class="sub" style="margin-bottom:12px">Then enter this code. It works once and expires in 5 minutes.</p>' +
     '<div class="scode" id="sDev" style="font-size:22px;letter-spacing:.12em">…</div>' +
     '<div class="sbtns"><button class="pri" id="sDevCopy">Copy code</button><button id="sDevDone">Done</button></div>');
-  $('sDevDone').onclick = function () { closeSheet(); setTimeout(friendsSheet, 250); };
+  $('sDevDone').onclick = function () { closeSheet(); };
   api('POST', '/api/auth/device').then(function (j) {
     if (!$('sDev')) return;
     $('sDev').textContent = j.code;
