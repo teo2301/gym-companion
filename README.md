@@ -9,6 +9,8 @@ next time, and see your progress. No ads, no tracking, and your workouts stay on
   To update, install the new version over the old one; your data is kept.
 - **iPhone or any browser:** open <https://teo2301.github.io/gym-companion/>, then in Safari tap
   **Share → Add to Home Screen**. Works offline.
+- **Web dashboard** (computer or tablet): <https://teo2301.github.io/gym-companion/dashboard.html>. Sign in
+  with a code from the app: **Other devices → Get a code**.
 
 More detail and what's new: [download page](https://teo2301.github.io/gym-companion/download.html) ·
 [privacy policy](https://teo2301.github.io/gym-companion/privacy.html)
@@ -62,6 +64,7 @@ All of these are on the **home screen**. Scroll down past **Friends**; they appe
 
 **Release:** bump the version in `android/app/build.gradle.kts`, add the `CHANGELOG.md` entry, update
 "What's new" in `tools/site/download.html`, run `tools/build.sh --apk` and `tools/e2e.py` (expect `E2E OK`),
-commit and push, then `gh release create` with the APKs and a short note written from the changelog.
+commit and push, then `gh release create` with the two APKs and a short note written from the changelog that includes the
+web dashboard link. Delete the previous release once the new one is up.
 
 </details>
