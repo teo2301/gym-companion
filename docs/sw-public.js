@@ -3,7 +3,7 @@
  * Strategy: serve from cache, refresh in the background; a new CACHE name drops old copies.
  * Bump CACHE whenever any shipped file changes (tools/build.sh does this from a content hash).
  */
-var CACHE = 'gym-public-9049e75450a8';
+var CACHE = 'gym-public-0984c2721e77';
 var SHELL = ['./', 'index.html', 'config.js', 'body.js', 'character.js', 'gymcore.js', 'gymstore.js',
   'backup.js', 'pwa.js', 'photo.js', 'social.js', 'charts.js', 'progress.js', 'wrap.js', 'cardio.js', 'watchlink.js', 'sharecard.js', 'fonts/inter-var.woff2', 'exercises.json',
   'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'revamp.css'].concat(
@@ -52,7 +52,14 @@ self.addEventListener('fetch', function (e) {
   var req = e.request;
   var url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  var dash = /\/dashboard\.(html|js)$/.test(url.pathname);   // updated independently of the app: never stale
   e.respondWith(caches.open(CACHE).then(function (c) {
+    if (dash) {
+      return fetch(req).then(function (res) {
+        if (res && res.ok) c.put(req, res.clone());
+        return res;
+      }).catch(function () { return c.match(req, {ignoreSearch: true}); });
+    }
     return c.match(req, {ignoreSearch: true}).then(function (hit) {
       var net = fetch(req).then(function (res) {
         if (res && res.ok) c.put(req, res.clone());

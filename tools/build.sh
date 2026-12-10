@@ -45,7 +45,7 @@ rm -rf "$DOCS/lifter"
 for f in "${APP_FILES[@]}"; do install -D -m 644 "$SRC/$f" "$DOCS/$f"; done
 rm -rf "$DOCS/mp"
 printf '%s' "$PUBLIC_CONFIG" > "$DOCS/config.js"
-BUILD=$(cd "$DOCS" && cat "${APP_FILES[@]}" config.js | sha256sum | cut -c1-12)
+BUILD=$( (cd "$DOCS" && cat "${APP_FILES[@]}" config.js; cat "$ROOT/tools/site/dashboard.html" "$ROOT/tools/site/dashboard.js") | sha256sum | cut -c1-12)
 sed "s/__BUILD__/$BUILD/" "$SRC/sw-public.js" > "$DOCS/sw-public.js"
 cp "$ROOT/tools/site/privacy.html" "$DOCS/privacy.html"
 cp "$ROOT/tools/site/download.html" "$DOCS/download.html"
