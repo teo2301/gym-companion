@@ -3,6 +3,12 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.34 — 10 Dec 2026: owner dashboard button
+
+- **Owner dashboard button.** The app owner's Friends screen gets a 📊 Owner dashboard button that opens the
+  server's configured dashboard (signed in automatically) in the phone's browser. Hidden for everyone else, and
+  hidden when it would open the same page as "Open web dashboard". The watch app is unchanged.
+
 ## 1.33 — 10 Dec 2026: web dashboard, email sign-in, encrypted cloud backup
 
 - **Web dashboard.** A read-only, desktop-first page shows your training — and your friends' — with the full
