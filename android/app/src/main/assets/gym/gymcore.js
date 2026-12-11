@@ -972,7 +972,7 @@ function canonSets(raw, warmDone, warmList, name) {
       set_index: has(x, 'set_index') ? num(x.set_index) : i,
       duration_seconds: num(has(x, 'duration_seconds') ? x.duration_seconds : x.sec), rpe: has(x, 'rpe') ? x.rpe : null,
       t: x.t || null, pr: x.pr || null};
-    if (isCardioSet(x)) { cs.mode = x.mode; cs.kmh = num(x.kmh); cs.kcal = num(x.kcal); }
+    if (isCardioSet(x)) { cs.mode = x.mode; cs.kmh = num(x.kmh); cs.kcal = num(x.kcal); cs.inc = num(x.inc); }
     if (name && isTimed(name)) cs.timed = 1;
     out.push(cs);
   }
@@ -2097,12 +2097,13 @@ function buildPlan(opts) {
 /* ---------- live-session operations ---------- */
 
 /* ---------- cardio (mirrors gym_api: _cardio_entry, _cardio_summary, _cardio_notes) */
-var CARDIO_MODES = ['sprint', 'jog', 'run'];
+var CARDIO_MODES = ['sprint', 'jog', 'run', 'walk'];
 function clampN(v, lo, hi) { v = parseFloat(v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : lo; }
 function cardioEntry(o, t) {
   o = o || {};
   return {w: 0, r: 0, t: t, pr: null, sec: pyRound(clampN(o.sec, 0, 36000)),
     km: pyRound(clampN(o.km, 0, 200) * 100) / 100, kmh: pyRound(clampN(o.kmh, 0, 60) * 10) / 10,
+    inc: pyRound(clampN(o.inc, 0, 30) * 10) / 10,
     kcal: pyRound(clampN(o.kcal, 0, 5000)), mode: CARDIO_MODES.indexOf(o.mode) >= 0 ? o.mode : 'run'};
 }
 function isCardioSet(d) { return !!d && CARDIO_MODES.indexOf(d.mode) >= 0; }
@@ -2118,7 +2119,7 @@ function cardioSummary(exs) {
     kcal: ints.reduce(function (a, d) { return a + d.kcal; }, 0), modes: Object.keys(modes).sort(), exercises: names};
 }
 function fmtG(x) { return String(Math.round(num(x) * 1e6) / 1e6); }      // like Python "%g" for these values
-function cardioNotes(d) { return 'mode=' + d.mode + '; speed=' + fmtG(d.kmh) + ' km/h; kcal=' + d.kcal; }
+function cardioNotes(d) { return 'mode=' + d.mode + '; speed=' + fmtG(d.kmh) + ' km/h; kcal=' + d.kcal + (d.inc > 0 ? '; incline=' + fmtG(d.inc) + '%' : ''); }
 function cardioInfo(info) {
   var c = clone(info); c.cardio = true; c.target = []; c.warmup = []; c.why = 'cardio'; c.step = 0; c.last = [];
   return c;
@@ -2431,7 +2432,7 @@ global.GymCore = {
   summary: summary, newExercise: newExercise, markPr: markPr, applyOp: applyOp, stats: stats, wrap: wrap,
   insights: insights, weekStart: weekStart,
   isCardio: isCardio, isTimed: isTimed, isTimedSet: isTimedSet, setSec: setSec,
-  cardioEntry: cardioEntry, cardioSummary: cardioSummary,
+  cardioEntry: cardioEntry, cardioSummary: cardioSummary, cardioNotes: cardioNotes,
   routineItem: routineItem, routineItems: routineItems, supersetLetter: supersetLetter,
   ssOf: ssOf, supersetGroup: supersetGroup, supersetInfo: supersetInfo, supersetIds: supersetIds,
   SET_TYPES: SET_TYPES, SET_TAG: SET_TAG, setTag: setTag, nextSetTag: nextSetTag,

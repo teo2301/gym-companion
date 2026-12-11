@@ -75,5 +75,20 @@ const old = Cardio.analyze(abs18(), {bodyweight: 80, weekAvg: 2, week: {
   quads: {sets: 0, days_since: 8}, abs: {sets: 9, days_since: 0}}});
 ok(has(old.next, 'include a leg exercise'), 'a zero-set muscle with an old day is not counted as trained');
 
+/* incline walk: a dedicated treadmill walk mode, with the incline raising the calorie estimate */
+eq(Cardio.labels('Incline Walk (Treadmill)').walk, 'Walk', 'a treadmill has a Walk pace');
+eq(Cardio.defaultMode('Incline Walk (Treadmill)'), 'walk', 'an incline walk starts on Walk, not Run');
+eq(Cardio.defaultInc('Incline Walk (Treadmill)'), 5, 'an incline walk starts at a 5% incline');
+const flat = Cardio.met('Treadmill', 'walk', 5, 0);
+const hill = Cardio.met('Treadmill', 'walk', 5, 10);
+ok(flat > 3 && flat < 4.5, 'flat 5 km/h walking is about 3.5 MET: ' + flat);
+ok(hill > flat * 1.8, 'a 10% incline clearly raises the MET: ' + hill);
+ok(Cardio.kcal('Treadmill', 'walk', 5, 1800, 80, 10) > Cardio.kcal('Treadmill', 'walk', 5, 1800, 80, 0),
+  'an incline walk burns more than the same walk flat');
+eq(win.GymCore.cardioEntry({mode: 'walk', inc: 7.5, sec: 600, km: 0.83, kmh: 5}, 0).inc, 7.5,
+  'a logged walk keeps its incline (gymcore.cardioEntry)');
+ok(has(win.GymCore.cardioNotes({mode: 'walk', kmh: 5, kcal: 90, inc: 7.5}), 'incline=7.5%'),
+  'the CSV note keeps the incline: ' + win.GymCore.cardioNotes({mode: 'walk', kmh: 5, kcal: 90, inc: 7.5}));
+
 console.log(fails ? 'CARDIO TESTS FAILED (' + fails + ')' : 'CARDIO TESTS OK');
 process.exit(fails ? 1 : 0);

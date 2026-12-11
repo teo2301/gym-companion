@@ -663,6 +663,18 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     if not tm2 or tm2[0].get("sec") != 1500:
         problems.append(f"editing a cardio interval's minutes didn't save: {tm2}")
 
+    # ---- Editor: an incline walk is in the library, defaults to Walk, and keeps its incline after the fact
+    page.evaluate("workoutEditor(%r)" % wk["id"]); page.wait_for_selector("#wSave", timeout=5000)
+    page.fill("#wSearch", "incline walk"); page.wait_for_selector("#wPick .it", timeout=5000); page.click("#wPick .it")
+    if page.eval_on_selector("#wBody .wex:last-child select[data-k=mode]", "el => el.value") != "walk":
+        problems.append("editor: incline walk didn't default to Walk")
+    page.fill("#wBody .wex:last-child input[data-k=min]", "30")
+    page.fill("#wBody .wex:last-child input[data-k=inc]", "8")
+    page.click("#wSave"); page.wait_for_function("!document.getElementById('sheet').classList.contains('on')", timeout=5000)
+    iw = [x for e in page.evaluate("Store.workout(%r)" % wk["id"])["exercises"] if e["name"] == "Incline Walk (Treadmill)" for x in e["sets"]]
+    if len(iw) != 1 or iw[0].get("mode") != "walk" or iw[0].get("inc") != 8 or iw[0].get("sec") != 1800 or not iw[0].get("kcal"):
+        problems.append(f"editor incline walk saved wrong: {iw}")
+
     # ---- Photo character: a framed full-body picture (no background removal), shown on home, in backups; crafted backups can't inject
     open_settings(page); page.wait_for_selector("#charNew", timeout=5000); page.click("#charNew")
     page.wait_for_selector("#phFile", state="attached", timeout=5000)

@@ -3,6 +3,17 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.37 — 11 Dec 2026: incline walk and logging cardio after the fact
+
+- **Incline walk.** There is a new **Incline Walk (Treadmill)** cardio exercise, and the treadmill's pace row
+  gains **Walk**. A **% incline** field feeds the calorie estimate (flat walking and running still use the speed
+  table), so an incline walk is logged as the walk it was, not as a run.
+- **Log cardio without the timer.** The cardio panel no longer reads as timer-only: when the clock is at zero it
+  says so, the minutes field shows an example, and you can type minutes, distance, speed or incline and tap
+  **Log interval** after the workout. The same interval can be added or fixed in the workout editor.
+- The incline is kept in backups and in the workout CSV notes (`incline=8%`), so it survives export and import.
+- Install over the existing app; your data is kept. The watch app is unchanged.
+
 ## 1.36 — 11 Dec 2026: new navigation and search, goals, timed holds, workout evaluation
 
 - **New navigation.** Home, Progress, Start (in the middle), Friends and Me sit in a bottom bar; on a tablet or

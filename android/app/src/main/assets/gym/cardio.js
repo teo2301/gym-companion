@@ -1,13 +1,13 @@
-/* Gym Companion cardio: the in-workout cardio panel (timer, mode, speed/distance/kcal, log interval) and a
+/* Gym Companion cardio: the in-workout cardio panel (timer, mode, speed/distance/incline/kcal, log interval) and a
  * deterministic, offline "health benefits" analysis of a whole workout. No AI, no network.
- * Calories: MET x bodyweight (kg) x hours, METs from the Compendium of Physical Activities (approximate).
+ * Calories: MET x bodyweight (kg) x hours, METs from the Compendium of Physical Activities (approximate);
+ * an incline uses the ACSM walking/running equations.
  * Uses page helpers: $, esc, op, buzz, toast, now, prog, plan, MN, GymCore.
  */
 (function () {
 'use strict';
-var MODES = ['jog', 'run', 'sprint'];
-var LABELS = {treadmill: {jog: 'Jog', run: 'Run', sprint: 'Sprint'}, other: {jog: 'Easy', run: 'Steady', sprint: 'Sprint'}};
-var DEFAULT_KMH = {jog: 8, run: 10.5, sprint: 16};
+var LABELS = {treadmill: {walk: 'Walk', jog: 'Jog', run: 'Run', sprint: 'Sprint'}, other: {jog: 'Easy', run: 'Steady', sprint: 'Sprint'}};
+var DEFAULT_KMH = {walk: 5, jog: 8, run: 10.5, sprint: 16};
 // treadmill MET by speed (km/h): walking -> running, interpolated
 var TREAD = [[3, 2.8], [4, 3.0], [5.5, 3.8], [6.5, 5.0], [8, 8.3], [9.7, 9.8], [11.3, 11.0], [12.9, 11.8], [14.5, 12.8], [16.1, 14.5], [17.7, 16.0], [19.3, 19.0], [22.5, 23.0]];
 var MACHINE_MET = {cycling: {jog: 5.5, run: 7.5, sprint: 11.0}, rowing: {jog: 4.8, run: 7.0, sprint: 12.0}, elliptical: {jog: 4.6, run: 6.0, sprint: 8.5}};
@@ -19,10 +19,21 @@ function kind(name) {
   return /tread|run/.test(n) ? 'treadmill' : /cycl|bike/.test(n) ? 'cycling' : /row/.test(n) ? 'rowing' : /ellip|cross/.test(n) ? 'elliptical' : 'treadmill';
 }
 function labels(name) { return kind(name) === 'treadmill' ? LABELS.treadmill : LABELS.other; }
-function met(name, mode, kmh) {
+/* A walk is the default only for a walk-named machine (Incline Walk), and it starts at a realistic incline. */
+function isIncline(name) { return /incline/i.test(String(name || '')); }
+function defaultMode(name) { return /walk|incline/i.test(String(name || '')) ? 'walk' : 'run'; }
+function defaultInc(name) { return isIncline(name) ? 5 : 0; }
+/* MET for the treadmill: the speed table when flat, the ACSM walking/running equations when inclined. */
+function met(name, mode, kmh, inc) {
   var k = kind(name);
   if (k !== 'treadmill') return MACHINE_MET[k][mode] || MACHINE_MET[k].run;
   var v = kmh > 0 ? kmh : DEFAULT_KMH[mode] || 10;
+  var grade = Math.max(0, Math.min(30, +inc || 0)) / 100;
+  if (grade > 0) {
+    var mpm = v * 1000 / 60;
+    var vo2 = mode === 'walk' ? 0.1 * mpm + 1.8 * mpm * grade + 3.5 : 0.2 * mpm + 0.9 * mpm * grade + 3.5;
+    return vo2 / 3.5;
+  }
   if (v <= TREAD[0][0]) return TREAD[0][1];
   for (var i = 1; i < TREAD.length; i++) if (v <= TREAD[i][0]) {
     var a = TREAD[i - 1], b = TREAD[i]; return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]);
@@ -30,14 +41,15 @@ function met(name, mode, kmh) {
   return TREAD[TREAD.length - 1][1];
 }
 function bodyweight() { return (window.prog && prog.bodyweight) || 75; }
-function kcal(name, mode, kmh, sec, kg) { return Math.round(met(name, mode, kmh) * (kg || bodyweight()) * sec / 3600); }
+function kcal(name, mode, kmh, sec, kg, inc) { return Math.round(met(name, mode, kmh, inc) * (kg || bodyweight()) * sec / 3600); }
 function mmss(sec) { sec = Math.max(0, Math.round(sec)); var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
   return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + s).slice(-2); }
 function nowMs() { return typeof window.now === 'function' ? window.now() : Date.now(); }
 function elapsed(ex) { var t = ex.timer || {}; return (t.acc || 0) + (t.run_since ? Math.max(0, nowMs() - t.run_since) : 0); }
 function setText(d, name) {
   var L = labels(name);
-  return (L[d.mode] || d.mode) + ' · ' + mmss(d.sec) + (d.km ? ' · ' + d.km + ' km' : '') + (d.kmh ? ' · ' + d.kmh + ' km/h' : '') + (d.kcal ? ' · ' + d.kcal + ' kcal' : '');
+  return (L[d.mode] || d.mode) + ' · ' + mmss(d.sec) + (d.km ? ' · ' + d.km + ' km' : '') + (d.kmh ? ' · ' + d.kmh + ' km/h' : '') +
+    (d.inc ? ' · ' + d.inc + '%' : '') + (d.kcal ? ' · ' + d.kcal + ' kcal' : '');
 }
 
 /* ---------- styles */
@@ -49,9 +61,10 @@ function setText(d, name) {
     '.cdclock.run{color:var(--volt)}',
     '.cdbtns{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:12px}.cdbtns button{height:52px;border-radius:16px;font-weight:800;font-size:17px;background:var(--card2);color:var(--text)}',
     '.cdbtns button.go{background:var(--volt);color:#0c0e12}',
-    '.cdmode{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}.cdmode button{height:42px;border-radius:12px;background:var(--card2);color:var(--dim);font-weight:800}',
+    '.cdmode{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin-bottom:12px}.cdmode button{height:42px;border-radius:12px;background:var(--card2);color:var(--dim);font-weight:800}',
     '.cdmode button.on{background:var(--line);color:var(--text);box-shadow:inset 0 0 0 1.5px var(--volt)}',
     '.cdin{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.cdin label{display:block;font-size:12px;color:var(--dim);font-weight:700}',
+    '.cdin label.cdwide{grid-column:1/-1}',
     '.cdin input{width:100%;margin:4px 0 0;height:46px;text-align:center;font-size:18px}',
     '.cdset{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:var(--card2);margin-bottom:6px;font-size:14.5px}',
     '.cdset b{flex:1;min-width:0}.cdset .x{color:var(--dim);font-size:16px;padding:4px 8px}',
@@ -83,27 +96,34 @@ function hide() { var p = q('cardioPanel'); if (p) p.style.display = 'none'; if 
 function build(panel, ex, idx, key) {
   P.key = key; P.kcalEdited = false;
   var last = (ex.done || []).filter(function (d) { return d.mode; }).slice(-1)[0];
-  P.mode = last ? last.mode : 'run';
+  P.mode = last ? last.mode : defaultMode(ex.name);
   var L = labels(ex.name), tread = kind(ex.name) === 'treadmill';
   panel.innerHTML = '<div class="cdclock num" id="cdClock">0:00</div>' +
     '<div class="cdbtns"><button class="go" id="cdGo">Start</button><button id="cdReset">Reset</button></div>' +
-    '<div class="cdmode" id="cdMode">' + MODES.map(function (m) { return '<button data-m="' + m + '">' + L[m] + '</button>'; }).join('') + '</div>' +
+    '<div class="cdmode" id="cdMode">' + Object.keys(L).map(function (m) { return '<button data-m="' + m + '">' + L[m] + '</button>'; }).join('') + '</div>' +
     '<div class="cdin">' +
     '<label>Speed (km/h)<input class="txt num" id="cdKmh" type="number" inputmode="decimal" step="0.1" min="0" max="60" placeholder="' + (tread ? DEFAULT_KMH[P.mode] : '–') + '"></label>' +
+    (tread ? '<label>Incline (%)<input class="txt num" id="cdInc" type="number" inputmode="decimal" step="0.5" min="0" max="30" placeholder="' + (defaultInc(ex.name) || 0) + '"></label>' : '') +
     '<label>Distance (km)<input class="txt num" id="cdKm" type="number" inputmode="decimal" step="0.01" min="0" max="200" placeholder="auto"></label>' +
-    '<label>Minutes<input class="txt num" id="cdMin" type="number" inputmode="decimal" step="0.5" min="0" placeholder="from timer"></label>' +
-    '<label>Calories (kcal)<input class="txt num" id="cdKcal" type="number" inputmode="numeric" step="1" min="0" placeholder="0"></label></div>';
+    '<label>Minutes<input class="txt num" id="cdMin" type="number" inputmode="decimal" step="0.5" min="0" placeholder="e.g. 20"></label>' +
+    '<label' + (tread ? ' class="cdwide"' : '') + '>Calories (kcal)<input class="txt num" id="cdKcal" type="number" inputmode="numeric" step="1" min="0" placeholder="0"></label></div>';
+  if (tread && last && last.inc) q('cdInc').value = last.inc;
+  else if (tread && defaultInc(ex.name)) q('cdInc').value = defaultInc(ex.name);
   var lb = q('logBtn'); lb.style.display = '';
   q('cdMode').onclick = function (ev) {
     var m = ev.target.getAttribute && ev.target.getAttribute('data-m'); if (!m) return;
-    P.mode = m; buzz(8); markMode(); if (tread && !q('cdKmh').value) q('cdKmh').placeholder = DEFAULT_KMH[m]; suggest(ex);
+    P.mode = m; buzz(8); markMode(); if (tread && !q('cdKmh').value) q('cdKmh').placeholder = DEFAULT_KMH[m];
+    if (tread && m === 'walk' && !q('cdInc').value) q('cdInc').value = defaultInc(ex.name) || '';
+    suggest(ex);
   };
   q('cdGo').onclick = function () {
     var running = !!(currentEx() && currentEx().timer && currentEx().timer.run_since);
     buzz(12); op({op: 'ctimer', ex: idx, action: running ? 'pause' : 'start'}).catch(function () { toast('Offline — timer not saved'); });
   };
   q('cdReset').onclick = function () { buzz(); op({op: 'ctimer', ex: idx, action: 'reset'}); q('cdMin').value = ''; };
-  ['cdKmh', 'cdKm', 'cdMin'].forEach(function (id) { q(id).addEventListener('input', function () { suggest(currentEx() || ex); }); });
+  ['cdKmh', 'cdKm', 'cdMin', 'cdInc'].forEach(function (id) {
+    var el = q(id); if (el) el.addEventListener('input', function () { suggest(currentEx() || ex); });
+  });
   q('cdKcal').addEventListener('input', function () { P.kcalEdited = this.value !== ''; });
   markMode();
   if (P.tick) clearInterval(P.tick);
@@ -115,16 +135,18 @@ function seconds(ex) { var m = parseFloat(q('cdMin').value); return m > 0 ? Math
 /* fill the empty fields from the others: distance = speed x time, speed = distance / time, kcal from MET */
 function values(ex) {
   var sec = seconds(ex), kmh = parseFloat(q('cdKmh').value), km = parseFloat(q('cdKm').value);
+  var incEl = q('cdInc'), inc = incEl ? parseFloat(incEl.value) : 0;
   if (!(kmh > 0) && km > 0 && sec > 0) kmh = Math.round(km / (sec / 3600) * 10) / 10;
   if (!(kmh > 0) && kind(ex.name) === 'treadmill') kmh = DEFAULT_KMH[P.mode];
   if (!(km > 0) && kmh > 0 && sec > 0 && kind(ex.name) === 'treadmill') km = Math.round(kmh * sec / 3600 * 100) / 100;
-  var kc = P.kcalEdited ? parseFloat(q('cdKcal').value) || 0 : kcal(ex.name, P.mode, kmh, sec);
-  return {sec: sec, kmh: kmh > 0 ? kmh : 0, km: km > 0 ? km : 0, kcal: kc, mode: P.mode};
+  var kc = P.kcalEdited ? parseFloat(q('cdKcal').value) || 0 : kcal(ex.name, P.mode, kmh, sec, null, inc > 0 ? inc : 0);
+  return {sec: sec, kmh: kmh > 0 ? kmh : 0, km: km > 0 ? km : 0, kcal: kc, mode: P.mode, inc: inc > 0 ? inc : 0};
 }
 function suggest(ex) {
   if (!q('cdKcal')) return;
   var v = values(ex);
   q('cdKm').placeholder = v.km ? v.km : 'auto';
+  q('cdMin').placeholder = elapsed(ex) > 0 ? 'from timer' : 'e.g. 20';
   if (!P.kcalEdited) q('cdKcal').value = v.sec ? v.kcal : '';
 }
 function clock(ex) {
@@ -140,7 +162,7 @@ function sync(ex, idx) {
   var sets = (ex.done || []).filter(function (d) { return d.mode; });
   q('exSets').innerHTML = sets.length ? sets.map(function (d, i) {
     return '<div class="cdset"><b>' + e(setText(d, ex.name)) + '</b>' + (i === sets.length - 1 ? '<button class="x" data-cundo="1" aria-label="Undo">↺</button>' : '') + '</div>';
-  }).join('') : '<p class="sub" style="margin:2px 2px 8px">Start the timer, then log each interval (sprints can be several).</p>';
+  }).join('') : '<p class="sub" style="margin:2px 2px 8px">No timer needed — type minutes or distance, then Log interval.</p>';
   var u = q('exSets').querySelector('[data-cundo]');
   if (u) u.onclick = function () { buzz(); op({op: 'undo', ex: idx}); };
 }
@@ -149,7 +171,7 @@ function logInterval() {
   var v = values(ex);
   if (!(v.sec > 0) && !(v.km > 0)) { toast('Start the timer or enter minutes/distance'); return true; }
   buzz([12, 40, 12]);
-  op({op: 'clog', ex: window.live.current, sec: v.sec, km: v.km, kmh: v.kmh, kcal: v.kcal, mode: v.mode})
+  op({op: 'clog', ex: window.live.current, sec: v.sec, km: v.km, kmh: v.kmh, kcal: v.kcal, mode: v.mode, inc: v.inc})
     .then(function () { q('cdMin').value = ''; q('cdKm').value = ''; P.kcalEdited = false; q('cdKcal').value = ''; })
     .catch(function () { toast('Offline — interval not saved'); });
   return true;
@@ -181,8 +203,8 @@ function analyze(w, ctx) {
   (w.exercises || []).forEach(function (x) {
     (x.sets || []).forEach(function (s) {
       if (s.type === 'cardio' || s.mode) {
-        var c = {name: x.name, sec: +s.sec || 0, km: +s.km || 0, kmh: +s.kmh || 0, kcal: +s.kcal || 0, mode: s.mode || 'jog'};
-        if (!c.kcal && c.sec) c.kcal = kcal(c.name, c.mode, c.kmh, c.sec, ctx.bodyweight);   // older entries without calories
+        var c = {name: x.name, sec: +s.sec || 0, km: +s.km || 0, kmh: +s.kmh || 0, kcal: +s.kcal || 0, inc: +s.inc || 0, mode: s.mode || 'jog'};
+        if (!c.kcal && c.sec) c.kcal = kcal(c.name, c.mode, c.kmh, c.sec, ctx.bodyweight, c.inc);   // older entries without calories
         cardio.push(c);
       }
       else if (s.type !== 'warmup' && (+s.r > 0 || +s.sec > 0)) {   // reps or a timed hold (plank)
@@ -268,10 +290,10 @@ function ctx() {
 /* workout shape from a live session (finish screen) */
 function fromLive(s) {
   return {exercises: (s.exercises || []).map(function (x) {
-    return {name: x.name, sets: (x.done || []).map(function (d) { return d.mode ? {type: 'cardio', sec: d.sec, km: d.km, kmh: d.kmh, kcal: d.kcal, mode: d.mode} : {w: d.w, r: d.r, sec: d.sec || 0}; })};
+    return {name: x.name, sets: (x.done || []).map(function (d) { return d.mode ? {type: 'cardio', sec: d.sec, km: d.km, kmh: d.kmh, kcal: d.kcal, inc: d.inc, mode: d.mode} : {w: d.w, r: d.r, sec: d.sec || 0}; })};
   }), minutes: s.summary ? s.summary.minutes : 0, hr_avg: s.summary && s.summary.hr_avg, hr_max: s.summary && s.summary.hr_max, prs: (s.summary && s.summary.prs) || []};
 }
 
 window.Cardio = {render: render, hide: hide, logInterval: logInterval, analyze: analyze, grade: grade, card: card, ctx: ctx, fromLive: fromLive,
-  kcal: kcal, met: met, labels: labels, setText: setText, mmss: mmss};
+  kcal: kcal, met: met, kind: kind, labels: labels, setText: setText, mmss: mmss, defaultMode: defaultMode, defaultInc: defaultInc};
 })();

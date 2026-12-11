@@ -392,7 +392,7 @@ function makePublic(c) {
       var ss = n.exercises[name].map(function (x) {
         sets++;
         if (x.mode || (x.reps <= 0 && (x.distance_km > 0 || (x.duration_seconds > 0 && core().isCardio(name)))))
-          return {w: 0, r: 0, type: 'cardio', sec: x.duration_seconds || 0, km: x.distance_km || 0, kmh: x.kmh || 0, kcal: x.kcal || 0, mode: x.mode || 'run'};
+          return {w: 0, r: 0, type: 'cardio', sec: x.duration_seconds || 0, km: x.distance_km || 0, kmh: x.kmh || 0, inc: x.inc || 0, kcal: x.kcal || 0, mode: x.mode || 'run'};
         if (x.reps <= 0 && x.duration_seconds > 0)     // timed hold (plank): seconds, never weight x reps
           return {w: 0, r: 0, type: tag(x.set_type), sec: x.duration_seconds};
         vol += x.weight_kg * x.reps; return {w: x.weight_kg, r: x.reps, type: tag(x.set_type)};   // set tags survive (phase B)
@@ -430,7 +430,7 @@ function makePublic(c) {
         if (x.type === 'cardio') {                    // keep cardio intervals (same bounds as the live op)
           var c = core().cardioEntry(x, 0);
           return {weight_kg: 0, reps: 0, set_type: 'normal', set_index: i, distance_km: c.km, duration_seconds: c.sec,
-            kmh: c.kmh, kcal: c.kcal, mode: c.mode, keep: c.sec > 0 || c.km > 0};
+            kmh: c.kmh, inc: c.inc, kcal: c.kcal, mode: c.mode, keep: c.sec > 0 || c.km > 0};
         }
         if (core().isTimed(name) || (num(x.sec) > 0 && !(num(x.r) > 0))) {   // timed hold: seconds, no weight/reps
           var s = Math.round(num(x.sec));

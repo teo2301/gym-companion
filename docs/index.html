@@ -929,7 +929,7 @@ var HELP_TOPICS = [
     '<li><b>Finding things:</b> tap <b>Search</b> at the top of any tab (or the magnifier at the top of the rail). Type part of a feature, a setting or a workout name. Recent workouts also match an exercise name or a note.</li>' +
     '<li>No account is needed. Your workouts stay on your device.</li></ul>'],
   ['Doing a workout',
-    '<ul><li>On Home, tap a routine to preview it, then start it. <b>Quick cardio</b> is for runs, bike, rowing and similar.</li>' +
+    '<ul><li>On Home, tap a routine to preview it, then start it. <b>Quick cardio</b> is for runs, bike, rowing, elliptical and an incline treadmill walk. The cardio panel works with the timer or without it: just type minutes (and distance, speed or incline) and tap <b>Log interval</b>. You can add cardio to a past workout from its calendar day too.</li>' +
     '<li>For each exercise you get a suggested weight and reps. Adjust them with the steppers (or tap the number to type it), then log the set. Holds like the plank and side plank are counted in seconds instead, and you can tap any logged set to fix its time or rating. While you rest, rate how hard it felt from 1 (very easy) to 10 (max effort): the coach suggests your next set and uses the ratings to plan next time (add weight, add reps, or drop the weight). A rest timer starts. <b>Undo</b> removes the last set.</li>' +
     '<li>A <b>PR</b> badge appears when you beat a personal record. Warm-up sets are suggested for heavy lifts. ' +
     'A <b>Rep PR</b> is more reps than ever before at a weight you had already lifted; Progress has a <b>Rep PRs</b> filter for them, separate from your 1RM and heaviest-weight records.</li>' +
@@ -1248,7 +1248,10 @@ function workoutEditor(id, opts) {
     if (isNew && w.date_str === todayStr()) { var nd = new Date(Date.now() - 3600e3); t0 = nd.getDate() === new Date().getDate() ? hhmm(nd) : '00:00'; }
     function planCardio(name) { return !!(plan && plan.exercises || []).some(function (p) { return p.name === name && p.cardio; }); }
     function isCardioEx(e) { return e.sets.some(function (x) { return x.type === 'cardio'; }) || (!e.sets.length && planCardio(e.name)); }
-    function newInterval(prev) { return {w: 0, r: 0, type: 'cardio', mode: (prev && prev.mode) || 'run', sec: 0, km: 0, kmh: (prev && prev.kmh) || 0, kcal: 0}; }
+    function newInterval(prev, name) {
+      return {w: 0, r: 0, type: 'cardio', mode: (prev && prev.mode) || (window.Cardio ? Cardio.defaultMode(name) : 'run'),
+        sec: 0, km: 0, kmh: (prev && prev.kmh) || 0, inc: (prev && prev.inc) || (window.Cardio ? Cardio.defaultInc(name) : 0), kcal: 0};
+    }
     openSheet('<h2 style="margin:0 0 2px;font-size:24px">' + (isNew ? 'Add workout' : ro ? 'Workout' : 'Edit workout') + '</h2>' +
       '<p class="sub" style="margin-bottom:12px" id="weWhen">' + esc(wDay(w)) + (!isNew && w.duration_min ? ' \u00b7 ' + w.duration_min + ' min' : '') + '</p>' +
       (isNew ? '' : '<div class="tools" style="margin:0 -4px 12px"><button id="weShare">\ud83d\udce4 Share workout</button></div>') +
@@ -1272,14 +1275,16 @@ function workoutEditor(id, opts) {
             if (x.type === 'cardio') {          // cardio interval: editable (mode, minutes, km, km/h, kcal)
               if (ro) return '<div class="wset"><span class="sn">' + (++n) + '</span><span class="u" style="flex:1;color:var(--text)">' + esc(Cardio.setText(x, e.name)) + '</span></div>';
               var at = ' data-e="' + i + '" data-s="' + j + '"', L = Cardio.labels(e.name);
+              var tread = Cardio.kind && Cardio.kind(e.name) === 'treadmill';
               var cin = function (k, v, unit, step, mode) {
                 return '<input class="txt num" type="number" inputmode="' + mode + '" step="' + step + '" min="0" placeholder="' + (k === 'kcal' ? 'auto' : '0') + '" data-k="' + k + '"' + at +
                   ' value="' + (v > 0 ? v : '') + '" aria-label="' + unit + '"><span class="u">' + unit + '</span>';
               };
               return '<div class="wset"><span class="sn">' + (++n) + '</span>' +
-                '<select class="txt" data-k="mode"' + at + ' aria-label="Pace">' + ['jog', 'run', 'sprint'].map(function (m) {
+                '<select class="txt" data-k="mode"' + at + ' aria-label="Pace">' + Object.keys(L).map(function (m) {
                   return '<option value="' + m + '"' + (x.mode === m ? ' selected' : '') + '>' + esc(L[m]) + '</option>'; }).join('') + '</select>' +
                 cin('min', x.sec > 0 ? Math.round(x.sec / 6) / 10 : 0, 'min', '0.5', 'decimal') +
+                (tread ? cin('inc', x.inc, '%', '0.5', 'decimal') : '') +
                 '<button data-a="dset"' + at + ' aria-label="Remove interval">\u2715</button></div>' +
                 '<div class="wset wcd2">' + cin('km', x.km, 'km', '0.01', 'decimal') + cin('kmh', x.kmh, 'km/h', '0.1', 'decimal') + cin('kcal', x.kcal, 'kcal', '1', 'numeric') + '</div>';
             }
@@ -1325,7 +1330,7 @@ function workoutEditor(id, opts) {
       else if (a === 'aset') {
         var last = ex[i].sets[ex[i].sets.length - 1] || {w: 20, r: 10};
         if (GymCore.isTimed(ex[i].name)) ex[i].sets.push({w: 0, r: 0, sec: last.sec || 30, type: 'normal'});
-        else ex[i].sets.push(isCardioEx(ex[i]) ? newInterval(last) : {w: last.w, r: last.r, type: 'normal'});
+        else ex[i].sets.push(isCardioEx(ex[i]) ? newInterval(last, ex[i].name) : {w: last.w, r: last.r, type: 'normal'});
       }
       buzz(); draw();
     };
@@ -1336,7 +1341,7 @@ function workoutEditor(id, opts) {
         b.innerHTML = '<div><b>' + esc(e.name) + '</b><small>' + ((e.muscles || {}).primary || []).map(function (m) { return MN[m] || m; }).join(', ') + '</small></div>';
         b.onclick = function () {
           var t0 = (e.target || [])[0] || {w: 20, r: 10};
-          ex.push({name: e.name, sets: [e.cardio ? newInterval() :
+          ex.push({name: e.name, sets: [e.cardio ? newInterval(null, e.name) :
             GymCore.isTimed(e.name) ? {w: 0, r: 0, sec: parseFloat(t0.sec) || 30, type: 'normal'} : {w: t0.w, r: t0.r, type: 'normal'}]});
           buzz(); $('wSearch').value = ''; $('wPick').innerHTML = ''; draw();
         };
@@ -1358,7 +1363,7 @@ function workoutEditor(id, opts) {
           if (!(x.kmh > 0) && x.km > 0 && x.sec > 0) x.kmh = Math.round(x.km / (x.sec / 3600) * 10) / 10;
           if (!(x.km > 0) && x.kmh > 0 && x.sec > 0) x.km = Math.round(x.kmh * x.sec / 36) / 100;
           if (!(x.sec > 0) && x.km > 0 && x.kmh > 0) x.sec = Math.round(x.km / x.kmh * 3600);
-          if (!x.kcalSet && !(x.kcal > 0) && x.sec > 0) x.kcal = Cardio.kcal(e.name, x.mode, x.kmh, x.sec);
+          if (!x.kcalSet && !(x.kcal > 0) && x.sec > 0) x.kcal = Cardio.kcal(e.name, x.mode, x.kmh, x.sec, null, x.inc);
           delete x.kcalSet;
         });
       });
@@ -1607,7 +1612,7 @@ function render() {
   if (ssi) $('exGrp').textContent = 'Superset ' + ssi.letter + ' \u00b7 ' + ssi.index + ' of ' + ssi.count;   // phase G
   $('exGrp').className = 'grp' + (ssi ? ' ssline' : '');
   $('exName').textContent = ex.name;
-  $('exLast').textContent = ex.cardio ? 'Cardio \u00b7 timer, speed, distance and calories' :
+  $('exLast').textContent = ex.cardio ? 'Cardio \u00b7 timer or log it afterwards' :
     ex.last && ex.last.length ? 'Last time: ' + setsTxt(ex.last) : 'First time logging this';
   $('exWhy').textContent = ex.cardio ? '' : '↗ ' + (ex.why || 'target');
   var stepRow = document.querySelector('#exCard .steppers');
