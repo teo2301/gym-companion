@@ -2072,8 +2072,10 @@ function buildPlan(opts) {
     var d = new Date(r.last_date + 'T00:00:00');
     return (today.getTime() - d.getTime()) / 86400000 <= 42;
   });
+  var done = routines.filter(function (r) { return r.last_date; });   // a routine you have actually done
   var suggested = recent.length ? recent.slice().sort(function (a, b) { return (a.last_date || '').localeCompare(b.last_date || ''); })[0].name :
-    (routines.length ? routines[0].name : null);
+    (done.length ? done.slice().sort(function (a, b) { return (a.last_date || '').localeCompare(b.last_date || ''); })[0].name :
+      (routines.length ? routines[0].name : null));
   var inRoutines = [];   // exercises listed in your routines (not the routine names themselves)
   Object.keys(cfg.templates).forEach(function (t) {
     inRoutines = inRoutines.concat(routineItems(cfg.templates[t]).map(function (it) { return it.name; }));

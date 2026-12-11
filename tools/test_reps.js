@@ -120,6 +120,15 @@ live = G.applyOp(live, {op: 'log', ex: 0, w: 100, r: 9, t: 4000});
 eq(live.session.exercises[0].done[2].pr, 'reps', 'live: 100x9 beats the session best');
 eq(live.session.exercises[0].best.reps['100000'], 7, 'live: the seeded baseline is never mutated');
 
+/* ---------- the suggested routine falls back to the least-recently done routine, not a never-done template ---------- */
+(() => {
+  const a = session('2026-12-06', [{name: BENCH, sets: [{w: 80, r: 5, type: 'normal'}]}]); a.title = 'Upper A';
+  const b = session('2026-12-08', [{name: BENCH, sets: [{w: 82, r: 5, type: 'normal'}]}]); b.title = 'Upper B';
+  const p = G.buildPlan({sessions: G.normalizeSessions([a, b]), bodyweight: 80,
+    routines: {templates: {'Upper A': [BENCH], 'Upper B': [BENCH], Arms: [BENCH]}, hidden: []}});
+  eq(p.suggested, 'Upper A', 'a never-done template (Arms) is not suggested over the least-recent routine you have done');
+})();
+
 /* ---------- real-data copy: every e1rm/weight PR is byte-identical to the baseline engine ---------- */
 const real = realWorkouts();
 if (real.error) {

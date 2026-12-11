@@ -2479,7 +2479,17 @@ function renderInsights() {
   }
   if (b.upper + b.lower) {
     var u = b.lower ? b.upper / b.lower : 9;
-    cards.push(['Upper : lower', Math.round(100 * b.upper / (b.upper + b.lower)) + '% upper', u > 2 ? 'Legs are undertrained' : 'Good split', u > 2 ? '#ff7a1a' : '#3ee08f']);
+    var legs = false;                          // legs were actually trained this week, even in a 2:1 upper split
+    if (plan && plan.routines) {
+      var today = new Date(); today.setHours(0, 0, 0, 0);
+      legs = plan.routines.some(function (r) {
+        if (!/leg|lower/i.test(r.name) || !r.last_date) return false;
+        return (today.getTime() - new Date(r.last_date + 'T00:00:00').getTime()) / 86400000 <= 7;
+      });
+    }
+    cards.push(['Upper : lower', Math.round(100 * b.upper / (b.upper + b.lower)) + '% upper',
+      u > 2 ? (legs ? 'Legs trained this week' : 'Legs are undertrained') : 'Good split',
+      u > 2 && !legs ? '#ff7a1a' : '#3ee08f']);
   }
   $('insights').innerHTML = cards.map(function (c, i) {
     return '<div class="ins" style="animation-delay:' + (i * 80) + 'ms"><small>' + c[0] + '</small><b>' + esc(c[1]) + '</b><span style="color:' + c[3] + '">' + esc(c[2]) + '</span></div>';
