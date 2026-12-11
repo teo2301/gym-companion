@@ -280,6 +280,7 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
 .tip button.ok{background:var(--card2);color:var(--dim)}
 .set .rp{font-size:12px;color:var(--accent-text);font-weight:750;margin-right:4px;white-space:nowrap}
 .set.done{cursor:pointer}
+.set .ed{color:var(--dim2);font-size:12px;margin-left:6px}
 
 /* summary */
 .big{display:grid;grid-template-columns:1fr 1fr;grid-gap:10px;margin-top:10px}
@@ -297,7 +298,8 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
 @keyframes draw{to{stroke-dashoffset:0}}
 
 #toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-250%);z-index:50;background:var(--pr);color:#1a1100;
-  font-weight:800;padding:12px 18px;border-radius:16px;box-shadow:0 10px 40px rgba(255,176,32,.45);transition:transform .5s var(--spring);white-space:nowrap}
+  font-weight:800;padding:12px 18px;border-radius:16px;box-shadow:0 10px 40px rgba(255,176,32,.45);transition:transform .5s var(--spring);
+  width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;white-space:normal;text-align:center;line-height:1.28;overflow-wrap:break-word}
 #toast.on{transform:translate(-50%,0)}
 #toast:empty{display:none}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
@@ -385,6 +387,10 @@ textarea.txt{min-height:96px;resize:none}
 .xp i{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,var(--volt2),var(--volt));transition:width 1s var(--ease)}
 .lnext{font-size:12.5px;color:var(--dim);margin-top:8px;line-height:1.45}
 .lnext b{color:var(--text)}
+.lvnow{margin:6px 0 0;padding:7px 0;min-height:34px;border:0;background:none;color:var(--accent-text);
+  font:600 13px/1.2 inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;-webkit-appearance:none;appearance:none}
+.lvnow:active{opacity:.65}
+.lcard.replaying{box-shadow:inset 0 0 0 1px var(--accent-dim)}
 .insights{display:flex;margin:10px -4px 0}
 .ins{flex:1;min-width:0;margin:0 4px;background:var(--card);border-radius:16px;padding:10px 11px;opacity:0;animation:rise .5s var(--ease) forwards}
 .ins small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
@@ -449,6 +455,7 @@ textarea.txt{min-height:96px;resize:none}
 #wrMap .bodymap{max-height:230px}
 </style>
 <link rel="stylesheet" href="revamp.css">
+<link rel="stylesheet" href="design.css">
 </head>
 <body>
 <div class="glow"></div>
@@ -456,32 +463,35 @@ textarea.txt{min-height:96px;resize:none}
 <!-- HOME -->
 <section class="screen on" id="home"><div class="wrap">
   <div class="toprow"><div class="brand" id="brand"><svg class="logo" viewBox="14 14 80 80" aria-hidden="true"><rect x="14" y="14" width="80" height="80" rx="20" fill="#0c0e12"/><path fill="#d7ff3e" d="M44,49h20v10H44z"/><path fill="#d7ff3e" d="M31,38h9a3,3 0,0 1,3 3v26a3,3 0,0 1,-3 3h-9a3,3 0,0 1,-3 -3V41a3,3 0,0 1,3 -3z"/><path fill="#d7ff3e" d="M68,38h9a3,3 0,0 1,3 3v26a3,3 0,0 1,-3 3h-9a3,3 0,0 1,-3 -3V41a3,3 0,0 1,3 -3z"/><path fill="#a8d81a" d="M23,44h6v20h-6a3,3 0,0 1,-3 -3V47a3,3 0,0 1,3 -3z"/><path fill="#a8d81a" d="M79,44h6a3,3 0,0 1,3 3v14a3,3 0,0 1,-3 3h-6z"/></svg><span>Gym Companion</span></div>
-    <button class="setbtn" id="settingsBtn" aria-label="Settings and backup"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button></div>
+    <button class="setbtn navsearch" id="navSearch" aria-label="Search features and workouts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Search</span></button></div>
   <h1 id="hello">Hi</h1>
   <p class="nowline num" id="nowLine" aria-live="off"></p>
   <div id="namePrompt"></div>
   <p class="sub" id="hellosub">Loading your routines…</p>
   <div class="lcard"><div class="lfig" id="lifterFig"></div>
     <div class="linfo"><div class="lv"><small>LV</small><b class="num" id="lvNum">–</b></div><div class="tier" id="lvTier">&nbsp;</div>
-      <div class="xp"><i id="xpBar"></i></div><div class="lnext" id="lvNext"></div></div></div>
+      <div class="xp"><i id="xpBar"></i></div><div class="lnext" id="lvNext"></div>
+      <button type="button" class="lvnow" id="lvNow" hidden>Back to now</button></div></div>
   <div id="heroBox"><div class="skel" style="height:190px"></div></div>
   <div id="weekSec" style="display:none"><div class="labelrow"><div class="label">Your weeks</div></div><div class="wkcard" id="weekCard"></div></div>
-  <button class="pgopen" id="openMe">📅 <span>Calendar, profile &amp; photos</span></button>
-  <button class="pgopen" id="openWrap" style="display:none">🎁 <span id="wrapTileLab">Wrap-up</span><i class="wrnew" id="wrapNew" hidden>New</i></button>
-  <button class="pgopen" id="openProg">📈 <span>Progress &amp; charts</span></button>
-  <button class="pgopen" id="openCardio">🏃 <span>Quick cardio</span></button>
-  <div id="socialSec" style="display:none"><div class="labelrow"><div class="label">Friends</div></div><div id="socialBox"></div></div>
-  <div id="dashSec" style="display:none"><div class="labelrow"><div class="label">Web dashboard</div></div><div id="dashBox"></div></div>
-  <div id="devSec" style="display:none"><div class="labelrow"><div class="label">Other devices</div></div><div id="devBox"></div></div>
+  <div id="weekQuests"></div>
   <div class="labelrow"><div class="label">Your body</div>
     <div class="seg" id="bodySeg"><button data-m="week" class="on">This week</button><button data-m="rec">Recovery</button><button data-m="str">Strength</button></div></div>
   <div class="bodycard" id="bodyCard"><div id="bodyMap"></div><div class="legend" id="bodyLegend"></div><div class="minfo" id="bodyInfo"></div>
-    <div class="tl" id="tl"><button id="tlPlay">▶</button><input type="range" id="tlRange" min="0" max="1" value="1"><span id="tlLab" class="num">Replay your training</span></div></div>
+    <div id="injuryLine"></div>
+    <div class="tl" id="tl"><button id="tlPlay">▶</button><input type="range" id="tlRange" min="0" max="1" value="1"><span id="tlLab" class="num">Replay your training</span></div>
+    <div id="focusCard"></div></div>
   <div class="insights" id="insights"></div>
-  <div class="labelrow"><div class="label">All routines</div><button class="mini" id="newRoutine">+ New routine</button></div>
-  <div id="routines"><div class="skel"></div><div class="skel"></div></div>
-  <div class="labelrow"><div class="label">Recent workouts</div><button class="mini" id="allWorkouts">See all</button></div>
-  <div id="workouts"></div>
+  <div class="labelrow"><button class="label fold" id="fRoutines" aria-expanded="false" aria-controls="routinesBox">All routines <span class="fcount num" id="cRoutines"></span></button><button class="mini" id="newRoutine">+ New routine</button></div>
+  <div class="foldbox" id="routinesBox"><div id="routines"><div class="skel"></div><div class="skel"></div></div></div>
+  <div class="labelrow"><button class="label fold" id="fWorkouts" aria-expanded="false" aria-controls="workoutsBox">Recent workouts <span class="fcount num" id="cWorkouts"></span></button><button class="mini" id="allWorkouts">See all</button></div>
+  <div class="foldbox" id="workoutsBox"><div id="workouts"></div></div>
+</div></section>
+
+<!-- FRIENDS -->
+<section class="screen" id="friends"><div class="wrap">
+  <div class="navhead"><h1>Friends</h1><button class="setbtn navsearch" id="navSearchFriends" aria-label="Search features and workouts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Search</span></button></div>
+  <div id="socialSec"><div id="socialBox"></div></div>
 </div></section>
 
 <!-- WORKOUT -->
@@ -523,6 +533,9 @@ textarea.txt{min-height:96px;resize:none}
   <p class="sub" id="sSub"></p>
   <div class="big" id="sStats" style="text-align:left"></div>
   <div id="sPrs" style="text-align:left;margin-top:16px"></div>
+  <div id="workoutEval"></div>
+  <div id="nextPlan" style="text-align:left"></div>
+  <div id="doneRate" style="text-align:left;max-width:380px;margin:0 auto"></div>
   <div id="sBenefits"></div>
   <div class="tools" style="max-width:380px;margin:16px auto 0"><button id="summaryBackup">↓ Back up</button><button id="summaryCsv">↓ CSV</button></div>
   <button class="finish" id="doneCard">📤 Share workout</button>
@@ -556,25 +569,71 @@ textarea.txt{min-height:96px;resize:none}
 <div class="lvup" id="lvup"><div class="cap">LEVEL UP</div><div class="fig" id="lvupFig"></div><h2 id="lvupTxt"></h2><p id="lvupSub"></p><p style="margin-top:18px;font-size:13px">tap to continue</p></div>
 <div id="toast"></div>
 <canvas id="confetti"></canvas>
+
+<nav id="tabbar" aria-label="Main">
+  <button class="tab" type="button" data-tab="home" id="tabHome" aria-current="page">
+    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg><span class="tl">Home</span></button>
+  <button class="tab" type="button" data-tab="progress" id="tabProgress">
+    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9"/><path d="M9.5 19V5"/><path d="M15 19v-7"/><path d="M20.5 19V8"/></svg><span class="tl">Progress</span></button>
+  <button class="tab start" type="button" id="tabStart" aria-label="Start a workout">
+    <span class="startdot"><span class="startring" aria-hidden="true"></span><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg><span class="startclock num" id="navClock" hidden>0:00</span></span><span class="tl">Start</span></button>
+  <button class="tab" type="button" data-tab="friends" id="tabFriends">
+    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.4-3.2 2.6-5 5.5-5s5.1 1.8 5.5 5"/><path d="M15.5 5.2a3 3 0 0 1 0 5.6"/><path d="M17.5 15.2c2 .6 3.1 2.3 3.4 4.8"/></svg><span class="tl">Friends</span></button>
+  <button class="tab" type="button" data-tab="me" id="tabMe">
+    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c.5-4 3.4-6.3 7.5-6.3s7 2.3 7.5 6.3"/></svg><span class="tl">Me</span></button>
+  <button class="tab railsearch" type="button" id="railSearch" aria-label="Search features and workouts">
+    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span class="tl">Search</span></button>
+  <span id="navPill" aria-hidden="true"></span>
+</nav>
+<div id="liveStrip" hidden>
+  <span class="lsdot" aria-hidden="true"></span>
+  <span id="lsText">Workout in progress</span>
+  <button type="button" id="lsResume">Resume</button>
+</div>
+<dialog id="navSearchDlg" aria-label="Search">
+  <div class="nsh">
+    <input id="navQ" type="text" inputmode="search" enterkeyhint="search" placeholder="Search features and workouts" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Search features and workouts">
+    <button type="button" id="navClose" aria-label="Close search">✕</button>
+  </div>
+  <div id="navResults"></div>
+</dialog>
+
 <script src="config.js"></script>
 <script src="body.js"></script>
 <script src="character.js"></script>
 <script src="photo.js"></script>
 <script src="gymcore.js"></script>
+<script src="gymcache.js"></script>
 <script src="gymstore.js"></script>
 <script src="backupcrypt.js"></script>
 <script src="backup.js"></script>
 <script src="cloud.js"></script>
 <script src="pwa.js"></script>
 <script src="social.js"></script>
+<script src="challenges.js"></script>
 <script src="charts.js"></script>
+<script src="bodymeas.js"></script>
+<script src="ratings.js"></script>
 <script src="progress.js"></script>
+<script src="photocmp.js"></script>
 <script src="wrap.js"></script>
+<script src="focus.js"></script>
+<script src="injury.js"></script>
+<script src="achieve.js"></script>
+<script src="bg.js"></script>
 <script src="calendar.js"></script>
 <script src="profile.js"></script>
 <script src="cardio.js"></script>
 <script src="watchlink.js"></script>
+<script src="restalarm.js"></script>
+<script src="nextplan.js"></script>
+<script src="evaluate.js"></script>
+<script src="goals.js"></script>
+<script src="solo.js"></script>
+<script src="trophy.js"></script>
+<script src="story.js"></script>
 <script src="sharecard.js"></script>
+<script src="nav.js"></script>
 
 <script>
 'use strict';
@@ -597,16 +656,27 @@ function daysAgo(d) {
   var n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d + 'T00:00:00').getTime()) / 864e5);
   return n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago';
 }
-function setsTxt(a) { return a.map(function (s) { return (s.w ? fmtW(s.w) + '×' : '') + s.r; }).join(' · '); }
+function setTxt(s) { return s.sec > 0 ? s.sec + ' s' : (s.w ? fmtW(s.w) + ' kg × ' : '') + s.r; }
+function setsTxt(a) { return a.map(setTxt).join(' · '); }
+function isTimedEx(e) { return !!(e && (e.timed || (window.GymCore && GymCore.isTimed(e.name)))); }
 
 /* ---------- screens */
 var cur = 'home';
 function show(id) {
   if (cur === id) return;
-  var a = $(cur), b = $(id);
-  a.classList.remove('on'); a.classList.add('back');
-  setTimeout(function () { a.classList.remove('back'); }, 450);
-  b.classList.add('on'); b.scrollTop = 0; cur = id;
+  var from = cur, a = $(from), b = $(id);
+  /* the level card is the *current* level everywhere except while a Home replay is running; leaving
+   * Home ends the replay so Me/Progress can never disagree with a stale week */
+  if (from === 'home' && id !== 'home' && tlIdx !== null && tlIdx !== undefined) tlReset();
+  cur = id;                                  // navigation state is immediate; the animation is cosmetic
+  var run = function () {
+    if (a) { a.classList.remove('on'); a.classList.add('back');
+      setTimeout(function () { a.classList.remove('back'); }, 450); }
+    if (b) { b.classList.add('on'); b.scrollTop = 0; }
+    if (window.Nav) Nav.onShow(id);
+  };
+  if (window.Nav && Nav.transition && a && b) Nav.transition(from, id, run);
+  else run();
 }
 
 /* ---------- network (private: live server, public: local IndexedDB via the same Store API) */
@@ -637,7 +707,8 @@ function now() { return Date.now() + clockSkew; }
 /* ---------- home */
 /* ---------- character skin tone (saved via Store, so it is in backups) */
 var BODIES = [{id: 'm', name: 'Male'}, {id: 'f', name: 'Female'}];
-/* Hairstyles come from the art; the row only appears once a body has more than one. */
+/* Hairstyles come from the art; the row only appears once a body has more than one.
+ * Every style is free: achievements no longer gate haircuts. */
 function hairRow() {
   var l = Lifter.hairs(); if (l.length < 2) return '<div class="char-row" id="hairRow" hidden></div>';
   return '<div class="char-row" id="hairRow">' + l.map(function (h) {
@@ -678,6 +749,38 @@ function wireHairColorRow() {
   var pick = $('hairColorPick'), t = null;
   pick.oninput = function () { var v = pick.value; clearTimeout(t); t = setTimeout(function () { setHairColor(v); }, 120); };
   pick.onchange = function () { clearTimeout(t); setHairColor(pick.value); };
+}
+/* Scene behind the character (phase Q): the picker sits next to Hair colour. The scenes and their
+ * art live in bg.js; what unlocks each one is data in achieve.js (Achieve.bgLocks), next to the
+ * hairstyle locks. A locked scene is dimmed and says what it needs; the scene being worn always stays. */
+function bgRow() {
+  if (!window.GymBg) return '';
+  var locks = window.Achieve && Achieve.bgLocks ? Achieve.bgLocks() : {};
+  var cur = GymBg.current();
+  return '<div class="label" style="margin:10px 0 0">Scene behind your character</div>' +
+    '<div class="bgs" id="bgRow">' + GymBg.list().map(function (s) {
+      var lock = locks[s.id], cls = (s.id === cur ? 'on' : '') + (lock ? ' lock' : ''), why = GymBg.lockText(lock);
+      return '<button data-bg="' + s.id + '"' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') +
+        ' title="' + esc(s.name + (why ? ' \u00b7 ' + why : '')) + '" aria-label="' + esc(s.name + (why ? ' \u00b7 ' + why : '')) + '">' +
+        '<span class="bgsw"' + (s.id === 'none' ? ' data-plain="1"' : ' style="background-image:' + GymBg.css(s.id) + '"') + '></span>' +
+        '<span class="bgn">' + esc(s.name) + (lock ? ' \uD83D\uDD12' : '') + '</span></button>';
+    }).join('') + '</div>';
+}
+function wireBgRow() {
+  var row = $('bgRow'); if (!row) return;
+  row.onclick = function (e) {
+    var b = e.target && e.target.closest && e.target.closest('button[data-bg]'); if (!b) return;
+    var id = b.getAttribute('data-bg');
+    if (id === GymBg.current()) return;                 // already wearing it: nothing to do
+    var locks = window.Achieve && Achieve.bgLocks ? Achieve.bgLocks() : {};
+    if (locks[id]) { toast(GymBg.lockText(locks[id])); return; }
+    buzz();
+    GymBg.set(id).then(function (v) {
+      if (v == null) return;
+      Array.prototype.forEach.call(row.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
+      if (prog) renderLifter();
+    }).catch(function () { toast('Could not change the scene'); });
+  };
 }
 function toneRow() {
   return '<div class="label" style="margin:2px 0 0">Your character</div>' +
@@ -822,30 +925,63 @@ var HELP_TOPICS = [
     '<li><b>iPhone, or any computer:</b> open the web app in the browser. On iPhone use Share → Add to Home Screen so it runs full-screen.</li>' +
     '<li><b>First time:</b> choose which benchmark table to compare you with, your goal, and (all optional) bodyweight, height and favourite lift. ' +
     'Enter a recent set for any lifts you know to set your starting level, or skip. You can change all of this later in Settings.</li>' +
+    '<li><b>Getting around:</b> the bar at the bottom has Home, Progress, Start, Friends and Me. Progress holds your charts, calendar, goals and body measurements; Me holds your profile, photos, achievements, Settings and Help. On a tablet or a folded-out phone the same bar becomes a rail on the left.</li>' +
+    '<li><b>Finding things:</b> tap <b>Search</b> at the top of any tab (or the magnifier at the top of the rail). Type part of a feature, a setting or a workout name. Recent workouts also match an exercise name or a note.</li>' +
     '<li>No account is needed. Your workouts stay on your device.</li></ul>'],
   ['Doing a workout',
     '<ul><li>On Home, tap a routine to preview it, then start it. <b>Quick cardio</b> is for runs, bike, rowing and similar.</li>' +
-    '<li>For each exercise you get a suggested weight and reps. Adjust them with the steppers (or tap the number to type it), then log the set. While you rest, rate how hard it felt from 1 (very easy) to 10 (max effort): the coach suggests your next set and uses the ratings to plan next time (add weight, add reps, or drop the weight). Tap a logged set to change its rating. A rest timer starts. <b>Undo</b> removes the last set.</li>' +
-    '<li>A <b>PR</b> badge appears when you beat a personal record. Warm-up sets are suggested for heavy lifts.</li>' +
-    '<li>Under each exercise: <b>History</b> (that lift’s past sessions), <b>Swap</b> (pick an alternative), <b>Note</b> (add a note to remember).</li>' +
-    '<li>Finish when you are done. You see a summary, and a level-up screen if you earned one.</li></ul>'],
+    '<li>For each exercise you get a suggested weight and reps. Adjust them with the steppers (or tap the number to type it), then log the set. Holds like the plank and side plank are counted in seconds instead, and you can tap any logged set to fix its time or rating. While you rest, rate how hard it felt from 1 (very easy) to 10 (max effort): the coach suggests your next set and uses the ratings to plan next time (add weight, add reps, or drop the weight). A rest timer starts. <b>Undo</b> removes the last set.</li>' +
+    '<li>A <b>PR</b> badge appears when you beat a personal record. Warm-up sets are suggested for heavy lifts. ' +
+    'A <b>Rep PR</b> is more reps than ever before at a weight you had already lifted; Progress has a <b>Rep PRs</b> filter for them, separate from your 1RM and heaviest-weight records.</li>' +
+    '<li>Under each exercise: <b>History</b> (that lift’s past sessions), <b>Swap</b> (pick an alternative), <b>Note</b> (add a note to remember). ' +
+    'A quiet <b>Sore</b> chip appears when the exercise’s main muscle is marked sore or injured; tapping it opens Swap with other muscles first.</li>' +
+    '<li>Tap the <b>%</b> beside the target weight to see that weight at 95% down to 50% of your best lift for this exercise; tap a row to use it. In Progress, every exercise has the same table under <b>Working weights</b>.</li>' +
+    '<li>The rest timer keeps counting with the screen off in the Android app: it shows on your lock screen and buzzes when the rest is over. ' +
+    'If your watch already tells you, set <b>Phone alert when rest ends</b> to <b>Off with watch</b> in Settings. A browser tab cannot alert you while it is in the background.</li>' +
+    '<li>Finish when you are done. You see a summary, a <b>Next time</b> list with what to try for each lift next (a little more weight, one more rep, or the same again), and a level-up screen if you earned one.</li>' +
+    '<li>On the summary you can tap a star to rate the session from 1 to 5 (tap the same star again to clear it). The rating is yours alone: it stays on this device, only a backup made here carries it, it is listed in Progress and it never goes into the CSV.</li></ul>'],
   ['Routines and exercises',
     '<ul><li><b>+ New routine</b> builds your own list of exercises. Use the edit button on a routine to change or delete it.</li>' +
+    '<li><b>Link with next</b> in the routine editor pairs two or more exercises in a superset (Superset A, B…). In the workout you move straight to the next exercise with no rest; after the last one you rest for the longest rest in the group.</li>' +
     '<li>About 190 preset exercises are included. You can also add your own exercises.</li></ul>'],
   ['Progress, levels and charts',
     '<ul><li>Your <b>lifter level</b> (1–50) and tier come from your best lifts compared with benchmark standards for your bodyweight. Each muscle has its own level.</li>' +
-    '<li><b>Progress &amp; charts</b> shows training per week, a consistency calendar, level over time, sets per muscle, strength by muscle, bodyweight, a PR timeline, ' +
+    '<li><b>Progress &amp; charts</b> shows training per week, a consistency calendar, level over time, sets per muscle, strength by muscle, body weight and measurements, a PR timeline, ' +
     'and per exercise estimated 1RM, heaviest, volume and reps. One period filter (1M to All) applies to everything, and every chart has a table view.</li>' +
+    '<li><b>Body</b> on Progress shows your weight, or the waist, chest, arm or thigh in cm with the same chart and table. Tap <b>Log measurements</b> to add today’s (all optional; logging again the same day updates it). ' +
+    'Measurements stay on this device and are never shared.</li>' +
+    '<li>An exercise’s <b>Working weights</b> table lists the weight at 95% down to 50% of your best 1RM (last 8 weeks, else ever) with the reps that weight should give.</li>' +
+    '<li>When you rate sets, an exercise can show <b>Feels easier</b>: the same weight (within 0.5 kg) rated easier than it felt at least four weeks ago, like “Hard in Oct → Moderate now”. Your wrap-up can mention it too.</li>' +
+    '<li>On an exercise’s 1RM chart the <b>kg / ÷ bodyweight</b> toggle reads each point as strength per kg of bodyweight, using the weigh-in nearest that session; a session with no weigh-in within 14 days uses today’s weight and says so. ' +
+    '<b>Strength by muscle</b> sums this up in one line, with the same lift’s ratio a few months back when you logged it then.</li>' +
+    '<li>Your <b>Trophy wall</b> (from Progress, or My profile) lists your all-time bests: heaviest lift, best estimate for each main lift, most reps in a set, longest workout, biggest week, longest streak and busiest month. ' +
+    'Each tile says when it happened; tap one to open that exercise, or the workouts inside that week or month.</li>' +
+    '<li><b>Wrap-up</b> (on Home) sums up the last complete week, month or year: what went well, what to change, records, your training and the muscles you worked. ' +
+    'In the Year tab, once the year has 10 or more workouts, <b>Play your year</b> opens a set of full-screen cards you can swipe through and share as a picture.</li>' +
     '<li>Levels are rough estimates, not a test. See <b>About these estimates</b> in Settings.</li></ul>'],
   ['Calendar and past workouts',
     '<ul><li><b>Calendar, profile &amp; photos</b> shows a month grid of your gym days with streaks. Tap a day to see what you did.</li>' +
     '<li>Tap an empty past day to <b>log a workout you did then</b>. You cannot log future days.</li>' +
-    '<li>To change or delete a workout, open it from All workouts or from its day on the calendar.</li></ul>'],
+    '<li>To change or delete a workout, open it from All workouts or from its day on the calendar.</li>' +
+    '<li><b>All workouts</b> (Recent workouts → See all) has a search box at the top, and so does the calendar\u2019s Table view: it matches a workout\u2019s title, its exercise names or its note (newest 50 shown).</li>' +
+    '<li>In the editor, tap a set\u2019s number to tag it: warm-up, failure, rest-pause, back-off or drop. Only warm-ups are left out of your totals; the other tags count like normal sets.</li></ul>'],
+  ['Achievements and weekly quests',
+    '<ul><li>Achievements are worked out from your history each time you open the app, so editing or deleting a workout changes them too. ' +
+    'There is no extra score: your level and character level stay exactly as they were.</li>' +
+    '<li><b>This week</b> on Home shows three quests fixed for the current week (one comes from your Focus areas). They do not change when you reopen the app; new ones arrive on Monday.</li>' +
+    '<li><b>Lift goals:</b> on Progress, open an exercise and tap <b>Set goal</b> to name a target 1RM and a date (up to three goals). ' +
+    'Home shows each goal\u2019s bar and whether you are on pace, with the pace worked out from your own recent sessions. A goal reached stays listed as done and counts as an achievement. Goals stay on this device.</li>' +
+    '<li><b>Solo challenges</b> are targets you set yourself: reps of one lift today, workouts this month, sets for a muscle this week, or any window you like. Open <b>This week → See all</b> to make one. ' +
+    'Progress is counted from the sets you log (warm-ups never count), so it appears on Home as a small ring and matches your history exactly; a finished one counts as an achievement. Challenges stay on this device.</li>' +
+    '<li>Collecting achievements gives you a profile badge. Every hairstyle is free to pick. A logged set can be fixed any time: tap its \u2713 row in the workout (even after moving on), or open the workout from Recent workouts after you finish.</li></ul>'],
   ['Your body (muscle map)',
-    '<ul><li>The body map on Home colours each muscle by this week’s sets, by recovery, or by strength level. Tap a muscle for details. The play button replays your training week by week.</li></ul>'],
+    '<ul><li>The body map on Home colours each muscle by this week’s sets, by recovery, or by strength level. Tap a muscle for details. The play button replays your training week by week.</li>' +
+    '<li>If a muscle is sore or injured, use <b>Mark sore or injured</b> under the map. The muscle gets a hatched overlay, Focus areas and weekly quests leave it alone, and the swap list puts other muscles first. Sore clears itself after 3 days; injured stays until you clear it. Nothing here changes your routines.</li></ul>'],
   ['Photos and your character',
     '<ul><li>Pick a skin tone for the cartoon character, or use your own full-body photo.</li>' +
-    '<li>Progress photos are <b>private by default</b> and stay on your device. You can mark single photos Public so friends can see them.</li></ul>'],
+    '<li>Progress photos are <b>private by default</b> and stay on your device. You can mark single photos Public so friends can see them.</li>' +
+    '<li>In Progress, <b>Your evolution</b> compares two photos (character or progress): use the slider or see them side by side. Under each photo it shows the weight you logged within a few days of that date, and the waist if you measured it.</li>' +
+    '<li>A <b>scene</b> behind your character (garage gym, park, beach, rooftop, arena) is picked in Settings next to Hair colour. Scenes arrive as you level up and two come with achievements; the one you pick also backs your profile and your shared workout pictures. <b>Plain</b> keeps no scene.</li></ul>'],
   ['Friends and sharing',
     '<ul><li>On Home, open the Friends card to join. The default is <b>email + a 6-digit code</b> (no password); you can also <b>continue without an email</b> and use your recovery key instead.</li>' +
     '<li>Add friends by their <b>@username</b> or friend code. Adding one makes you friends both ways. Unfriend any time, or reset your code so an old one stops working.</li>' +
@@ -871,7 +1007,9 @@ var HELP_TOPICS = [
     '<ul><li><b>Theme and colours:</b> pick a theme, or set your own colours for buttons, text, background and cards.</li>' +
     '<li><b>Benchmarks:</b> Female uses the women’s 18–39 table; Male or Prefer not to say uses the men’s 18–39 table. It only changes the levels you are compared with.</li>' +
     '<li><b>Goal</b> adds a matching routine (Muscle &amp; tone adds Glutes &amp; core; Core &amp; mobility adds Core &amp; mobility). It never removes your own routines.</li>' +
-    '<li><b>Cycle (optional)</b> appears only if you chose Female. It is a collapsible section, stays on your phone and is only in a backup if you tick the box.</li></ul>'],
+    '<li><b>Cycle (optional)</b> appears only if you chose Female. It is a collapsible section, stays on your phone and is only in a backup if you tick the box.</li>' +
+    '<li><b>Phone alert when rest ends</b> (Android app only): the rest timer shows on your lock screen and buzzes when it is over. Choose <b>Off with watch</b> if your watch already does it.</li>' +
+    '<li><b>Scene behind your character:</b> a picture behind the cartoon on Home, your profile and shared workout pictures. Each scene says what unlocks it; the one you are wearing stays even if you later take a break.</li></ul>'],
   ['Privacy',
     '<ul><li>No analytics and no ads. Workouts, photos and settings stay on your device.</li>' +
     '<li>Backup files contain health data: keep them somewhere secure.</li>' +
@@ -1041,15 +1179,49 @@ function renderWorkouts() {
   if (!Store || !Store.workouts) return;
   Store.workouts().then(function (list) {
     var box = $('workouts'); box.innerHTML = '';
+    $('cWorkouts').textContent = list.length || '';
     $('allWorkouts').style.display = list.length > 5 ? '' : 'none';
     if (!list.length) { box.innerHTML = '<div class="wnone">Finished workouts show up here, ready to edit.</div>'; return; }
     list.slice(0, 5).forEach(function (w) { box.appendChild(workoutRow(w)); });
   }).catch(function () {});
 }
+/* Workout history search (phase V): one box over the whole history. It matches the workout title, its
+ * exercise names and its notes through GymCore.search (the one copy of the rule), newest first, at most
+ * 50; a search that matches nothing says so. The full list is unchanged when the box is empty. */
 function workoutsSheet() {
-  Store.workouts().then(function (list) {
-    openSheet('<h2 style="margin:0 0 12px;font-size:24px">All workouts</h2><div id="wAll"></div>');
-    list.forEach(function (w) { $('wAll').appendChild(workoutRow(w)); });
+  Promise.all([Store.workouts(), Store.sessions ? Store.sessions() : []]).then(function (v) {
+    var list = v[0] || [], raw = (v[1] || []).filter(function (s) { return s && s.id; }), q = '';
+    openSheet('<h2 style="margin:0 0 12px;font-size:24px">All workouts</h2>' +
+      '<input class="search" id="wFind" type="search" inputmode="search" placeholder="Search workouts \u2014 title, exercise or note\u2026" autocomplete="off" aria-label="Search workouts">' +
+      '<div class="wfind" id="wFindNote" style="display:none"></div><div id="wAll"></div>');
+    function draw() {
+      var box = $('wAll'), note = $('wFindNote'), text = q.trim(), items = list, hitOf = {};
+      box.innerHTML = '';
+      if (text) {
+        /* The full sessions carry the exercise names; when the owner's server keeps them server-side
+         * the summary rows are searched on their own (title and note). */
+        var found = GymCore.search(raw.length ? raw : list, text), keep = {};
+        found.forEach(function (s) { if (s.id == null) return; keep[s.id] = 1; hitOf[s.id] = s.hit; });
+        items = raw.length ? list.filter(function (w) { return keep[w.id]; }) : found;
+      }
+      note.style.display = text ? '' : 'none';
+      if (text && !items.length) note.textContent = 'No workouts match \u201c' + text + '\u201d.';
+      else if (text && items.length === 50) note.textContent = 'The newest 50 matches are shown.';
+      else if (text) note.textContent = items.length + (items.length === 1 ? ' workout matches' : ' workouts match');
+      items.forEach(function (w) {
+        var row = workoutRow(w), hit = hitOf[w.id];
+        if (hit && hit.field !== 'title') {
+          var why = document.createElement('small');
+          why.className = 'whit';
+          why.textContent = hit.field === 'exercise' ? 'Matched: ' + hit.text : 'Matched in the notes';
+          row.querySelector('.t').appendChild(why);
+        }
+        box.appendChild(row);
+      });
+      if (!text && !items.length) box.innerHTML = '<div class="wnone">No workouts yet.</div>';
+    }
+    $('wFind').oninput = function () { q = this.value; draw(); };
+    draw();
   });
 }
 $('allWorkouts').onclick = function () { buzz(); workoutsSheet(); };
@@ -1057,12 +1229,20 @@ $('allWorkouts').onclick = function () { buzz(); workoutsSheet(); };
  * (calendar "Add workout on <date>"). Server-held history rows open read-only. */
 function hhmm(d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
 function todayStr() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+/* Phase G: is exercise i in a superset with at least one other exercise? {letter, index, count} or null. */
+function ssInfoOf(list, i) {
+  var ss = String((list[i] || {}).ss || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (!ss) return null;
+  var members = list.filter(function (e) { return String(e && e.ss || '').toUpperCase() === ss; });
+  if (members.length < 2) return null;
+  return {letter: ss, index: members.indexOf(list[i]) + 1, count: members.length};
+}
 function workoutEditor(id, opts) {
   opts = opts || {};
   var isNew = !id;
   if (isNew && !(opts.date && opts.date <= todayStr())) { toast('You can only log workouts on days that have happened'); return; }
   (isNew ? Promise.resolve({title: '', exercises: [], editable: true, date_str: opts.date, duration_min: 60, note: ''}) : Store.workout(id)).then(function (w) {
-    var ex = w.exercises.map(function (e) { return {name: e.name, sets: e.sets.map(function (x) { return JSON.parse(JSON.stringify(x)); })}; });
+    var ex = w.exercises.map(function (e) { return {name: e.name, ss: e.ss || '', sets: e.sets.map(function (x) { return JSON.parse(JSON.stringify(x)); })}; });
     var ro = !w.editable;
     var t0 = '18:00';
     if (isNew && w.date_str === todayStr()) { var nd = new Date(Date.now() - 3600e3); t0 = nd.getDate() === new Date().getDate() ? hhmm(nd) : '00:00'; }
@@ -1084,7 +1264,10 @@ function workoutEditor(id, opts) {
     function draw() {
       $('wBody').innerHTML = ex.map(function (e, i) {
         var n = 0;
-        return '<div class="wex"><div class="wexh"><b>' + esc(e.name) + '</b>' + (ro ? '' : '<button data-a="dex" data-e="' + i + '" aria-label="Remove exercise">\u2715</button>') + '</div>' +
+        var ssi = ssInfoOf(ex, i);       // phase G: the same bracket as the live workout
+        return '<div class="wex"><div class="wexh"><b>' + esc(e.name) + '</b>' +
+          (ssi ? '<span class="ssb">Superset ' + ssi.letter + ' \u00b7 ' + ssi.index + ' of ' + ssi.count + '</span>' : '') +
+          (ro ? '' : '<button data-a="dex" data-e="' + i + '" aria-label="Remove exercise">\u2715</button>') + '</div>' +
           e.sets.map(function (x, j) {
             if (x.type === 'cardio') {          // cardio interval: editable (mode, minutes, km, km/h, kcal)
               if (ro) return '<div class="wset"><span class="sn">' + (++n) + '</span><span class="u" style="flex:1;color:var(--text)">' + esc(Cardio.setText(x, e.name)) + '</span></div>';
@@ -1100,9 +1283,18 @@ function workoutEditor(id, opts) {
                 '<button data-a="dset"' + at + ' aria-label="Remove interval">\u2715</button></div>' +
                 '<div class="wset wcd2">' + cin('km', x.km, 'km', '0.01', 'decimal') + cin('kmh', x.kmh, 'km/h', '0.1', 'decimal') + cin('kcal', x.kcal, 'kcal', '1', 'numeric') + '</div>';
             }
-            var lab = x.type === 'warmup' ? '<span class="sn wu">W</span>' : '<span class="sn">' + (++n) + '</span>';
-            if (ro) return '<div class="wset">' + lab + '<span class="u" style="flex:1;color:var(--text)">' + fmtW(x.w) + ' kg \u00d7 ' + x.r + '</span></div>';
-            return '<div class="wset">' + lab +
+            /* set tag (phase B): the number cell cycles normal -> warm-up -> failure -> rest-pause -> back-off -> drop */
+            var tag = GymCore.setTag(x.type), ch = GymCore.SET_TAG[tag], cellTxt = tag === 'normal' ? (++n) : ch;
+            var lab = '<span class="sn tag ' + tag + '">' + cellTxt + '</span>';
+            var stag = '<button type="button" class="sn tag ' + tag + '" data-a="stag" data-e="' + i + '" data-s="' + j + '"' +
+              ' aria-label="Set tag: ' + tag + ' (tap to change)">' + cellTxt + '</button>';
+            var timed = GymCore.isTimed(e.name);
+            if (ro) return '<div class="wset">' + lab + '<span class="u" style="flex:1;color:var(--text)">' +
+              (timed ? (x.sec || 0) + ' s' : fmtW(x.w) + ' kg \u00d7 ' + x.r) + '</span></div>';
+            if (timed) return '<div class="wset">' + stag +
+              '<input class="txt num" type="number" inputmode="numeric" min="0" max="600" data-k="sec" data-e="' + i + '" data-s="' + j + '" value="' + (x.sec || '') + '"><span class="u">sec</span>' +
+              '<button data-a="dset" data-e="' + i + '" data-s="' + j + '" aria-label="Remove set">\u2715</button></div>';
+            return '<div class="wset">' + stag +
               '<input class="txt num" type="number" inputmode="decimal" step="0.5" min="0" data-k="w" data-e="' + i + '" data-s="' + j + '" value="' + fmtW(x.w) + '"><span class="u">kg</span>' +
               '<input class="txt num" type="number" inputmode="numeric" min="0" data-k="r" data-e="' + i + '" data-s="' + j + '" value="' + x.r + '"><span class="u">reps</span>' +
               '<button data-a="dset" data-e="' + i + '" data-s="' + j + '" aria-label="Remove set">\u2715</button></div>';
@@ -1126,9 +1318,14 @@ function workoutEditor(id, opts) {
       var i = +t.getAttribute('data-e'), j = +t.getAttribute('data-s');
       if (a === 'dex') ex.splice(i, 1);
       else if (a === 'dset') { ex[i].sets.splice(j, 1); if (!ex[i].sets.length) ex.splice(i, 1); }
+      else if (a === 'stag') {                       // cycle this set's tag; the maths treats all but warm-up as normal
+        var st = ex[i].sets[j];
+        if (st && st.type !== 'cardio') st.type = GymCore.nextSetTag(st.type);
+      }
       else if (a === 'aset') {
         var last = ex[i].sets[ex[i].sets.length - 1] || {w: 20, r: 10};
-        ex[i].sets.push(isCardioEx(ex[i]) ? newInterval(last) : {w: last.w, r: last.r, type: 'normal'});
+        if (GymCore.isTimed(ex[i].name)) ex[i].sets.push({w: 0, r: 0, sec: last.sec || 30, type: 'normal'});
+        else ex[i].sets.push(isCardioEx(ex[i]) ? newInterval(last) : {w: last.w, r: last.r, type: 'normal'});
       }
       buzz(); draw();
     };
@@ -1139,15 +1336,19 @@ function workoutEditor(id, opts) {
         b.innerHTML = '<div><b>' + esc(e.name) + '</b><small>' + ((e.muscles || {}).primary || []).map(function (m) { return MN[m] || m; }).join(', ') + '</small></div>';
         b.onclick = function () {
           var t0 = (e.target || [])[0] || {w: 20, r: 10};
-          ex.push({name: e.name, sets: [e.cardio ? newInterval() : {w: t0.w, r: t0.r, type: 'normal'}]});
+          ex.push({name: e.name, sets: [e.cardio ? newInterval() :
+            GymCore.isTimed(e.name) ? {w: 0, r: 0, sec: parseFloat(t0.sec) || 30, type: 'normal'} : {w: t0.w, r: t0.r, type: 'normal'}]});
           buzz(); $('wSearch').value = ''; $('wPick').innerHTML = ''; draw();
         };
         $('wPick').appendChild(b);
       });
     };
     $('wSave').onclick = function () {
-      var bad = ex.some(function (e) { return e.sets.some(function (x) { return x.type !== 'cardio' && (!(x.r > 0) || x.w < 0); }); });
-      if (bad) { toast('Every set needs reps (remove empty ones)'); return; }
+      var bad = ex.some(function (e) { return e.sets.some(function (x) {
+        if (x.type === 'cardio') return false;
+        return GymCore.isTimed(e.name) ? !(x.sec > 0) : (!(x.r > 0) || x.w < 0);
+      }); });
+      if (bad) { toast('Every set needs reps or seconds (remove empty ones)'); return; }
       if (ex.some(function (e) { return e.sets.some(function (x) { return x.type === 'cardio' && !(x.sec > 0) && !(x.km > 0); }); })) {
         toast('Every cardio interval needs minutes or distance'); return;
       }
@@ -1175,7 +1376,7 @@ function workoutEditor(id, opts) {
     };
     if ($('wDel')) $('wDel').onclick = function () {
       if (!confirm('Delete this workout? This can\u2019t be undone.')) return;
-      Store.deleteWorkout(id).then(function (j) {
+      Store.deleteWorkout(id, w.start).then(function (j) {
         if (!j || !j.ok) { toast((j && j.error) || 'Could not delete'); return; }
         closeSheet(); toastOk('Workout deleted'); afterWorkoutChange();
       }).catch(function () { toast('Could not delete'); });
@@ -1186,7 +1387,12 @@ function workoutEditor(id, opts) {
 function afterWorkoutChange() {
   loadPlan();
   if (window.Progress && Progress.invalidate) Progress.invalidate();
-  if (window.GymProfile) GymProfile.refresh();
+  if (window.GymProfile) {
+    GymProfile.refresh();
+    /* the calendar now lives in Progress → Charts, so refresh it there too (else a back-dated day stays grey) */
+    var cal = document.getElementById('meCal');
+    if (cal && GymProfile.renderCalendar) GymProfile.renderCalendar(cal);
+  }
   if (window.Social && Social.joined()) setTimeout(function () { Social.sync(true); }, 600);
 }
 window.workoutEditor = workoutEditor;
@@ -1244,6 +1450,7 @@ $('doneEdit').onclick = function () {
 function loadPlan() {
   applyTone();
   applyStoredTheme();
+  applyStoredHomeCards();
   Store.plan().then(function (p) {
     plan = p; MN = p.muscle_names || MN; renderHome(); loadProgress();
     if (live && !live.finished) { todaySig = ''; render(); }
@@ -1301,6 +1508,7 @@ function renderHome() {
     $('editSug').onclick = function () { buzz(); editor(sug); };
   }
   var box = $('routines'); box.innerHTML = '';
+  $('cRoutines').textContent = plan.routines.length || '';
   plan.routines.forEach(function (r, i) {
     var row = document.createElement('div'); row.className = 'rrow';
     var b = document.createElement('button'); b.className = 'rcard'; b.style.animationDelay = (i * 60) + 'ms';
@@ -1316,6 +1524,9 @@ function renderHome() {
   renderBody();
   renderWorkouts();
   renderWeeks(plan.week);
+  if (window.Focus && !document.documentElement.classList.contains('hide-focuscard')) Focus.refresh();
+  if (window.Goals) Goals.refresh();          // phase L: goal rows join the "This week" card
+  if (window.Achieve && !document.documentElement.classList.contains('hide-weekcard')) Achieve.refresh();
   if (window.Wrap) Wrap.refreshTile();
 }
 /* "Your weeks": this week, 4-week average, streak, last 12 weeks (complete Mon-Sun weeks + this one) */
@@ -1338,7 +1549,8 @@ function renderWeeks(w) {
     '<div class="wknote">' + (w.avg_workouts_12w !== null ? '12-week average ' + w.avg_workouts_12w + ' a week \u00b7 ' : '') +
     'best week ' + w.best_week + (w.avg_sets_4w !== null ? ' \u00b7 ~' + Math.round(w.avg_sets_4w) + ' sets a week lately' : '') + '</div>';
 }
-function openSheet(html) { $('sheetBody').innerHTML = html; $('sheetBg').classList.add('on'); $('sheet').classList.add('on'); }
+function openSheet(html) { $('sheetBody').innerHTML = html; $('sheetBg').classList.add('on'); $('sheet').classList.add('on');
+  $('sheet').scrollTop = 0; }   // every sheet opens at the top (it scrolls itself, so a previous sheet's offset would stick)
 function closeSheet() { $('sheetBg').classList.remove('on'); $('sheet').classList.remove('on'); }
 $('sheetBg').onclick = closeSheet;
 function preview(r) {
@@ -1365,33 +1577,35 @@ function cardioSheet() {
       buzz(); closeSheet();
       var info = JSON.parse(JSON.stringify(x)); info.done = [];
       (live && !live.finished ? op({op: 'add_ex', name: x.name}) : op({op: 'start', routine: 'Cardio', exercises: [info]}))
-        .then(function () { show('work'); }).catch(function () { toast('Offline \u2014 try again'); });
+        .then(function () { show('work'); if (window.render) render(); }).catch(function () { toast('Offline \u2014 try again'); });
     };
     $('cdPick').appendChild(b);
   });
 }
-function start(name) { op({op: 'start', routine: name}).then(function () { show('work'); }).catch(function () { toast('Offline — try again'); }); }
+function start(name) { op({op: 'start', routine: name}).then(function () { show('work'); if (window.render) render(); }).catch(function () { toast('Offline — try again'); }); }
 
 /* ---------- workout */
 function curEx() { return live && live.exercises[live.current]; }
-function nextTarget(ex) {
-  var n = ex.done.length, t = ex.target || [];
-  return t[Math.min(n, t.length - 1)] || ex.done[n - 1] || {w: 20, r: 10};
-}
+function nextTarget(ex) { return GymCore.planSet(ex); }   // one copy of the pick: GymCore.planSet (phase N)
 function render() {
-  if (cur === 'prog' || cur === 'me' || cur === 'wrap') return;   // reading Progress, a profile or the wrap-up: don't pull the screen away; leaving it re-renders
+  if (window.Nav) Nav.syncLive(live);
+  if (cur === 'prog' || cur === 'me' || cur === 'friends' || cur === 'wrap' || cur === 'trophy' || cur === 'story') return;   // reading another tab, a profile, the wrap-up, the trophy wall or the year deck: don't pull the screen away; leaving it re-renders
+  syncRestAlarm();                                                // keep the phone's rest alert in step with the live workout
   if (!live) { if (cur !== 'home') show('home'); if (!plan) loadPlan(); hideRest(); return; }
   if (live.finished) { renderSummary(); show('done'); hideRest(); return; }
   if (cur !== 'work') show('work');
   $('wTitle').textContent = live.routine;
-  var ex = curEx(), idx = live.current;
+  var ex = curEx(), idx = live.current, timedEx = isTimedEx(ex);
   if (draft.ex !== idx || draft.n !== ex.done.length) {       // new set -> reset the steppers to the target
     var t = nextTarget(ex);
     if (draft.ex !== idx) { var c = $('exCard'); c.classList.remove('enter'); void c.offsetWidth; c.classList.add('enter'); }
-    draft = {w: t.w, r: t.r, ex: idx, n: ex.done.length};
+    draft = {w: t.w || 0, r: timedEx ? (parseFloat(t.sec) || 30) : t.r, ex: idx, n: ex.done.length};
     showDraft();
   }
   $('exGrp').textContent = ex.group || '';
+  var ssi = (window.GymCore && GymCore.supersetInfo) ? GymCore.supersetInfo(live.exercises, idx) : null;
+  if (ssi) $('exGrp').textContent = 'Superset ' + ssi.letter + ' \u00b7 ' + ssi.index + ' of ' + ssi.count;   // phase G
+  $('exGrp').className = 'grp' + (ssi ? ' ssline' : '');
   $('exName').textContent = ex.name;
   $('exLast').textContent = ex.cardio ? 'Cardio \u00b7 timer, speed, distance and calories' :
     ex.last && ex.last.length ? 'Last time: ' + setsTxt(ex.last) : 'First time logging this';
@@ -1400,14 +1614,24 @@ function render() {
   var mu = ex.muscles || {primary: [], secondary: []};
   $('exChips').innerHTML = mu.primary.map(function (m) { return '<span class="chip">' + esc(mname(m)) + '</span>'; }).join('') +
     mu.secondary.map(function (m) { return '<span class="chip s">' + esc(mname(m)) + '</span>'; }).join('');
+  var soreM = (!ex.cardio && window.Injury) ? Injury.chipFor(mu.primary) : null;   // phase H: quiet sore chip
+  if (soreM) $('exChips').innerHTML += '<button class="chip sore" type="button" data-sore="1">Sore: ' +
+    esc(mname(soreM).toLowerCase()) + ' \u00b7 Swap</button>';
+  var soreBtn = $('exChips').querySelector('[data-sore]');
+  if (soreBtn) soreBtn.onclick = function () { buzz(8); swapSheet(idx, ex.name); };
   $('exNote').innerHTML = ex.note ? '<div class="note">' + esc(ex.note) + '</div>' : '';
   if (ex.cardio && window.Cardio) {                 // cardio: timer panel instead of kg/reps steppers
     stepRow.style.display = 'none'; Cardio.render(ex, idx);
   } else {
   if (window.Cardio) Cardio.hide();
   stepRow.style.display = ''; $('logBtn').textContent = 'Log set';
+  var stps = stepRow.querySelectorAll('.stp');
+  stps[0].style.display = timedEx ? 'none' : '';
+  stps[1].querySelector('.cap').textContent = timedEx ? 'sec' : 'reps';
   var tg = ex.target || [], total = Math.max(tg.length, ex.done.length + 1), html = '';
   var wu = ex.warmup || [], wd = ex.warm_done || [];
+  function val(x) { return x.sec ? x.sec + ' s' : (x.w ? fmtW(x.w) + ' kg × ' : '') + x.r; }
+  function tval(x) { return timedEx ? ((x.sec || 30) + ' s') : val(x); }   // a stale rep target on a timed hold reads as seconds
   if (wu.length && !ex.done.length) {
     html += '<div class="wlab">WARM-UP · TAP WHEN DONE</div>';
     wu.forEach(function (w, k) {
@@ -1421,14 +1645,16 @@ function render() {
     if (d) {
       var key = idx + ':' + i;
       html += '<div class="set done' + (d.t > Date.now() - 1500 + clockSkew && !shownPRs['n' + key] ? ' new' : '') + '" data-rate="' + i + '"><span class="n">✓</span><span class="v num">' +
-        (d.w ? fmtW(d.w) + ' kg × ' : '') + d.r + '</span>' + (d.rpe != null ? '<span class="rp num">RPE ' + d.rpe + '</span>' : '') + (d.pr ? '<span class="badge">PR</span>' : '') +
+        val(d) + '</span>' + (d.rpe != null ? '<span class="rp">' + EFFORT[effortOf(d.rpe)] + '</span>' : '') + (d.pr ? '<span class="badge">PR</span>' : '') +
+        '<span class="ed" aria-hidden="true">\u270E</span>' +
         (i === ex.done.length - 1 ? '<button class="x" data-undo="1" aria-label="Undo">↺</button>' : '') + '</div>';
       shownPRs['n' + key] = 1;
       if (d.pr && !shownPRs[key]) { shownPRs[key] = 1; if (d.t > now() - 10000) celebrate(ex.name, d); }
     } else if (i === ex.done.length) {
-      html += '<div class="set cur"><span class="n">' + (i + 1) + '</span><span class="v num">' + (t2.w ? fmtW(t2.w) + ' kg × ' : '') + t2.r + '<small>target</small></span></div>';
+      html += '<div class="set cur" data-pct="1"' + (timedEx ? ' data-timed="1"' : '') + '><span class="n">' + (i + 1) + '</span><span class="v num">' + tval(t2) +
+        '<small>target</small></span><span class="pcth">%</span></div>';
     } else if (i < tg.length) {
-      html += '<div class="set todo"><span class="n">' + (i + 1) + '</span><span class="v num">' + (t2.w ? fmtW(t2.w) + ' kg × ' : '') + t2.r + '</span></div>';
+      html += '<div class="set todo"><span class="n">' + (i + 1) + '</span><span class="v num">' + tval(t2) + '</span></div>';
     }
   }
   if (ex.tip && ex.done.length < tg.length) html += '<div class="tip"><span class="ic">↗</span><span>' + esc(ex.tip) + '</span></div>';
@@ -1441,6 +1667,14 @@ function render() {
   });
   var u = $('exSets').querySelector('[data-undo]');
   if (u) u.onclick = function () { buzz(); op({op: 'undo', ex: idx}); };
+  var pc = $('exSets').querySelector('[data-pct]');   // target weight -> the % of max table (phase I)
+  if (pc && timedEx) pc.removeAttribute('data-pct');
+  if (pc && !timedEx) pc.onclick = function (ev) {
+    if (ev.target.closest('[data-undo]')) return;
+    buzz(8);
+    if (!(window.Progress && Progress.weights)) return;
+    Progress.weights(ex.name, {pick: function (w) { if (draft.ex === idx) { draft.w = w; showDraft(); } }});
+  };
   }
   // progress + list
   var doneSets = 0, allSets = 0;
@@ -1487,10 +1721,11 @@ function stepper(id, fn) {
   el.addEventListener('touchend', stop); el.addEventListener('touchcancel', stop);
   el.addEventListener('click', function () { if (!('ontouchstart' in window)) fn(); });
 }
+function curTimed() { return isTimedEx(curEx()); }
 stepper('wPlus', function () { var e = curEx(); draft.w = Math.round((draft.w + (e ? e.step : 0.5)) * 100) / 100; showDraft(); });
 stepper('wMinus', function () { var e = curEx(); draft.w = Math.max(0, Math.round((draft.w - (e ? e.step : 0.5)) * 100) / 100); showDraft(); });
-stepper('rPlus', function () { draft.r = Math.min(100, draft.r + 1); showDraft(); });
-stepper('rMinus', function () { draft.r = Math.max(0, draft.r - 1); showDraft(); });
+stepper('rPlus', function () { var d = curTimed() ? 5 : 1; draft.r = Math.min(curTimed() ? 600 : 100, draft.r + d); showDraft(); });
+stepper('rMinus', function () { var d = curTimed() ? 5 : 1; draft.r = Math.max(curTimed() ? 5 : 0, draft.r - d); showDraft(); });
 
 // Tap the kg / reps number to type an exact value (number keypad); Enter or tapping away saves.
 function typeIn(id, isW) {
@@ -1507,7 +1742,7 @@ function typeIn(id, isW) {
       var v = parseFloat(String(inp.value).replace(',', '.'));
       if (keep && isFinite(v) && v >= 0) {
         if (isW) draft.w = Math.round(Math.min(v, 1000) * 100) / 100;
-        else draft.r = Math.min(100, Math.round(v));
+        else draft.r = Math.min(curTimed() ? 600 : 100, Math.round(v));
       }
       el.textContent = ''; showDraft();
     }
@@ -1528,7 +1763,9 @@ $('logBtn').addEventListener('click', function (e) {
   r.style.left = (e.clientX - rect.left - s / 2) + 'px'; r.style.top = (e.clientY - rect.top - s / 2) + 'px';
   b.appendChild(r); setTimeout(function () { r.remove(); }, 650);
   buzz([12, 40, 12]);
-  op({op: 'log', ex: live.current, w: draft.w, r: draft.r}).catch(function () { toast('Offline — set not saved'); });
+  var timed = curTimed();
+  op(timed ? {op: 'log', ex: live.current, w: 0, r: 0, sec: draft.r}
+           : {op: 'log', ex: live.current, w: draft.w, r: draft.r}).catch(function () { toast('Offline — set not saved'); });
 });
 $('addEx').onclick = function () {
   if (!plan) return;
@@ -1583,12 +1820,17 @@ function lastLogged() {                      // the newest strength set of this 
   return L;
 }
 function moreSetsComing(L) { return L.ei === live.current && L.ex.done.length < (L.ex.target || []).length && L.di === L.ex.done.length - 1; }
+/* Effort is picked on a 1-5 scale and saved as RPE 6-10, so the coach, old ratings, the watch and the server keep the
+   standard RPE numbers. Older ratings below 6 show as 1. */
+var EFFORT = ['', 'Easy', 'Moderate', 'Hard', 'Very hard', 'Max'];
+function effortOf(rpe) { return rpe == null || rpe === '' ? null : Math.max(1, Math.min(5, Math.round(Number(rpe)) - 5)); }
 function rateBlock(L, onRest) {
-  var v = L.d.rpe, h = '<div class="q">How hard was <b>' + (L.d.w ? fmtW(L.d.w) + ' kg × ' : '') + L.d.r + '</b>' +
-    (onRest ? '' : ' (' + esc(L.ex.name) + ')') + '? <span class="num">' + (v != null ? 'RPE ' + v : '') + '</span></div><div class="row">';
-  for (var n = 1; n <= 10; n++) h += '<button class="num' + (v != null && Math.round(v) === n ? ' on' : '') + '" data-v="' + n + '">' + n + '</button>';
-  h += '</div><div class="ends"><span>very easy</span><span>max effort</span></div>';
-  var tip = v != null && window.GymCore ? GymCore.coachTip(L.ex, L.di, v) : null;
+  var v = L.d.rpe, e = effortOf(v), timed = isTimedEx(L.ex), h = '<div class="q">How hard was <b>' +
+    (timed ? (L.d.sec || 0) + ' s' : (L.d.w ? fmtW(L.d.w) + ' kg × ' : '') + L.d.r) + '</b>' +
+    (onRest ? '' : ' (' + esc(L.ex.name) + ')') + '?</div><div class="row r5">';
+  for (var n = 1; n <= 5; n++) h += '<button class="num' + (e === n ? ' on' : '') + '" data-v="' + n + '" aria-label="' + n + ' ' + EFFORT[n] + '"><b>' + n + '</b><small>' + EFFORT[n] + '</small></button>';
+  h += '</div>';
+  var tip = v != null && !isTimedEx(L.ex) && window.GymCore ? GymCore.coachTip(L.ex, L.di, v) : null;
   if (tip) {
     var can = moreSetsComing(L), k = L.ei + ':' + L.di + ':' + tip.w + ':' + tip.r;
     h += '<div class="tip"><span class="ic">↗</span><span>' + esc(tip.text) + '</span>' +
@@ -1599,7 +1841,7 @@ function rateBlock(L, onRest) {
   return h;
 }
 function rate(L, v) {
-  var tip = window.GymCore ? GymCore.coachTip(L.ex, L.di, v) : null;
+  var tip = !isTimedEx(L.ex) && window.GymCore ? GymCore.coachTip(L.ex, L.di, v) : null;
   L.d.rpe = v;                                   // show it straight away; the op makes it stick
   op({op: 'rate', ex: L.ei, i: L.di, rpe: v, tip: tip && moreSetsComing(L) ? tip.short : ''}).catch(function () {});
 }
@@ -1608,7 +1850,7 @@ function wireRate(box, L, onRest) {
   box.onclick = function (e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.hasAttribute('data-v')) {
-      buzz(8); rate(L, +b.getAttribute('data-v'));
+      buzz(8); rate(L, +b.getAttribute('data-v') + 5);   // effort 1-5 is saved as RPE 6-10
       box.innerHTML = rateBlock(L, onRest); if (onRest) restRateKey = '';
     } else if (b.hasAttribute('data-apply')) {
       var tip = GymCore.coachTip(L.ex, L.di, L.d.rpe); if (!tip) return;
@@ -1622,31 +1864,34 @@ function wireRate(box, L, onRest) {
 function rateSheet(ei, di) {
   var e = live.exercises[ei], L = {ei: ei, di: di, d: e.done[di], ex: e};
   if (!L.d || e.cardio) return;
-  var w = L.d.w, r = L.d.r, step = e.step || 0.5;
+  var timed = isTimedEx(e), w = L.d.w, r = timed ? (L.d.sec || 0) : L.d.r, step = e.step || 0.5;
   openSheet('<h2 style="margin:0 0 4px;font-size:22px">Set ' + (di + 1) + ' \u00b7 ' + esc(e.name) + '</h2>' +
     '<div class="setedit">' +
-    '<div class="stp"><div class="cap">kg</div><div class="row"><button data-k="w" data-d="-1">\u2212</button><input class="txt num" id="seW" type="number" inputmode="decimal" step="0.5" min="0" value="' + fmtW(w) + '"><button data-k="w" data-d="1">+</button></div></div>' +
-    '<div class="stp"><div class="cap">reps</div><div class="row"><button data-k="r" data-d="-1">\u2212</button><input class="txt num" id="seR" type="number" inputmode="numeric" min="0" value="' + r + '"><button data-k="r" data-d="1">+</button></div></div>' +
+    (timed ? '' : '<div class="stp"><div class="cap">kg</div><div class="row"><button data-k="w" data-d="-1">\u2212</button><input class="txt num" id="seW" type="number" inputmode="decimal" step="0.5" min="0" value="' + fmtW(w) + '"><button data-k="w" data-d="1">+</button></div></div>') +
+    '<div class="stp"><div class="cap">' + (timed ? 'sec' : 'reps') + '</div><div class="row"><button data-k="r" data-d="-1">\u2212</button><input class="txt num" id="seR" type="number" inputmode="numeric" min="0" value="' + r + '"><button data-k="r" data-d="1">+</button></div></div>' +
     '</div><button class="log" id="seSave" style="display:none">Save change</button>' +
     '<div class="rpe" id="sheetRate" style="width:100%;margin:12px 0 4px"></div>');
   function read() {
-    var nw = parseFloat(String($('seW').value).replace(',', '.')), nr = parseInt($('seR').value, 10);
-    return {w: isFinite(nw) && nw >= 0 ? Math.round(Math.min(nw, 1000) * 100) / 100 : w, r: isFinite(nr) && nr >= 0 ? Math.min(nr, 100) : r};
+    var nw = timed ? 0 : parseFloat(String($('seW').value).replace(',', '.')), nr = parseInt($('seR').value, 10);
+    return {w: !timed && isFinite(nw) && nw >= 0 ? Math.round(Math.min(nw, 1000) * 100) / 100 : w,
+      r: isFinite(nr) && nr >= 0 ? Math.min(nr, timed ? 600 : 100) : r};
   }
   function dirty() { var v = read(); $('seSave').style.display = v.w !== w || v.r !== r ? '' : 'none'; }
   $('sheetBody').querySelector('.setedit').onclick = function (ev) {
     var b = ev.target.closest('button[data-k]'); if (!b) return;
     var k = b.getAttribute('data-k'), d = +b.getAttribute('data-d'), v = read();
     if (k === 'w') $('seW').value = fmtW(Math.max(0, Math.round((v.w + d * step) * 100) / 100));
-    else $('seR').value = Math.max(0, v.r + d);
+    else $('seR').value = Math.max(timed ? 5 : 0, v.r + (timed ? d * 5 : d));
     buzz(6); dirty();
   };
-  $('seW').oninput = dirty; $('seR').oninput = dirty;
+  if ($('seW')) $('seW').oninput = dirty;
+  $('seR').oninput = dirty;
   $('seSave').onclick = function () {
     var v = read();
-    if (!(v.r > 0)) { toast('Reps must be at least 1 (use \u21ba to remove a set)'); return; }
+    if (!(v.r > 0)) { toast(timed ? 'Seconds must be at least 1 (use \u21ba to remove a set)' : 'Reps must be at least 1 (use \u21ba to remove a set)'); return; }
     buzz([10, 40, 10]);
-    op({op: 'edit', ex: ei, i: di, w: v.w, r: v.r}).then(function () { toastOk('Set updated'); }).catch(function () { toast('Could not save'); });
+    op(timed ? {op: 'edit', ex: ei, i: di, w: 0, r: 0, sec: v.r}
+             : {op: 'edit', ex: ei, i: di, w: v.w, r: v.r}).then(function () { toastOk('Set updated'); }).catch(function () { toast('Could not save'); });
     closeSheet();
   };
   $('sheetRate').innerHTML = rateBlock(L, true); wireRate($('sheetRate'), L, true);
@@ -1660,7 +1905,7 @@ function tickRest() {
   $('rest').classList.toggle('ending', left <= 10);
   if (left <= 0) {
     if (!restBuzzed[live.rest_until]) { restBuzzed[live.rest_until] = 1; buzz([200, 100, 200, 100, 400]); beep(); }
-    hideRest(); return;
+    hideRest(); syncRestAlarm(); return;   // the in-page buzz just ran: no second alert from the phone
   }
   restRaf = requestAnimationFrame(tickRest);
 }
@@ -1678,6 +1923,34 @@ function beep() {
     });
   } catch (e) {}
 }
+
+/* Rest alert in the background (phase F, Android app only; a browser has no way to promise it).
+   One hook: the app turns the live workout's rest into a lock-screen countdown + an on-time buzz while the
+   screen is off (RestAlarm.kt / RestAlert.kt). Called wherever the live workout is re-rendered, so skip,
+   +30 s, undo, finish, discard and ops coming from the watch all arrive here. restalarm.js decides. */
+var restAlertMode = 'on';                      // 'on' | 'watch' (off when a watch is connected)
+function loadRestAlert() {
+  if (!Store || !Store.get) return Promise.resolve();
+  return Store.get('restAlert').then(function (v) { restAlertMode = v === 'watch' ? 'watch' : 'on'; }, function () {});
+}
+function restNextText() {
+  var ex = curEx();
+  if (!ex) return '';
+  var t = nextTarget(ex);
+  return ex.name + ' · ' + (t.w ? fmtW(t.w) + ' kg × ' : '') + t.r;
+}
+function syncRestAlarm() {
+  if (!window.RestAlarm) return;
+  RestAlarm.sync(live, {
+    now: now(), foreground: !document.hidden, mode: restAlertMode,
+    watchSeenAt: window.GymWatch && GymWatch.lastSeen ? GymWatch.lastSeen() : 0,
+    next: restNextText()
+  });
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) syncRestAlarm();                       // screen off / app in the background: arm it
+  else if (window.RestAlarm) RestAlarm.cancel();              // back in the app: the in-page buzz is the only alert
+});
 
 /* ---------- workout clock */
 setInterval(function () {
@@ -1730,8 +2003,11 @@ function renderSummary() {
   }).join('');
   $('sPrs').innerHTML = (s.prs || []).map(function (p, i) {
     return '<div class="trophy" style="animation-delay:' + (800 + i * 120) + 'ms"><span class="e">🏆</span><div><b>' + esc(p.ex) + '</b><small class="num">' +
-      fmtW(p.w) + ' kg × ' + p.r + ' · ' + (p.kind === 'weight' ? 'heaviest ever' : 'best estimated 1RM') + '</small></div></div>';
+      fmtW(p.w) + ' kg × ' + p.r + ' · ' + (p.kind === 'weight' ? 'heaviest ever' : p.kind === 'reps' ? 'Rep PR' : 'best estimated 1RM') + '</small></div></div>';
   }).join('');
+  if (window.Evaluate) Evaluate.mount($('workoutEval'), live);          // phase W: the calm read of this session
+  if (window.NextPlan) NextPlan.mount($('nextPlan'), live.exercises);   // phase N: the coach's plan for next time
+  if (window.Ratings) Ratings.mountDone($('doneRate'), live);           // phase R: 1-5 stars for this session
   // count-up
   var els = $('sStats').querySelectorAll('[data-to]'), t0 = performance.now() + 350;
   (function f(t) {
@@ -1789,6 +2065,17 @@ function renderBody() {
   }
   MN = plan.muscle_names || MN;
   var b = plan.body, fills = {};
+  var INJ = window.Injury ? Injury.map(Injury.raw(), Date.now()) : {};   // phase H: sore / injured flags
+  function injBtn(m) {
+    var f = INJ[m];
+    return '<button class="injopen" type="button" data-inj="' + m + '">' +
+      (f ? (f.level === 'injured' ? 'Marked injured \u00b7 change' : 'Marked sore \u00b7 change') : 'Mark sore or injured') + '</button>';
+  }
+  function injDraw() {
+    if (!window.Injury) return;
+    Injury.hatch($('bodyMap'));                                  // hatched overlay on flagged muscles
+    Injury.renderLine($('injuryLine'), Injury.list(Injury.raw(), Date.now()), Date.now());   // the weekly "still sore?" line
+  }
   if (typeof tlStop === 'function' && tlTimer) tlStop();
   $('tl').style.display = bodyMode === 'week' && prog ? '' : 'none';
   if (prog) { $('tlRange').max = prog.weeks.length - 1; $('tlRange').value = prog.weeks.length - 1; }
@@ -1797,19 +2084,20 @@ function renderBody() {
     Object.keys(b).forEach(function (m) { fills[m] = tierColour(P[m]); });
     drawMap($('bodyMap'), fills, $('bodyInfo'), function (m) {
       var x = P[m];
-      if (!x) return '<b>' + esc(mname(m)) + '</b> <small>· no benchmark lift logged</small>';
+      if (!x) return '<b>' + esc(mname(m)) + '</b> <small>· no benchmark lift logged</small>' + injBtn(m);
       return '<b>' + esc(mname(m)) + ': ' + x.level + '</b> <small>· ' + esc(x.lift) + ' ' + fmtW(x.w) + '×' + x.r + ' (e1RM ' + fmtW(x.e1rm) + ')' +
-        (x.next_level ? ' · ' + x.next_level + ' at +' + fmtW(x.kg_to_next) + ' kg' : ' · top tier') + (x.approx ? ' · approx standard' : '') + '</small>';
+        (x.next_level ? ' · ' + x.next_level + ' at +' + fmtW(x.kg_to_next) + ' kg' : ' · top tier') + (x.approx ? ' · approx standard' : '') + '</small>' + injBtn(m);
     });
     $('bodyLegend').innerHTML = legend([[TIER_COL[0], 'Beginner'], [TIER_COL[1], 'Novice'], [TIER_COL[2], 'Intermediate'], [TIER_COL[3], 'Advanced'], [TIER_COL[4], 'Elite']]);
     $('bodyInfo').innerHTML = '<small>Best lift per muscle vs strength standards for ' + (prog ? prog.bodyweight : '–') + ' kg · tap a muscle</small>';
+    injDraw();
     return;
   }
   Object.keys(b).forEach(function (m) { fills[m] = bodyMode === 'week' ? setsColour(b[m].sets) : recColour(b[m].days_since); });
   drawMap($('bodyMap'), fills, $('bodyInfo'), function (m) {
     var x = b[m]; var d = x.days_since;
     return '<b>' + esc(mname(m)) + '</b> <small>· ' + x.sets + ' sets this week · ' +
-      (d === null ? 'never trained' : d === 0 ? 'trained today' : 'last trained ' + d + (d === 1 ? ' day' : ' days') + ' ago') + '</small>';
+      (d === null ? 'never trained' : d === 0 ? 'trained today' : 'last trained ' + d + (d === 1 ? ' day' : ' days') + ' ago') + '</small>' + injBtn(m);
   });
   $('bodyLegend').innerHTML = bodyMode === 'week'
     ? legend([[EMPTY, 'None'], ['#ffe03a', 'Light 1–9'], ['#ff8a1a', 'Productive 10–20'], ['#ff3b30', 'Heavy 20+']])
@@ -1818,7 +2106,17 @@ function renderBody() {
   $('bodyInfo').innerHTML = bodyMode === 'week'
     ? '<small>' + hit + ' of ' + tot + ' muscles at 10+ sets this week · ▶ replays every week</small>'
     : '<small>Orange = trained in the last day · tap a muscle</small>';
+  injDraw();
 }
+
+/* tapping the "Mark sore or injured" button on a muscle's detail line opens the sheet */
+$('bodyInfo').addEventListener('click', function (e) {
+  var t = e.target && e.target.closest ? e.target.closest('[data-inj]') : null;
+  if (!t) return;
+  e.stopPropagation();
+  buzz(8);
+  if (window.Injury) Injury.sheet(t.getAttribute('data-inj'));
+});
 
 Array.prototype.forEach.call($('bodySeg').querySelectorAll('button'), function (btn) {
   btn.onclick = function () {
@@ -1926,19 +2224,57 @@ function noteSheet(name, text) {
     Store.note(name, $('nTxt').value).then(function () { toastOk('Note saved'); loadPlan(); });
   };
 }
+function primaryOf(n) {          // the muscles an exercise name maps to (plan first, then the preset library)
+  var e = (plan && plan.exercises || []).filter(function (x) { return x.name === n; })[0];
+  if (e) return ((e.muscles || {}).primary || []);
+  return (window.GymCore && GymCore.musclesFor) ? GymCore.musclesFor(n).primary : [];
+}
 function swapSheet(idx, name) {
-  openSheet('<h2 style="margin:0 0 4px;font-size:22px">Swap exercise</h2><p class="sub" style="margin-bottom:10px">Same main muscle as ' + esc(name) + '</p><div class="list" id="swList"><div class="skel"></div></div>' +
+  var sore = window.Injury ? Injury.chipFor(primaryOf(name)) : null;   // phase H: the muscle is marked sore
+  openSheet('<h2 style="margin:0 0 4px;font-size:22px">Swap exercise</h2><p class="sub" style="margin-bottom:10px">' +
+    (sore ? 'Sore: ' + esc(mname(sore).toLowerCase()) + ' \u00b7 options for other muscles come first'
+          : 'Same main muscle as ' + esc(name)) + '</p><div class="list" id="swList"><div class="skel"></div></div>' +
     '<input class="search" id="swSearch" placeholder="Or search all exercises…" autocomplete="off" style="margin-top:10px"><div class="list" id="swAll"></div>');
   function item(n, box) {
     var info = (plan.exercises || []).filter(function (e) { return e.name === n; })[0];
+    var hit = window.Injury ? Injury.chipFor(((info && info.muscles) || {}).primary || primaryOf(n)) : null;
     var b = document.createElement('button'); b.className = 'it';
-    b.innerHTML = '<div><b>' + esc(n) + '</b><small class="num">' + (info ? setsTxt(info.target) : 'new exercise') + '</small></div>';
+    b.innerHTML = '<div><b>' + esc(n) + '</b><small class="num">' + (info ? setsTxt(info.target) : 'new exercise') +
+      (hit ? ' \u00b7 sore ' + esc(mname(hit).toLowerCase()) : '') + '</small></div>';
     b.onclick = function () { buzz(15); closeSheet(); op({op: 'swap', ex: idx, name: n}); };
     box.appendChild(b);
   }
+  function label(text) {
+    var d = document.createElement('div'); d.className = 'label'; d.style.margin = '10px 2px 4px';
+    d.textContent = text; $('swList').appendChild(d);
+  }
   Store.history(name).then(function (h) {
-    $('swList').innerHTML = ''; (h.alternatives || []).slice(0, 8).forEach(function (n) { item(n, $('swList')); });
-    if (!(h.alternatives || []).length) $('swList').innerHTML = '<p class="sub">No close matches — search below.</p>';
+    var alts = h.alternatives || [];
+    var raw = window.Injury ? Injury.raw() : [];
+    if (window.Injury) alts = Injury.rankSwaps(alts, raw, Date.now(), primaryOf);   // non-flagged muscles first
+    $('swList').innerHTML = '';
+    if (sore) {
+      // the current muscle is sore: offer exercises that train other muscles first (the ones already in a
+      // routine first, so the list feels familiar), then the same-muscle ones, marked
+      var inRoutine = {}, mine = [], other = [];
+      (plan.routines || []).forEach(function (r) {
+        (r.exercises || []).forEach(function (e) { inRoutine[e.name] = 1; });
+      });
+      (plan.exercises || []).forEach(function (e) {
+        if (e.name === name || e.cardio) return;
+        if (Injury.chipFor(primaryOf(e.name))) return;
+        var to = inRoutine[e.name] ? mine : other;
+        if (to.indexOf(e.name) < 0) to.push(e.name);
+      });
+      var safe = mine.concat(other);
+      var more = Injury.rankSwaps(alts.filter(function (n) { return safe.indexOf(n) < 0; }), raw, Date.now(), primaryOf);
+      if (safe.length) { label('Other muscles'); safe.slice(0, 6).forEach(function (n) { item(n, $('swList')); }); }
+      if (more.length) { label('Same muscle'); more.slice(0, 4).forEach(function (n) { item(n, $('swList')); }); }
+      if (!safe.length && !more.length) $('swList').innerHTML = '<p class="sub">No close matches — search below.</p>';
+    } else {
+      alts.slice(0, 8).forEach(function (n) { item(n, $('swList')); });
+      if (!alts.length) $('swList').innerHTML = '<p class="sub">No close matches — search below.</p>';
+    }
   });
   $('swSearch').oninput = function () {
     var q = this.value.toLowerCase(); $('swAll').innerHTML = '';
@@ -1953,7 +2289,24 @@ function toastOk(m) { var t = $('toast'); t.style.background = ACCENT; toast(m);
 
 /* ---------- routine editor */
 function editor(r) {
-  var names = r ? r.exercises.map(function (e) { return e.name; }) : [];
+  var items = r ? r.exercises.map(function (e) { return {name: e.name, ss: GymCore.supersetLetter(e.ss)}; }) : [];
+  var links = [];                                   // links[i] = "exercise i is done back to back with i+1"
+  for (var li = 0; li < items.length - 1; li++) links.push(!!(items[li].ss && items[li].ss === items[li + 1].ss));
+  function letters() {                              // contiguous linked rows share one group letter: A, B, ...
+    var out = [], used = -1, cur = '', i;
+    for (i = 0; i < items.length; i++) {
+      if (i === 0 || !links[i - 1]) {
+        if (links[i]) { used++; cur = String.fromCharCode(65 + used % 26); } else cur = '';
+      }
+      out.push(cur);
+    }
+    return out;
+  }
+  function entry() { var lb = letters(); return items.map(function (it, i) { return {name: it.name, ss: lb[i] || ''}; }); }
+  function add(name) {
+    items.push({name: name, ss: ''});
+    while (links.length < items.length - 1) links.push(false);
+  }
   openSheet('<h2 style="margin:0 0 12px;font-size:24px">' + (r ? 'Edit routine' : 'New routine') + '</h2>' +
     '<input class="txt" id="eName" placeholder="Routine name" value="' + esc(r ? r.name : '') + '" autocomplete="off">' +
     '<div id="eList"></div>' +
@@ -1962,25 +2315,45 @@ function editor(r) {
     '<button class="log" id="eSave" style="margin-top:12px">Save routine</button>' +
     (r ? '<button class="danger" id="eDel">Delete routine</button>' : ''));
   function draw() {
-    $('eList').innerHTML = names.length ? '' : '<p class="sub" style="margin:4px 2px 8px">No exercises yet — add some below.</p>';
-    names.forEach(function (n, i) {
+    var lb = letters();
+    $('eList').innerHTML = items.length ? '' : '<p class="sub" style="margin:4px 2px 8px">No exercises yet — add some below.</p>';
+    items.forEach(function (it, i) {
       var row = document.createElement('div'); row.className = 'erow';
-      row.innerHTML = '<b>' + esc(n) + '</b><button data-a="up">↑</button><button data-a="down">↓</button><button data-a="del">✕</button>';
-      row.querySelector('[data-a=up]').onclick = function () { if (i) { names.splice(i - 1, 0, names.splice(i, 1)[0]); buzz(); draw(); } };
-      row.querySelector('[data-a=down]').onclick = function () { if (i < names.length - 1) { names.splice(i + 1, 0, names.splice(i, 1)[0]); buzz(); draw(); } };
-      row.querySelector('[data-a=del]').onclick = function () { names.splice(i, 1); buzz(); draw(); };
+      row.innerHTML = '<b>' + esc(it.name) + '</b>' + (lb[i] ? '<span class="ssb">Superset ' + lb[i] + '</span>' : '') +
+        '<button data-a="up" aria-label="Move up">↑</button><button data-a="down" aria-label="Move down">↓</button><button data-a="del" aria-label="Remove">✕</button>';
+      row.querySelector('[data-a=up]').onclick = function () { if (i) { items.splice(i - 1, 0, items.splice(i, 1)[0]); buzz(); draw(); } };
+      row.querySelector('[data-a=down]').onclick = function () { if (i < items.length - 1) { items.splice(i + 1, 0, items.splice(i, 1)[0]); buzz(); draw(); } };
+      row.querySelector('[data-a=del]').onclick = function () {
+        var old = links.slice(), nl = [], k;
+        items.splice(i, 1);
+        for (k = 0; k < items.length - 1; k++) {
+          if (k < i - 1) nl.push(old[k]);
+          else if (k === i - 1) nl.push(!!(old[i - 1] && old[i]));      // the two sides of the removed row meet
+          else nl.push(!!old[k + 1]);
+        }
+        links = nl; buzz(); draw();
+      };
       $('eList').appendChild(row);
+      if (i < items.length - 1) {                    // phase G: the "Link with next" toggle lives between rows
+        var lk = document.createElement('button'), at = i;
+        lk.type = 'button'; lk.className = 'sslink' + (links[i] ? ' on' : '');
+        lk.setAttribute('aria-pressed', links[i] ? 'true' : 'false');
+        lk.innerHTML = '<span class="ssbr" aria-hidden="true"></span>' + (links[i] ? 'Superset ' + lb[i] + ' \u00b7 unlink' : 'Link with next');
+        lk.onclick = function () { links[at] = !links[at]; buzz(); draw(); };
+        $('eList').appendChild(lk);
+      }
     });
   }
   draw();
   $('eSearch').oninput = function () {
     var q = this.value.toLowerCase(); $('ePick').innerHTML = '';
     if (!q) return;
-    var hits = plan.exercises.filter(function (e) { return e.name.toLowerCase().indexOf(q) >= 0 && names.indexOf(e.name) < 0; }).slice(0, 12);
+    var have = items.map(function (x) { return x.name; });
+    var hits = plan.exercises.filter(function (e) { return e.name.toLowerCase().indexOf(q) >= 0 && have.indexOf(e.name) < 0; }).slice(0, 12);
     hits.forEach(function (e) {
       var b = document.createElement('button'); b.className = 'it';
       b.innerHTML = '<div><b>' + esc(e.name) + '</b><small>' + ((e.muscles || {}).primary || []).map(function (m) { return MN[m] || m; }).join(', ') + '</small></div>';
-      b.onclick = function () { names.push(e.name); buzz(); $('eSearch').value = ''; $('ePick').innerHTML = ''; draw(); };
+      b.onclick = function () { add(e.name); buzz(); $('eSearch').value = ''; $('ePick').innerHTML = ''; draw(); };
       $('ePick').appendChild(b);
     });
     if (!hits.length && q.length > 2) {
@@ -1990,8 +2363,8 @@ function editor(r) {
       b.onclick = function () {
         var nm = v.replace(/^./, function (c) { return c.toUpperCase(); }), cur = $('eName').value;
         customExerciseSheet(nm, function (saved) {
-          names.push(saved);
-          editor({name: cur, exercises: names.map(function (n) { return {name: n}; })});
+          add(saved);
+          editor({name: cur, exercises: entry()});
         });
       };
       $('ePick').appendChild(b);
@@ -2000,15 +2373,15 @@ function editor(r) {
   $('eNewEx').onclick = function () {
     var cur = $('eName').value;
     customExerciseSheet('', function (saved) {
-      names.push(saved);
-      editor({name: cur, exercises: names.map(function (n) { return {name: n}; })});
+      add(saved);
+      editor({name: cur, exercises: entry()});
     });
   };
   $('eSave').onclick = function () {
     var nm = $('eName').value.trim();
     if (!nm) { toast('Give it a name'); return; }
-    if (!names.length) { toast('Add at least one exercise'); return; }
-    Store.routine({name: nm, exercises: names, old_name: r ? r.name : ''}).then(function (j) {
+    if (!items.length) { toast('Add at least one exercise'); return; }
+    Store.routine({name: nm, exercises: entry(), old_name: r ? r.name : ''}).then(function (j) {
       if (!j.ok) { toast(j.error || 'Could not save'); return; }
       buzz([10, 40, 10]); closeSheet(); toastOk('Routine saved'); loadPlan();
     });
@@ -2019,6 +2392,29 @@ function editor(r) {
   };
 }
 $('newRoutine').onclick = function () { buzz(); editor(null); };
+/* Fold-away Home lists: closed until opened, remembered per list; height slides (instant with reduced motion) */
+function setFold(btn, box, open, anim) {
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  clearTimeout(box._ft);
+  if (!anim) { box.style.height = open ? '' : '0px'; box.style.visibility = open ? '' : 'hidden'; return; }
+  box.style.visibility = '';
+  box.style.height = (open ? 0 : box.scrollHeight) + 'px';
+  void box.offsetHeight;                          // start the transition from the current height
+  box.style.height = (open ? box.scrollHeight : 0) + 'px';
+  box._ft = setTimeout(function () { box.style.height = open ? '' : '0px'; if (!open) box.style.visibility = 'hidden'; }, 320);
+}
+function initFold(btnId, boxId, key) {
+  var btn = $(btnId), box = $(boxId), open = false;
+  try { open = localStorage.getItem('gcFold.' + key) === '1'; } catch (e) {}
+  setFold(btn, box, open, false);
+  btn.onclick = function () {
+    buzz(6); open = btn.getAttribute('aria-expanded') !== 'true';
+    try { localStorage.setItem('gcFold.' + key, open ? '1' : '0'); } catch (e) {}
+    setFold(btn, box, open, true);
+  };
+}
+initFold('fRoutines', 'routinesBox', 'routines');
+initFold('fWorkouts', 'workoutsBox', 'workouts');
 
 /* ---------- v3: heat scales, strength map, time-lapse, lifter, level-up */
 var prog = null, tlTimer = null, tlIdx = null;
@@ -2051,6 +2447,7 @@ function renderLifter(score, lv, label) {
   var ti = sc < 0 ? -1 : Math.min(4, Math.floor(sc)), tier = ti < 0 ? 'Untrained' : prog.levels[ti];
   if (window.GymPhoto) GymPhoto.render($('lifterFig'), sc, L, TIER_COL[Math.max(0, ti)]);
   else $('lifterFig').innerHTML = Lifter.svg(sc);
+  if (window.GymBg) GymBg.home();                 // phase Q: the chosen scene sits behind the character
   $('lvNum').textContent = L;
   $('lvTier').textContent = tier;
   $('lvTier').style.color = ti < 0 ? '#8d94a0' : TIER_COL[ti];
@@ -2109,11 +2506,23 @@ function tlShow(i) {
   var fills = {}; Object.keys(w.sets).forEach(function (m) { fills[m] = setsColour(w.sets[m]); });
   var regs = $('bodyMap').querySelectorAll('path.mreg');
   for (var k = 0; k < regs.length; k++) regs[k].style.fill = fills[regs[k].getAttribute('data-m')] || EMPTY;
-  var d = new Date(w.week + 'T00:00:00');
+  var d = new Date(w.week + 'T00:00:00'), sets = Object.keys(w.sets).reduce(function (a, m) { return a + w.sets[m]; }, 0);
   $('tlLab').textContent = 'w/c ' + d.getDate() + ' ' + d.toLocaleString('en-GB', {month: 'short'}) + ' · Lv ' + w.lv;
-  renderLifter(w.score, w.lv, 'Week of ' + d.toLocaleDateString('en-GB', {day: 'numeric', month: 'long'}) + ' · ' +
-    Object.keys(w.sets).reduce(function (a, m) { return a + w.sets[m]; }, 0).toFixed(0) + ' muscle-sets');
+  var card = $('lcard'); if (card) card.classList.add('replaying');
+  if ($('lvNow')) $('lvNow').hidden = false;
+  renderLifter(w.score, w.lv, 'Replaying <b>w/c ' + d.toLocaleDateString('en-GB', {day: 'numeric', month: 'long'}) +
+    '</b> · Lv ' + w.lv + ' · ' + sets.toFixed(0) + ' muscle-sets');
 }
+/* back to the current level: the body map, slider and level card all return to now */
+function tlReset() {
+  tlStop(); tlIdx = null;
+  var card = $('lcard'); if (card) card.classList.remove('replaying');
+  if ($('lvNow')) $('lvNow').hidden = true;
+  if ($('tlLab')) $('tlLab').textContent = 'Replay your training';
+  if ($('tlRange') && prog && prog.weeks) $('tlRange').value = Math.max(0, prog.weeks.length - 1);
+  if (prog) { renderLifter(); if (bodyMode === 'week' || bodyMode === 'str') renderBody(); }
+}
+if (window.$ && $('lvNow')) $('lvNow').onclick = function () { buzz(); tlReset(); };
 $('tlPlay').onclick = function () {
   if (!prog) return; buzz();
   if (tlTimer) { tlStop(); return; }
@@ -2121,7 +2530,7 @@ $('tlPlay').onclick = function () {
   $('tlPlay').textContent = '❚❚';
   tlShow(i);
   tlTimer = setInterval(function () {
-    i++; if (i >= prog.weeks.length) { tlStop(); setTimeout(function () { tlIdx = null; renderBody(); renderLifter(); }, 1400); return; }
+    i++; if (i >= prog.weeks.length) { tlStop(); setTimeout(tlReset, 1400); return; }
     tlShow(i);
   }, 420);
 };
@@ -2287,12 +2696,31 @@ function photoSheet() {
   };
 }
 
+var SHOW_HIDE = [{id: 'show', name: 'Show'}, {id: 'hide', name: 'Hide'}];
+function homeCardClass(kind) { return kind === 'weekcard' ? 'hide-weekcard' : 'hide-focuscard'; }
+function setHomeCard(kind, hide) {
+  document.documentElement.classList.toggle(homeCardClass(kind), !!hide);
+  if (window.Store) Store.set(kind, hide ? 'hide' : 'show');
+  /* turning a card back on should fill it now, not on the next reload */
+  if (!hide && kind === 'weekcard' && window.Achieve) Achieve.refresh();
+  if (!hide && kind === 'focuscard' && window.Focus) Focus.refresh();
+}
+function applyStoredHomeCards() {
+  if (!window.Store) return;
+  ['weekcard', 'focuscard'].forEach(function (kind) {
+    Store.get(kind).then(function (v) {
+      document.documentElement.classList.toggle(homeCardClass(kind), v === 'hide');
+    }).catch(function () {});
+  });
+}
 function settingsSheet() {
   var ABOUT = IS_PUBLIC || !!(Store && Store.remote);   // owner (server-linked) mode keeps these on the phone too, for the friends profile
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">Settings & backup</h2>' +
     '<p class="sub" style="margin-bottom:12px">' + (IS_PUBLIC ? 'All data stays on this phone. Back up before changing device.' : 'Your data lives on your private server. Download a copy anytime.') + '</p>' +
     '<button class="finish" id="setHelp" style="margin:0 0 10px">\u2753 How to use the app</button>' +
-    toneRow() + charRow() + themeRow() + colorRow() +
+    toneRow() + bgRow() + charRow() + themeRow() + colorRow() +
+    choiceRow('weekcard', 'This week card on Home', SHOW_HIDE, null) +
+    choiceRow('focuscard', 'Focus card on Home', SHOW_HIDE, null) +
     (IS_PUBLIC ? choiceRow('sex', 'How should we calibrate estimates?', SEXES, null) +
     choiceRow('goal', 'What are you training for?', GOALS, null) : '') +
     (ABOUT ? '<div class="label" style="margin:10px 0 4px">About you (optional, stays on this phone)</div>' +
@@ -2302,6 +2730,8 @@ function settingsSheet() {
     '<div class="sub" style="margin:2px 0 4px;font-size:12.5px">Show on my friends profile (off by default; only friends you added can see it):</div>' +
     '<div class="char-row" id="shareBodyRow"><button data-sb="w">Weight</button><button data-sb="h">Height</button><button data-sb="f">Favourite lift</button></div>' : '') +
     (IS_PUBLIC ? cycleRow() : '') +
+    (window.RestAlarm && RestAlarm.available() ? choiceRow('restAlert', 'Phone alert when rest ends',
+      [{id: 'on', name: 'On'}, {id: 'watch', name: 'Off with watch'}], restAlertMode) : '') +
     '<button class="finish" id="setEstimates">About these estimates</button>' +
     '<button class="log" id="setBackup" style="margin-top:4px">↓ Download backup (JSON)</button>' +
     '<button class="finish" id="setCsv">↓ Download workouts (CSV)</button>' +
@@ -2310,7 +2740,12 @@ function settingsSheet() {
     '<p class="sub" style="margin:14px 0 0;font-size:12.5px">Backups contain health data — store the file securely.</p>' +
     (IS_PUBLIC ? '<p class="sub" id="setAbout" style="margin:10px 0 0;font-size:13px"><a href="https://teo2301.github.io/gym-companion/download.html" target="_blank" rel="noopener" style="color:var(--accent-text)">About, what\u2019s new &amp; download</a>' +
       ' \u00b7 <a href="https://teo2301.github.io/gym-companion/privacy.html" target="_blank" rel="noopener" style="color:var(--accent-text)">Privacy</a></p>' : ''));
-  wireToneRow(); wireCharRow(); wireThemeRow(); wireColorRow(); wireCycleRow();
+  wireToneRow(); wireBgRow(); wireCharRow(); wireThemeRow(); wireColorRow(); wireCycleRow();
+  ['weekcard', 'focuscard'].forEach(function (kind) {
+    var box = {value: null};
+    Store.get(kind).then(function (v) { markChoice(kind, v === 'hide' ? 'hide' : 'show'); });
+    wireChoiceRow(kind, box, function (id) { setHomeCard(kind, id === 'hide'); });
+  });
   if (IS_PUBLIC) {     // sex, goal and cycle only exist in the public (on-phone) app: the owner's server computes levels
   var sexBox = {value: null}, goalBox = {value: null};
   wireChoiceRow('sex', sexBox, function (id) {
@@ -2354,6 +2789,12 @@ function settingsSheet() {
   };
   $('setHt').onchange = function () { var v = Math.round(parseFloat($('setHt').value)); Store.set('height', v >= 100 && v <= 250 ? v : null); if (window.Social && Social.joined && Social.joined()) Social.sync(true); };
   $('setFav').onchange = function () { Store.set('favLift', $('setFav').value || null); if (window.Social && Social.joined && Social.joined()) Social.sync(true); };
+  }
+  if (window.RestAlarm && RestAlarm.available()) {   // Android app only: the phone's own alert when rest ends
+    wireChoiceRow('restAlert', {value: restAlertMode}, function (id) {
+      restAlertMode = id === 'watch' ? 'watch' : 'on';
+      Store.set('restAlert', restAlertMode).then(syncRestAlarm, function () {});
+    });
   }
   $('setEstimates').onclick = function () { buzz(); estimatesSheet(); };
   $('setHelp').onclick = function () { buzz(); helpSheet(); };
@@ -2401,16 +2842,17 @@ GymStore.create({}).then(function (s) {
   if (window.GymWatch) GymWatch.attach(Store);   // Android app only: keeps the paired watch in step
   if (window.Backup) Backup.init(Store);
   updateHello();
-  $('openProg').onclick = function () { buzz(); Progress.open(); };
+  loadRestAlert();                                // phase F: the rest-alert setting (Android app only, 'on' by default)
   if (window.Wrap) Wrap.refreshTile();            // the Wrap-up tile needs a Store with wrap() (public builds)
-  $('openMe').onclick = function () { buzz(); GymProfile.open(); };
-  $('openCardio').onclick = function () { buzz(); cardioSheet(); };
+  if (window.Nav) Nav.init();                      // bottom tabs / tablet rail + feature search
   if (window.Social) {
     Social.init();
     $('doneShare').style.display = Social.enabled() ? '' : 'none';
     $('doneShare').onclick = function () { buzz(); Social.share((live && live.summary) || {}); };
   }
-  $('settingsBtn').onclick = settingsSheet;
+  if (window.Achieve) Achieve.start();          // achievements: the one "you've already earned N" sheet, once
+  if (window.GymBg) GymBg.load();               // phase Q: the scene behind the character (Home, profile, share cards)
+  if (window.Injury) Injury.start();            // sore / injured flags: the Home line + the hatched body map
   loadPlan();
   return Store.live(version).then(function (st) {
     apply(st);

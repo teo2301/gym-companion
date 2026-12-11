@@ -17,8 +17,8 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${GYM_SRC:-$HOME/projects/services/serverchat/static/gym}
 DOCS="$ROOT/docs"
 ASSETS="$ROOT/android/app/src/main/assets/gym"
-APP_FILES=(index.html body.js character.js gymcore.js gymstore.js backupcrypt.js backup.js cloud.js pwa.js photo.js social.js charts.js progress.js wrap.js calendar.js profile.js cardio.js watchlink.js sharecard.js fonts/inter-var.woff2 fonts/OFL-Inter.txt exercises.json manifest.json
-           icon-180.png icon-192.png icon-512.png revamp.css)
+APP_FILES=(index.html body.js character.js gymcore.js gymcache.js gymstore.js backupcrypt.js backup.js cloud.js pwa.js photo.js social.js challenges.js charts.js bodymeas.js ratings.js progress.js photocmp.js wrap.js focus.js injury.js achieve.js bg.js calendar.js profile.js cardio.js watchlink.js restalarm.js nextplan.js evaluate.js goals.js solo.js trophy.js story.js sharecard.js nav.js fonts/inter-var.woff2 fonts/OFL-Inter.txt exercises.json manifest.json
+           icon-180.png icon-192.png icon-512.png revamp.css design.css)
 # Character art: every sprite + skin mask in lifter/ (one per body x level x hairstyle)
 APP_FILES+=( $(cd "$SRC" && ls lifter/*.webp lifter/*.skin.png lifter/*.hair.png | sort) )
 

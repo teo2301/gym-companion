@@ -158,6 +158,23 @@ function logInterval() {
 /* ---------- health benefits: deterministic analysis of one workout ----------
  * w = {exercises:[{name, sets:[{w,r,type}|{type:'cardio',sec,km,kmh,kcal,mode}]}], minutes, hr_avg, hr_max, prs}
  * ctx = {bodyweight, weekAvg (workouts/week, last 4 weeks), streak} */
+/* The score's plain-word band. 60 is solid, 70 strong, 80 very strong, 90 excellent. */
+function grade(score) {
+  score = +score || 0;
+  return score >= 90 ? 'Excellent' : score >= 80 ? 'Very strong' : score >= 70 ? 'Strong' : score >= 60 ? 'Solid' : 'Light';
+}
+
+/* How many days ago the legs were last trained in the last 7 days, or null. The done screen passes the
+ * plan's weekly body map, so advice like "include a leg exercise" never ignores a leg day earlier in the week. */
+function legDaysAgo(week) {
+  if (!week) return null;
+  var days = [];
+  ['quads', 'glutes', 'hamstrings', 'calves'].forEach(function (m) {
+    var x = week[m];
+    if (x && +x.sets > 0 && x.days_since != null) days.push(+x.days_since);
+  });
+  return days.length ? Math.min.apply(null, days) : null;
+}
 function analyze(w, ctx) {
   ctx = ctx || {};
   var C = window.GymCore, cardio = [], strength = [], muscles = {}, prs = (w.prs || []).length;
@@ -168,8 +185,8 @@ function analyze(w, ctx) {
         if (!c.kcal && c.sec) c.kcal = kcal(c.name, c.mode, c.kmh, c.sec, ctx.bodyweight);   // older entries without calories
         cardio.push(c);
       }
-      else if (s.type !== 'warmup' && +s.r > 0) {
-        strength.push({name: x.name, w: +s.w || 0, r: +s.r});
+      else if (s.type !== 'warmup' && (+s.r > 0 || +s.sec > 0)) {   // reps or a timed hold (plank)
+        strength.push({name: x.name, w: +s.w || 0, r: +s.r, sec: +s.sec || 0});
         var mm = C && C.musclesFor ? C.musclesFor(x.name, []) : {primary: []};
         (mm.primary || []).forEach(function (m) { muscles[m] = (muscles[m] || 0) + 1; });
       }
@@ -190,7 +207,7 @@ function analyze(w, ctx) {
   var score = cardio.length && sets ? cardioPts + strPts : cardio.length ? cardioPts * 2 : strPts * 2;
   if (ctx.weekAvg >= 3) score += 5; else if (ctx.weekAvg > 0 && ctx.weekAvg < 1.5) score -= 5;
   score = Math.max(0, Math.min(100, Math.round(score)));
-  var label = score >= 80 ? 'Excellent' : score >= 60 ? 'Strong' : score >= 40 ? 'Solid' : 'Light';
+  var label = grade(score);
 
   var benefits = [];
   if (cardio.length) {
@@ -220,9 +237,13 @@ function analyze(w, ctx) {
       : cMin < 20 ? 'Aim for 20–30 minutes next time, or add 4–6 × 30-second sprints for a bigger fitness gain.'
       : 'Add 4–6 × 30-second sprints to the end to train speed and raise the after-burn.';
   } else if (sets && !cardio.length) {
+    var legsNow = !!(muscles.quads || muscles.glutes || muscles.hamstrings);
+    var legDays = legDaysAgo(ctx.week);
     next = sets < 10 ? 'Add 2–3 more working sets next time for a stronger stimulus.' :
-      !muscles.quads && !muscles.glutes && !muscles.hamstrings ? 'Include a leg exercise (squat, lunge or leg press) to balance the week.' :
-      'Finish with 10–15 minutes of cardio to cover heart health too.';
+      legsNow ? 'Legs are in today — add a little weight or one more set next time.' :
+      legDays != null ? 'Legs were trained ' + (legDays === 0 ? 'today' : legDays === 1 ? 'yesterday' : legDays + ' days ago') +
+        ', so the week is balanced — add a little weight or one more set next time.' :
+      'Include a leg exercise (squat, lunge or leg press) to balance the week.';
   } else {
     next = eqMin < 20 ? 'Good combo. Stretch the cardio to 20+ minutes when you have time.' : 'Excellent all-round session. Keep the same mix and add a little weight or pace next week.';
   }
@@ -241,15 +262,16 @@ function card(a) {
 }
 function ctx() {
   var w = window.plan && plan.week;
-  return {bodyweight: bodyweight(), weekAvg: w && w.avg_workouts_4w != null ? w.avg_workouts_4w : null, streak: w ? w.streak_weeks : 0};
+  return {bodyweight: bodyweight(), weekAvg: w && w.avg_workouts_4w != null ? w.avg_workouts_4w : null, streak: w ? w.streak_weeks : 0,
+    week: (window.plan && window.plan.body) || null};
 }
 /* workout shape from a live session (finish screen) */
 function fromLive(s) {
   return {exercises: (s.exercises || []).map(function (x) {
-    return {name: x.name, sets: (x.done || []).map(function (d) { return d.mode ? {type: 'cardio', sec: d.sec, km: d.km, kmh: d.kmh, kcal: d.kcal, mode: d.mode} : {w: d.w, r: d.r}; })};
+    return {name: x.name, sets: (x.done || []).map(function (d) { return d.mode ? {type: 'cardio', sec: d.sec, km: d.km, kmh: d.kmh, kcal: d.kcal, mode: d.mode} : {w: d.w, r: d.r, sec: d.sec || 0}; })};
   }), minutes: s.summary ? s.summary.minutes : 0, hr_avg: s.summary && s.summary.hr_avg, hr_max: s.summary && s.summary.hr_max, prs: (s.summary && s.summary.prs) || []};
 }
 
-window.Cardio = {render: render, hide: hide, logInterval: logInterval, analyze: analyze, card: card, ctx: ctx, fromLive: fromLive,
+window.Cardio = {render: render, hide: hide, logInterval: logInterval, analyze: analyze, grade: grade, card: card, ctx: ctx, fromLive: fromLive,
   kcal: kcal, met: met, labels: labels, setText: setText, mmss: mmss};
 })();

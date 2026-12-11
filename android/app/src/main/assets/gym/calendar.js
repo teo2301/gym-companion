@@ -224,16 +224,44 @@ function render(box, list, opts) {
       tr.onclick = function () { TABLE[key] = false; MONTH[key] = mm; render(box, list, opts); };
     });
     var p = el('p', 'gcnote', 'Streak: ' + st.current + (st.current === 1 ? ' week' : ' weeks') + ' now, best ' + st.best + '. Tap a month to open it.', rootEl);
+    /* phase V: the workout list under the months is searchable (title, exercise names, notes). It lives
+     * here rather than in this file: GymCore.search is the one copy of the rule. Only your own calendar:
+     * a friend's rows carry a title, nothing else. */
+    var find = null;
+    if (opts.editable && window.GymCore && GymCore.search) {
+      find = {box: el('div', 'cfindbox', null, rootEl)};
+      find.input = el('input', 'search cfind', null, find.box);
+      find.input.type = 'search'; find.input.setAttribute('data-calfind', '1');
+      find.input.placeholder = 'Search workouts \u2014 title, exercise or note\u2026';
+      find.input.setAttribute('aria-label', 'Search workouts');
+      find.note = el('p', 'gcnote cfindnote', '', find.box);
+      find.note.style.display = 'none';
+    }
     var dl = el('div', 'ctbl', null, rootEl); dl.style.marginTop = '10px';
     var tb2 = el('table', null, null, dl), hr2 = el('tr', null, null, el('thead', null, null, tb2));
     ['Date', 'Workout', 'Time', 'Volume'].forEach(function (h) { el('th', null, h, hr2); });
     var b2 = el('tbody', null, null, tb2);
-    dates.slice().reverse().forEach(function (ds) {
-      days[ds].forEach(function (w) {
-        var tr = el('tr', null, null, b2);
-        [ds, w.title || 'Workout', w.minutes ? w.minutes + ' min' : '–', w.volume ? Math.round(w.volume).toLocaleString() + ' kg' : '–'].forEach(function (v) { el('td', null, String(v), tr); });
-      });
-    });
+    function line(w) {
+      var tr = el('tr', null, null, b2);
+      [w.date, w.title || 'Workout', w.minutes ? w.minutes + ' min' : '–', w.volume ? Math.round(w.volume).toLocaleString() + ' kg' : '–'].forEach(function (v) { el('td', null, String(v), tr); });
+    }
+    function fill(q) {
+      var text = String(q || '').trim(), found;
+      b2.textContent = '';
+      if (find) find.note.style.display = text ? '' : 'none';
+      if (!text) {
+        dates.slice().reverse().forEach(function (ds) { days[ds].forEach(line); });
+        return;
+      }
+      found = GymCore.search((list || []).filter(function (w) { return w && /^\d{4}-\d{2}-\d{2}$/.test(String(w.date)); }), text);
+      found.forEach(line);
+      if (!find) return;
+      find.note.textContent = !found.length ? 'No workouts match \u201c' + text + '\u201d.'
+        : found.length === 50 ? 'The newest 50 matches are shown.'
+        : found.length + (found.length === 1 ? ' workout matches' : ' workouts match');
+    }
+    if (find) find.input.oninput = function () { fill(this.value); };
+    fill('');
     void p;
   }
 }

@@ -19,3 +19,10 @@ android/REVIEW.md
 data/
 social.env
 server/__pycache__/
+.features_baseline/
+.overnight/
+# internal phase notes (never published)
+/AGENTS.md
+/HANDOFF*.md
+/PLAN_features.md
+/REVIEW_overnight.md

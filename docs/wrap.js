@@ -63,10 +63,10 @@ function insightRow(x, cls) {
 /* "Ready to go up": lifts the coach's own target() would add weight to next time (engine `ready_up`).
  * Ramps (40x12, 50x10, 60x8) show the top set and that every set moves up by the same step. */
 function readyRows(rows) {
-  if (!rows.length) return '<p class="wrnote">Nothing to bump yet. Hit your rep goal at RPE 8.5 or under and a lift shows up here.</p>';
+  if (!rows.length) return '<p class="wrnote">Nothing to bump yet. Hit your rep goal with the effort at Hard or easier and a lift shows up here.</p>';
   var shown = rows.slice(0, 6), anyUnrated = false, html = shown.map(function (x) {
     if (x.rpe == null) anyUnrated = true;
-    var reps = x.reps == null ? '\u2013' : x.reps, rated = x.rpe != null ? 'RPE ' + kg(x.rpe) + ' \u00b7 ' : '';
+    var reps = x.reps == null ? '\u2013' : x.reps, rated = x.rpe != null ? GymCore.effortWord(x.rpe) + ' \u00b7 ' : '';
     var did = x.done_reps == null ? reps : x.done_reps;
     var what = x.ramp ? 'Ramp \u00b7 top set ' + rated + did + ' reps'
       : (x.rpe != null ? rated : 'Not rated \u00b7 ') + did + ' reps done';
@@ -76,7 +76,7 @@ function readyRows(rows) {
       '<span class="v">' + kg(x.from) + ' \u2192 ' + kg(x.to) + ' kg' + up + '</span></div>';
   }).join('');
   if (rows.length > 6) html += '<p class="wrnote">+' + (rows.length - 6) + ' more lifts ready</p>';
-  if (anyUnrated) html += '<p class="wrnote">Rate your sets (RPE) for sharper suggestions.</p>';
+  if (anyUnrated) html += '<p class="wrnote">Rate how hard your sets felt for sharper suggestions.</p>';
   return html;
 }
 function prRows(prs) {
@@ -181,6 +181,14 @@ function draw() {
       tile('Longest streak', D.longest_streak_weeks + '<span style="font-size:13px;color:var(--dim)"> w</span>', 'in a row') +
       tile('Level', D.level.start + ' \u2192 ' + D.level.end, D.level.end > D.level.start ? '\u25b2 improved' : 'steady') +
       '</div></div>';
+    /* Phase O: the year as a full-screen deck. Only offered once the year has 10+ workouts. */
+    if (window.Story && window.Story.ready(D)) {
+      var nCards = window.Story.cards(D).length;
+      html += '<div class="pgcard"><div class="pgch"><h3>Play your year</h3><span class="pgsub" style="margin:0">' +
+        nCards + ' cards</span></div>' +
+        '<p class="pgsub">Your year as full-screen cards. Swipe through them and share any one as a picture.</p>' +
+        '<button class="stlaunch" id="storyLaunch">Play your year \u203a</button></div>';
+    }
   }
 
   body.innerHTML = html;
@@ -190,6 +198,7 @@ function draw() {
   q('wrTab').onclick = function () {
     table = !table; this.textContent = table ? 'Chart' : 'Table'; this.classList.toggle('on', table); buzz(); drawChart();
   };
+  if (q('storyLaunch')) q('storyLaunch').onclick = function () { buzz(); window.Story.open(D, {back: 'wrap'}); };
 
   /* heat map, same colours as the home "This week" map */
   var fills = {}, colour = window.setsColour;

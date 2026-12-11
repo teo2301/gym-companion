@@ -56,7 +56,7 @@ function updateReady() {
   if (document.getElementById('updPill')) return;
   var d = document.createElement('div');
   d.id = 'updPill';
-  d.setAttribute('style', 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));' +
+  d.setAttribute('style', 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h,66px) + 14px + env(safe-area-inset-bottom));' +
     'z-index:85;display:flex;align-items:center;gap:4px;background:var(--volt);color:#0c0e12;border-radius:22px;' +
     'box-shadow:0 8px 24px rgba(0,0,0,.5);font:600 15px system-ui,-apple-system,sans-serif;white-space:nowrap');
   d.innerHTML = '<button data-a="go" style="border:0;background:none;color:inherit;font:inherit;padding:11px 4px 11px 18px">' +

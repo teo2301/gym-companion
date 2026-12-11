@@ -121,10 +121,12 @@ function timeline(box, items, opts) {
 }
 
 /* ---------- calendar entries from Store.workouts() */
-function calList(ws) {
+/* `names` (optional) = {workout id: [exercise names]} so the calendar's Table view can search them. */
+function calList(ws, names) {
   return (ws || []).map(function (w) {
     return {date: w.date_str, title: w.title, minutes: w.duration_min || 0, volume: w.total_volume_kg || 0, sets: w.total_sets || 0,
-      id: w.id, editable: w.editable !== false, start: w.start};
+      id: w.id, editable: w.editable !== false, start: w.start,
+      note: w.note || '', exercises: (names && names[w.id]) || []};
   });
 }
 
@@ -132,15 +134,26 @@ function calList(ws) {
 function ensureScreen() {
   if (q('me')) return;
   var sec = document.createElement('section'); sec.className = 'screen'; sec.id = 'me';
-  sec.innerHTML = '<div class="wrap"><div class="pghead"><button class="pgback" id="meBack" aria-label="Back">‹</button><h1>My profile</h1></div>' +
+  sec.innerHTML = '<div class="wrap"><div class="navhead"><h1>Me</h1>' +
+    '<button class="setbtn navsearch" id="navSearchMe" type="button" aria-label="Search features and workouts">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Search</span></button></div>' +
+    '<div class="metools">' +
+    '<button class="pgopen" id="settingsBtn" type="button"><span>Settings &amp; backup</span></button>' +
+    '<button class="pgopen" id="meHelp" type="button"><span>How to use the app</span></button></div>' +
     '<div id="meHead"></div>' +
-    '<div class="pgcard"><div class="pgch"><h3>Training calendar</h3></div><p class="pgsub">The days you trained. Tap a day to see it, or to log a workout you did then.</p><div id="meCal"></div></div>' +
+    '<div class="pgcard" id="meAchCard" style="display:none"><div class="pgch"><h3>Achievements</h3></div><div id="meAch"></div></div>' +
+    '<div class="pgcard" id="meTrophyCard" style="display:none"><div class="pgch"><h3>Trophy wall</h3></div>' +
+    '<p class="pgsub">Your all-time bests: the heaviest lift, a best estimate for each main lift and your biggest weeks.</p>' +
+    '<button class="pgopen" id="meTrophy"><span>See your trophy wall</span></button></div>' +
+    '<div id="dashSec" style="display:none"><div class="labelrow"><div class="label">Web dashboard</div></div><div id="dashBox"></div></div>' +
+    '<div id="devSec" style="display:none"><div class="labelrow"><div class="label">Other devices</div></div><div id="devBox"></div></div>' +
     '<div class="pgcard"><div class="pgch"><h3>Progress photos</h3></div><p class="pgsub" id="mePhSub"></p>' +
     '<div class="tladd"><label class="pick">＋ Add photo<input type="file" accept="image/*" id="mePhIn"></label>' +
     '<input class="txt" type="date" id="mePhDate" aria-label="Photo date"></div><div id="mePh"></div></div>' +
     '<div class="pgcard" id="meShareCard"><div class="pgch"><h3>Sharing with friends</h3></div><div id="meShare"></div></div></div>';
   var home = q('home'); home.parentNode.insertBefore(sec, home.nextSibling);
-  q('meBack').onclick = function () { if (window.buzz) buzz(); close(); };
+  q('settingsBtn').onclick = function () { if (window.buzz) buzz(); window.settingsSheet(); };
+  q('meHelp').onclick = function () { if (window.buzz) buzz(); window.helpSheet(); };
   q('mePhDate').max = today(); q('mePhDate').value = today();
   q('mePhIn').onchange = function () {
     var f = this.files && this.files[0], input = this; if (!f) return;
@@ -156,26 +169,35 @@ function open() {
   styles(); ensureScreen();
   if (window.Progress && Progress.styles) Progress.styles();
   window.show('me');
-  drawHead(); drawCal(); drawPhotos(); drawShare();
+  drawHead(); drawPhotos(); drawShare(); drawAch(); drawTrophy();
+  if (window.Social) Social.renderHome();     // fills the Web dashboard / Other devices cards in Me
 }
 function visible() { var s = q('me'); return !!(s && s.classList.contains('on')); }
-function refresh() { if (visible()) { drawHead(); drawCal(); } }
+function refresh() { if (visible()) { drawHead(); drawAch(); drawTrophy(); } }
 
 function drawHead() {
   Promise.all([Store.get('socialMe'), Store.get('userName')]).then(function (v) {
     var name = String((v[0] && v[0].name) || v[1] || '').trim(), box = q('meHead'); box.textContent = '';
     var h = el('div', 'mehead', null, box);
+    if (window.GymBg && GymBg.head) GymBg.head(h);       // phase Q: the chosen scene, dimmed behind the name
     el('span', 'ini', (name || '?').split(/\s+/).map(function (w) { return w[0] || ''; }).join('').slice(0, 2).toUpperCase(), h);
     var t = el('div', null, null, h);
     el('b', null, name || 'You', t);
     var o = (window.prog && prog.overall) || null;
     el('small', null, o ? 'LV ' + o.lv + ' · ' + o.tier : 'Your training, photos and sharing', t);
+    el('small', 'mebadge', '', t).id = 'meBadge';       // the achievements badge (achieve.js fills it)
   }).catch(function () {});
 }
-function drawCal() {
-  var box = q('meCal'); if (!box || !Store.workouts) return;
-  Store.workouts().then(function (ws) {
-    GymCal.render(box, calList(ws), {key: 'own', editable: true,
+/* ---------- calendar entries from Store.workouts() */
+/* `box` is wherever the calendar lives now (Progress → Charts). */
+function renderCalendar(box) {
+  if (!box || !Store.workouts) return;
+  /* phase V: the Table view searches the workout's exercise names, so the calendar gets them here
+   * (Store.workouts() carries no exercises; the canonical sessions do). */
+  Promise.all([Store.workouts(), Store.sessions ? Store.sessions() : []]).then(function (v) {
+    var names = {};
+    (v[1] || []).forEach(function (s) { if (s && s.id && s.exercises) names[s.id] = Object.keys(s.exercises); });
+    GymCal.render(box, calList(v[0], names), {key: 'own', editable: true,
       onAdd: function (date) { window.workoutEditor(null, {date: date}); },
       onOpen: function (id) { window.workoutEditor(id); }});
   }).catch(function () { box.innerHTML = '<p class="cempty">Could not load your workouts.</p>'; });
@@ -185,7 +207,7 @@ function drawPhotos() {
   var joined = !!(window.Social && Social.joined());
   q('mePhSub').textContent = joined
     ? 'New photos are Private (only on this phone). Mark one Public and only your friends can see it; switch it back and it is deleted from the friends server.'
-    : 'Photos stay on this phone. Join Friends (home screen) if you want to share some of them with friends.';
+    : 'Photos stay on this phone. Join Friends (the Friends tab) if you want to share some of them with friends.';
   GymPhoto.timeline().then(function (list) {
     timeline(box, list.map(function (p) { return {kind: p.kind, id: p.id, date: p.date, src: p.img, lv: p.lv, pub: p.pub}; }), {
       key: 'own', editable: true, joined: joined,
@@ -223,6 +245,28 @@ function drawShare() {
   el('p', 'mehint', 'Photos are shared one by one (Public / Private above), whatever this switch says.', box);
 }
 
+/* Achievements card (phase D): derived in achieve.js, hidden until at least one is earned.
+ * The badge also sits under the name in the head. Device-only on purpose (it needs every set,
+ * which the server-linked owner mode does not keep on the phone). */
+function drawAch() {
+  var box = q('meAch'), card = q('meAchCard');
+  if (!box || !card) return;
+  if (!(window.Achieve && Achieve.renderProfile)) { card.style.display = 'none'; return; }
+  Achieve.renderProfile(box, card);
+}
+
+/* Trophy wall (phase S): one button, shown only once there is a workout to fill the wall with.
+ * The screen itself is trophy.js; it reads the same engines Progress uses. */
+function drawTrophy() {
+  var card = q('meTrophyCard'), btn = q('meTrophy');
+  if (!card || !btn) return;
+  if (!(window.Trophy && Trophy.has)) { card.style.display = 'none'; return; }
+  btn.onclick = function () { if (window.buzz) buzz(); Trophy.open({back: function () { open(); }}); };
+  Trophy.has().then(function (yes) { card.style.display = yes ? '' : 'none'; }, function () { card.style.display = 'none'; });
+}
+
 window.GymProfile = {open: open, close: close, refresh: refresh, timeline: timeline, calList: calList, enlarge: enlarge,
-  refreshPhotos: function () { if (visible()) drawPhotos(); }};
+  renderCalendar: renderCalendar,
+  refreshPhotos: function () { if (visible()) drawPhotos(); },
+  refreshBg: function () { if (visible()) drawHead(); }};
 })();

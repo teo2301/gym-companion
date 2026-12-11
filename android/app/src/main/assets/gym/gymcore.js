@@ -79,6 +79,8 @@ var FEMALE_RELATED = {'Romanian Deadlift (Barbell)': 'deadlift', 'Bench Press - 
 var FEMALE_BW_MIN = 44, FEMALE_BW_MAX = 100;
 var MALE_KEYS = {bench: 'Bench Press (Barbell)', squat: 'Squat (Barbell)',
   deadlift: 'Deadlift (Barbell)', press: 'Overhead Press (Barbell)'};
+// The four main barbell lifts, in the order the standards use them (phase S: the trophy wall's 1RM tiles).
+var MAIN_LIFTS = [MALE_KEYS.bench, MALE_KEYS.squat, MALE_KEYS.deadlift, MALE_KEYS.press];
 
 var MUSCLE_LIFTS = {
   chest: ['Bench Press (Barbell)', 'Bench Press (Dumbbell)', 'Incline Bench Press (Dumbbell)'],
@@ -190,6 +192,24 @@ var SKIP_TITLES = /cardio/i;
 var REST_COMPOUND = 120, REST_ACCESSORY = 90;
 var FIELDS = ['title', 'start_time', 'end_time', 'description', 'exercise_title', 'superset_id',
   'exercise_notes', 'set_index', 'set_type', 'weight_kg', 'reps', 'distance_km', 'duration_seconds', 'rpe'];
+/* Set tags (phase B). set_type is one of SET_TYPES; every calculation keeps checking only
+ * `=== 'warmup'`, so failure, rest-pause, back-off and drop sets count exactly like normal ones.
+ * Anything unrecognised (an old export, Hevy's own names) becomes 'normal' here, once. */
+var SET_TYPES = ['normal', 'warmup', 'failure', 'restpause', 'backoff', 'drop'];
+var SET_TAG = {warmup: 'W', failure: 'F', restpause: 'RP', backoff: 'B', drop: 'D'};
+function setTag(t) {
+  var s = String(t == null ? '' : t).toLowerCase().replace(/[^a-z]+/g, '');
+  if (s === 'warmup' || s === 'warm') return 'warmup';
+  if (s === 'failure' || s === 'fail') return 'failure';
+  if (s === 'restpause') return 'restpause';
+  if (s === 'backoff' || s === 'backoffset') return 'backoff';
+  if (s === 'drop' || s === 'dropset') return 'drop';
+  return 'normal';
+}
+/* the editor's tap cycle: normal -> warmup -> failure -> rest-pause -> back-off -> drop -> normal */
+function nextSetTag(t) {
+  return SET_TYPES[(SET_TYPES.indexOf(setTag(t)) + 1) % SET_TYPES.length];
+}
 var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 var PUSH = {chest: 1, front_delts: 1, side_delts: 1, triceps: 1};
 var PULL = {lats: 1, upper_back: 1, rear_delts: 1, biceps: 1};
@@ -247,6 +267,8 @@ function weekStart(ms) {
 }
 function setW(x) { return num(has(x, 'weight_kg') ? x.weight_kg : x.w, 0); }
 function setR(x) { return num(has(x, 'reps') ? x.reps : x.r, 0); }
+function setSec(x) { return num(has(x, 'duration_seconds') ? x.duration_seconds : x.sec, 0); }
+function isTimedSet(x) { return !!x && setR(x) <= 0 && setSec(x) > 0 && !isCardioSet(x); }
 function asArray(v) { return Array.isArray(v) ? v : []; }
 
 /* ---------- plan primitives ---------- */
@@ -254,12 +276,91 @@ function asArray(v) { return Array.isArray(v) ? v : []; }
 // Estimated 1RM (Epley), rounded like gym_api._e1rm.
 // rounded like Python's round(x, 1) (half to even), so records and PRs match the server exactly
 function e1rm(w, r) { w = num(w); r = num(r); return w <= 0 || r <= 0 ? 0 : pyRound(w * (1 + r / 30) * 10) / 10; }
+// Exact key for "this weight" in the rep-record maps (0.5 kg steps, so ×1000 is always whole).
+// Written as a string, the same as Python's, so `best.reps` serialises identically for both engines.
+function wkey(w) { return String(Math.round(num(w) * 1000)); }
 
 function step(name) {   // 0.5 kg for every exercise (progression + +/- buttons), owner request 2026-12-08
   return 0.5;
 }
 function goalReps(name) { return COMPOUND.test(String(name || '')) ? 8 : 12; }
 
+// Working weights from a 1RM: rows at 95, 90 ... 50% of `base`, each {pct, kg, reps}. `reps` is the whole number
+// from inverted Epley at that percentage (r = 30*(base/w - 1), the same formula as e1rm()); the weight is then that
+// rep count rounded to step(name), so e1rm(kg, reps) lands back within one step of the base. Whole reps only hit so
+// many weights, so a row can sit a step or two off its exact percentage - that is the "≈" in the card. A tiny base
+// can give two equal weights: the repeat is dropped, so the table always gets lighter.
+function percentTable(base, name) {
+  base = num(base);
+  if (!(base > 0)) return [];
+  var st = num(step(name)) || 0.5, out = [], pct, reps, w;
+  for (pct = 95; pct >= 50; pct -= 5) {
+    reps = Math.max(1, pyRound(30 * (100 / pct - 1)));
+    w = roundTo(base / (1 + reps / 30), st);
+    if (out.length && w >= out[out.length - 1].kg) continue;
+    out.push({pct: pct, kg: w, reps: reps});
+  }
+  return out;
+}
+
+// The 1RM a percentage table is built from: the best session of the last 8 weeks, else the best ever.
+// `sessions` are {date, e1rm} points (as GymCore.history returns them). Returns {kg, date, recent} or null.
+function percentBase(sessions, now) {
+  var cut = dateStr(new Date((now || Date.now()) - 56 * 864e5)), best = null, pts = asArray(sessions), i, v;
+  for (i = 0; i < pts.length; i++) {
+    v = pts[i] ? num(pts[i].e1rm) : 0;
+    if (v > 0 && String(pts[i].date || '') >= cut && (!best || v > best.kg)) best = {kg: v, date: pts[i].date, recent: true};
+  }
+  if (best) return best;
+  for (i = 0; i < pts.length; i++) {
+    v = pts[i] ? num(pts[i].e1rm) : 0;
+    if (v > 0 && (!best || v > best.kg)) best = {kg: v, date: pts[i].date, recent: false};
+  }
+  return best;
+}
+
+/* ---------- the e1RM trend (phase L) ----------
+ * One least-squares fit of an exercise's estimated 1RM over its last 8 sessions, shared by the Progress
+ * projection and the lift goals so the two can never disagree. `pts` is the exercise history as
+ * GymCore.history returns it ({date, e1rm}, oldest first). Returns null with fewer than 4 usable sessions.
+ * `perDay` is kg per day from the first fitted session (`from` is kg on that day), `today` counts days from
+ * it, `gap` is days since the last fitted session and `fitNow` is where the line sits today. */
+function e1rmFit(pts, now) {
+  var P = asArray(pts).filter(function (p) { return p && num(p.e1rm) > 0; }).slice(-8);
+  if (P.length < 4) return null;
+  now = now || Date.now();
+  var t0 = new Date(P[0].date + 'T12:00:00').getTime(), n = P.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
+  var X = P.map(function (p) { return (new Date(p.date + 'T12:00:00').getTime() - t0) / 864e5; });
+  P.forEach(function (p, i) { sx += X[i]; sy += p.e1rm; sxx += X[i] * X[i]; sxy += X[i] * p.e1rm; });
+  var den = n * sxx - sx * sx; if (!den) return null;
+  var b = (n * sxy - sx * sy) / den, a = (sy - b * sx) / n;     // kg per day, kg at the first session
+  var today = (now - t0) / 864e5;
+  return {perDay: b, from: a, t0: t0, today: today, fitNow: a + b * today,
+    best: Math.max.apply(null, P.map(function (p) { return p.e1rm; })),
+    gap: today - X[n - 1], perMonth: Math.round(10 * b * 30.44) / 10};
+}
+
+/* The Progress projection: where the trend reaches the next strength level (or 3 months out), or null when
+ * there is nothing worth promising (fewer than 4 sessions, a flat or falling line, no recent session, or a
+ * target the person has already beaten). `levels` = [{level, kg}] from the standards. */
+function projection(pts, levels, now) {
+  now = now || Date.now();
+  var F = e1rmFit(pts, now);
+  if (!F || !(F.perDay > 0) || F.gap > 120) return null;        // falling/flat, or no recent sessions
+  var fitNow = F.fitNow, best = F.best;
+  var next = (levels || []).filter(function (l) { return l.kg > Math.max(fitNow, best); })[0], days, target, level = null;
+  if (next && (next.kg - fitNow) / F.perDay <= 365) { target = next.kg; level = next.level; days = (next.kg - fitNow) / F.perDay; }
+  else { days = 91; target = Math.round(2 * (fitNow + F.perDay * days)) / 2; }
+  if (target <= best) return null;                              // nothing new to promise
+  return {perMonth: F.perMonth, target: target, level: level, date: new Date(now + Math.ceil(days) * 864e5)};
+}
+
+// Effort words for an RPE (1-10), on the same 1-5 scale the phone and watch pick from (Easy = 6 ... Max = 10); the
+// cut-offs follow the coach rules below (6 = easy, 8.5 = still adds weight, 9 = tough). As gym_api._effort_word.
+var EFFORT_WORDS = ['Easy', 'Moderate', 'Hard', 'Very hard', 'Max'];
+function effortLevel(rpe) { return rpe <= 6 ? 1 : rpe <= 7.5 ? 2 : rpe <= 8.5 ? 3 : rpe <= 9.5 ? 4 : 5; }
+function effortWord(rpe) { return EFFORT_WORDS[effortLevel(rpe) - 1]; }
+function feltWords(rpe) { return effortLevel(rpe) === 5 ? 'All-out' : 'Felt ' + effortWord(rpe).toLowerCase(); }
 // Average effort rating (RPE 1-10) of the rated sets, to the nearest 0.5; null when nothing was rated (as gym_api._rpe_of).
 function rpeOf(sets) {
   var vals = [];
@@ -288,6 +389,16 @@ function target(name, lastSets, stepSize) {
   if (!work.length) { out = []; why = ''; return fin(); }
   var top = 0, i;
   for (i = 0; i < work.length; i++) top = Math.max(top, setW(work[i]));
+  // timed holds: add five seconds (ten once the hold is a minute or more) to every set
+  if (isTimed(name) || work.some(isTimedSet)) {
+    var secs = work.map(setSec).filter(function (v) { return v > 0; });
+    if (secs.length) {
+      var inc = Math.max.apply(null, secs) >= 60 ? 10 : 5;
+      out = work.map(function (s) { return {w: 0, r: 0, sec: Math.min(600, (setSec(s) || Math.max.apply(null, secs)) + inc)}; });
+      why = '+' + inc + ' s each set';
+      return fin();
+    }
+  }
   if (top <= 0) {
     out = work.map(function (s) { return {w: 0, r: setR(s) + 1}; });
     why = '+1 rep each set';
@@ -308,7 +419,7 @@ function target(name, lastSets, stepSize) {
   var goal = ramp ? low : goalReps(name);
   var atTop = work.filter(function (s) { return setW(s) === top; });
   var step = num(stepSize);
-  var rpe = rpeOf(atTop), felt = rpe === null ? '' : 'RPE ' + fmtKg(rpe) + ' · ';
+  var rpe = rpeOf(atTop), felt = rpe === null ? '' : feltWords(rpe) + ' · ';
   var hit = atTop.every(function (s) { return setR(s) >= goal; });
   var minR = Math.min.apply(null, atTop.map(setR));
   function others(s) { return {w: setW(s), r: setR(s)}; }
@@ -324,10 +435,10 @@ function target(name, lastSets, stepSize) {
     var inc = rpe !== null && rpe <= 6 ? step * 2 : step, reps = Math.max(low, minR - repDrop(top, inc));
     if (ramp) {                                              // keep the shape: every set +inc, same reps
       out = work.map(function (s) { return {w: r2(setW(s) + inc), r: setR(s)}; });
-      why = felt + (rpe !== null && rpe <= 6 ? 'felt easy · ' : '') + 'ramp · add ' + fmtKg(inc) + ' kg to every set';
+      why = felt + 'ramp · add ' + fmtKg(inc) + ' kg to every set';
     } else {
       out = work.map(function (s) { return setW(s) === top ? {w: r2(top + inc), r: reps} : others(s); });
-      why = felt + (rpe !== null && rpe <= 6 ? 'felt easy · ' : '') + 'add ' + fmtKg(inc) + ' kg';
+      why = felt + 'add ' + fmtKg(inc) + ' kg';
     }
   } else if (hit) {
     if (ramp) {                                              // tough: run the same ramp again to own it
@@ -383,6 +494,64 @@ function coachTip(ex, setIndex, rpe) {
   return null;
 }
 
+/* ---------- next-time plan (phase N) ---------- */
+/* Which planned set is next after `done` logged sets. The live workout picks its draft from here and
+ * the Next time list (nextplan.js) uses the same function, so there is one copy of the pick.
+ * `ex` is a live/plan exercise: {target:[{w,r}], done:[...]}. */
+function planSet(ex) {
+  var t = asArray(ex && ex.target), d = asArray(ex && ex.done), n = d.length;
+  if (t.length) return t[Math.min(n, t.length - 1)];
+  if (n) return d[n - 1];
+  return {w: 20, r: 10};
+}
+
+/* The coach's decision for the NEXT session with this exercise, read from the one rule book:
+ * target() (the same call the wrap-up's `ready_up` and buildPlan's plan use; never reimplemented).
+ * Returns {name, kind, text, w, r, from, reps, ramp, why, sets} or null when there is nothing to plan from.
+ * kind: 'up' (+X kg), 'reps' (same weight, +N reps), 'down' (drop to X kg) or 'hold' (same again). */
+function plannedNext(name, lastSets, stepSize) {
+  var work = workSets(asArray(lastSets));
+  if (!work.length) return null;
+  var tg = asArray(target(name, work, stepSize == null ? step(name) : stepSize));
+  if (!tg.length) return null;
+  if (isTimed(name) || work.some(isTimedSet)) {
+    var topS = null, planS = null, q;
+    for (q = 0; q < work.length; q++) { x = setSec(work[q]); if (x > 0) topS = topS === null ? x : Math.max(topS, x); }
+    for (q = 0; q < tg.length; q++) { x = num(tg[q].sec); if (x > 0) planS = planS === null ? x : Math.max(planS, x); }
+    var rising = planS !== null && topS !== null && planS > topS;
+    return {name: name, kind: rising ? 'up' : 'hold',
+      text: rising ? '+' + (planS - topS) + ' s' : 'same again',
+      w: 0, r: 0, sec: planS, from: 0, reps: 0, timed: true, ramp: false, why: tg.why || '',
+      sets: tg.map(function (s) { return {w: 0, r: 0, sec: num(s.sec)}; })};
+  }
+  var topW = 0, topR = null, planW = 0, planR = null, i, x;
+  for (i = 0; i < work.length; i++) topW = Math.max(topW, setW(work[i]));
+  for (i = 0; i < work.length; i++) {
+    x = work[i];
+    if (setW(x) === topW) topR = topR === null ? setR(x) : Math.min(topR, setR(x));
+  }
+  for (i = 0; i < tg.length; i++) planW = Math.max(planW, num(tg[i].w));
+  for (i = 0; i < tg.length; i++) {
+    x = tg[i];
+    if (num(x.w) === planW) planR = planR === null ? num(x.r) : Math.min(planR, num(x.r));
+  }
+  var kind, text, diff;
+  if (planW > topW + 1e-9) {
+    kind = 'up'; diff = r2(planW - topW);
+    text = '+' + fmtKg(diff) + ' kg' + (tg.ramp ? ' on every set' : '');
+  } else if (planW < topW - 1e-9) {
+    kind = 'down'; text = 'drop to ' + fmtKg(planW) + ' kg';
+  } else if (planR !== null && topR !== null && planR > topR) {
+    kind = 'reps'; diff = planR - topR;
+    text = 'same weight, +' + diff + (diff === 1 ? ' rep' : ' reps');
+  } else {
+    kind = 'hold'; text = 'same again';
+  }
+  return {name: name, kind: kind, text: text, w: r2(planW), r: planR, from: r2(topW), reps: topR,
+    ramp: !!tg.ramp, why: tg.why || '',
+    sets: tg.map(function (s) { return {w: num(s.w), r: num(s.r)}; })};
+}
+
 // Python's round() is round-half-to-even (8.5 -> 8); match it so warm-ups equal the server's.
 function pyRound(v) {
   var f = Math.floor(v);
@@ -432,17 +601,29 @@ function customMap(custom) {
 }
 // Preset exercise library (exercises.json), loaded by the store. Checked after EXACT and before the
 // keyword RULES, same order as gym_muscles.muscles_for.
-var PRESETS = {}, PRESET_NAMES = [], CARDIO = {};
+var PRESETS = {}, PRESET_NAMES = [], CARDIO = {}, TIMED = {};
 function isCardio(name) { return has(CARDIO, name); }
+// Timed holds (plank, side plank): logged in seconds, never as weight x reps.
+var TIMED_RE = /\bplank\b|wall ?sit|dead ?hang|hollow ?hold|isometric/i;
+function isTimed(name) { return has(TIMED, String(name || '')) || TIMED_RE.test(String(name || '')); }
 function setPresets(list) {
-  PRESETS = {}; PRESET_NAMES = []; CARDIO = {};
+  PRESETS = {}; PRESET_NAMES = []; CARDIO = {}; TIMED = {};
   asArray(list).forEach(function (x) {
     if (!x || !x.name || !asArray(x.primary).length) return;
     PRESETS[x.name] = {primary: asArray(x.primary).slice(), secondary: asArray(x.secondary).slice(), equipment: x.equipment || ''};
     if (x.cardio) CARDIO[x.name] = 1;
+    if (x.timed) TIMED[x.name] = 1;
     PRESET_NAMES.push(x.name);
   });
   return PRESET_NAMES.length;
+}
+/* Full preset library for the Focus card: name, equipment and muscles (cardio flagged). */
+function exerciseDb() {
+  return PRESET_NAMES.map(function (n) {
+    var p = PRESETS[n];
+    return {name: n, primary: p.primary.slice(), secondary: p.secondary.slice(),
+      equipment: p.equipment || '', cardio: !!CARDIO[n]};
+  });
 }
 function musclesFor(name, custom) {
   var cm = customMap(custom)[name];
@@ -520,7 +701,7 @@ function rateLift(name, e1rmKg, bw, sex) {
   var loaded = has(BODYWEIGHT_LOADED, name);
   var th = standardsFor(name, w, sex);
   if (!th) return null;
-  var total = loaded ? e + w : e, ratio = total / w, idx = -1, i;
+  var total = loaded ? e + w : e, ratio = bwRatio(name, e, w), idx = -1, i;
   for (i = 0; i < th.length; i++) if (ratio >= th[i]) idx = i;
   var nextLevel = idx + 1 < th.length ? LEVELS[idx + 1] : null;
   var floor = idx >= 0 ? th[idx] : 0;
@@ -536,6 +717,98 @@ function rateLift(name, e1rmKg, bw, sex) {
   return out;
 }
 function score(r) { return r.level_index >= 0 ? r.level_index + r.progress_in_level : r.progress_in_level - 1; }
+
+/* ---------- strength per kg bodyweight (phase T) ---------- */
+
+/* The ratio the strength standards rate against: a bodyweight-loaded lift counts the added plate plus the
+ * lifter, every other lift counts on its own. One copy — rateLift and the per-bodyweight chart both read it. */
+function bwRatio(name, e1rmKg, bwKg) {
+  var e = num(e1rmKg), w = num(bwKg);
+  if (!(e > 0) || !(w > 0)) return null;
+  return (has(BODYWEIGHT_LOADED, name) ? e + w : e) / w;
+}
+/* The latest weigh-in on the log (the fallback bodyweight when no weigh-in sits near a session). */
+function latestWeighIn(log) {
+  var best = null, L = asArray(log), i, x;
+  for (i = 0; i < L.length; i++) {
+    x = L[i];
+    if (!x || !x.date || !(num(x.kg) > 0)) continue;
+    if (!best || String(x.date) > best.date) best = {kg: num(x.kg), date: String(x.date)};
+  }
+  return best;
+}
+/* The weigh-in nearest `date` within `days` days (a tie goes to the earlier one), else null. */
+function weighInNear(log, date, days) {
+  var t = date ? new Date(String(date) + 'T12:00:00').getTime() : NaN;
+  if (!isFinite(t)) return null;
+  var L = asArray(log), limit = (days == null ? 14 : num(days)) * 86400000;
+  var best = null, gap = Infinity, i, x, g;
+  for (i = 0; i < L.length; i++) {
+    x = L[i];
+    if (!x || !x.date || !(num(x.kg) > 0)) continue;
+    g = Math.abs(new Date(String(x.date) + 'T12:00:00').getTime() - t);
+    if (!isFinite(g)) continue;
+    if (g < gap || (g === gap && best && String(x.date) < best.date)) { best = {kg: num(x.kg), date: String(x.date)}; gap = g; }
+  }
+  if (!best || gap > limit) return null;
+  best.days = Math.round(gap / 86400000);
+  return best;
+}
+/* The e1RM chart's "÷ bodyweight" series: one point per session, divided by the bodyweight written
+ * nearest that session (within `days`). A session with no weigh-in nearby uses the current weight and is
+ * marked approx. Bodyweight-loaded lifts use bwRatio, so the points line up with the standards' ratios. */
+function perBodyweight(series, weighIns, opts) {
+  opts = opts || {};
+  var days = opts.days == null ? 14 : num(opts.days), cur = num(opts.bodyweight);
+  var last = latestWeighIn(weighIns), fallback = cur > 0 ? cur : (last ? last.kg : 0), out = [];
+  asArray(series).forEach(function (s) {
+    if (!s || !s.date || !(num(s.e1rm) > 0)) return;
+    var n = weighInNear(weighIns, s.date, days), bw = n ? n.kg : fallback;
+    var ratio = bwRatio(opts.name, s.e1rm, bw);
+    if (ratio == null) return;
+    out.push({date: s.date, e1rm: num(s.e1rm), bw: bw, ratio: r2(ratio), approx: !n,
+      bwDate: n ? n.date : null, pr: !!s.pr});
+  });
+  return out;
+}
+/* The Strength card's one line: the lift that best represents the person (a main lift first, then the
+ * highest-rated muscle), its e1RM ÷ bodyweight, and the same lift about `weeks` ago when there is history
+ * for it. Reuses bwRatio (the standards' own ratio) — no new formula, nothing stored. */
+function bwStrength(levels, sessions, weighIns, opts) {
+  opts = opts || {};
+  var now = opts.now == null ? Date.now() : num(opts.now), cur = num(opts.bodyweight);
+  var mains = {}, pick = null, m, x, c;
+  MAIN_LIFTS.forEach(function (n) { mains[n] = 1; });
+  for (m in (levels || {})) {
+    if (!has(levels, m)) continue;
+    x = levels[m];
+    if (!x || !x.lift || !(num(x.e1rm) > 0)) continue;
+    c = {lift: x.lift, level: x.level, e1rm: num(x.e1rm), date: x.date || null,
+      score: num(x.score), main: has(mains, x.lift) ? 1 : 0};
+    if (!pick || c.main > pick.main || (c.main === pick.main && c.score > pick.score)) pick = c;
+  }
+  if (!pick) return null;
+  var last = latestWeighIn(weighIns), noBw = !(cur > 0);
+  var bw = noBw ? (last ? last.kg : 0) : cur, ratio = bwRatio(pick.lift, pick.e1rm, bw);
+  if (ratio == null) return null;
+  var out = {lift: pick.lift, level: pick.level, e1rm: pick.e1rm, date: pick.date, bw: bw,
+    ratio: r2(ratio), loaded: has(BODYWEIGHT_LOADED, pick.lift), approx: noBw, then: null};
+  var weeks = opts.weeks == null ? 12 : num(opts.weeks);
+  var span = (opts.span == null ? 4 : num(opts.span)) * 7 * 86400000;   // 4 weeks of sessions around the 12-week mark
+  var hist = exerciseHistory(pick.lift, {sessions: sessions || []}).sessions;
+  if (weeks > 0 && hist.length > 1) {
+    var ref = dateStr(new Date(now - weeks * 7 * 86400000)), from = dateStr(new Date(now - weeks * 7 * 86400000 - span));
+    var i, best = null;
+    for (i = 0; i < hist.length; i++)
+      if (hist[i].date <= ref && hist[i].date >= from && (!best || hist[i].e1rm > best.e1rm)) best = hist[i];
+    if (best) {
+      var n = weighInNear(weighIns, best.date, 14), bwThen = n ? n.kg : bw;
+      var rThen = bwRatio(pick.lift, best.e1rm, bwThen);
+      if (rThen != null) out.then = {ratio: r2(rThen), date: best.date, e1rm: best.e1rm, bw: bwThen, approx: !n};
+    }
+  }
+  return out;
+}
 
 function bestEntry(v) {
   if (Array.isArray(v)) return {e: num(v[0]), w: num(v[1]), r: num(v[2]), date: v[3] || '0000-01-01'};
@@ -619,9 +892,14 @@ function overall(levels) {
 }
 
 /* ---------- Progress screen data (mirrors gym_api.stats) */
+// Effort rating (RPE 1-10) of one set, or null when it wasn't rated (as gym_api._set_rpe).
+function setRpe(x) {
+  var v = x && x.rpe != null && x.rpe !== '' ? Number(x.rpe) : NaN;
+  return isFinite(v) && v >= 1 && v <= 10 ? v : null;
+}
 function stats(sessions, bodyweights) {
   sessions = normalizeSessions(sessions);
-  var workouts = [], ex = {}, order = [], prs = [], i, name;
+  var workouts = [], ex = {}, order = [], prs = [], repBest = {}, i, name;
   for (i = 0; i < sessions.length; i++) {
     var s = sessions[i];
     if (SKIP_TITLES.test(s.title)) continue;
@@ -631,21 +909,41 @@ function stats(sessions, bodyweights) {
       var ss = s.exercises[name];
       if (!ss || !ss.length || !isStrength(ss)) continue;
       var work = workSets(ss), v = 0, top = null, topE = -1, heavy = 0, j, x, e;
+      var rb = repBest[name] || (repBest[name] = {}), thisW = {}, thisWk = [];
       for (j = 0; j < work.length; j++) {
         x = work[j]; sets++; reps += setR(x); v += setW(x) * setR(x);
         e = e1rm(setW(x), setR(x));
         if (top === null || e > topE || (e === topE && setW(x) > setW(top))) { top = x; topE = e; }
         if (setW(x) > heavy) heavy = setW(x);
+        // rep record: the best rep count at exactly this weight in this workout (one event per weight per workout)
+        var wk = wkey(setW(x)), wr = setR(x);
+        if (num(setW(x)) > 0 && wr > 0) {
+          if (!has(thisW, wk)) { thisW[wk] = {w: setW(x), r: wr, x: x}; thisWk.push(wk); }
+          else if (wr > thisW[wk].r) { thisW[wk] = {w: setW(x), r: wr, x: x}; }
+        }
       }
       vol += v;
       var r = ex[name];
       if (!r) { r = ex[name] = {name: name, sessions: 0, first_date: s.date_str, last_date: null, best_e1rm: 0, best_e1rm_date: null,
         heaviest: 0, heaviest_date: null, best_volume: 0, total_reps: 0, total_volume: 0}; order.push(name); }
-      if (r.sessions && topE > r.best_e1rm && r.best_e1rm > 0)
-        prs.push({date: s.date_str, ex: name, kind: 'e1rm', w: setW(top), r: setR(top), e1rm: topE});
+      var isE = r.sessions && topE > r.best_e1rm && r.best_e1rm > 0;
+      if (isE)
+        prs.push({date: s.date_str, ex: name, kind: 'e1rm', w: setW(top), r: setR(top), e1rm: topE, rpe: setRpe(top)});
+      var isW = false, hs = null;
       if (r.sessions && heavy > r.heaviest && r.heaviest > 0) {
-        var hr = 0; for (j = 0; j < work.length; j++) if (setW(work[j]) === heavy) hr = Math.max(hr, setR(work[j]));
-        prs.push({date: s.date_str, ex: name, kind: 'weight', w: heavy, r: hr, e1rm: topE});
+        isW = true;
+        var hr = 0;
+        hs = null;
+        for (j = 0; j < work.length; j++) if (setW(work[j]) === heavy && (hs === null || setR(work[j]) > hr)) { hr = setR(work[j]); hs = work[j]; }
+        prs.push({date: s.date_str, ex: name, kind: 'weight', w: heavy, r: hr, e1rm: topE, rpe: setRpe(hs)});
+      }
+      // rep records (phase M): more reps than ever at a weight that was lifted in an earlier workout.
+      // The set that just earned the e1RM / heaviest record keeps that one kind, like the live markPr's priority.
+      for (j = 0; j < thisWk.length; j++) {
+        var kw = thisWk[j], cw = thisW[kw], was = rb[kw];
+        if (was != null && cw.r > num(was) && !(isE && cw.x === top) && !(isW && cw.x === hs))
+          prs.push({date: s.date_str, ex: name, kind: 'reps', w: cw.w, r: cw.r, e1rm: e1rm(cw.w, cw.r), rpe: setRpe(cw.x)});
+        rb[kw] = Math.max(was == null ? 0 : num(was), cw.r);
       }
       if (topE > r.best_e1rm) { r.best_e1rm = topE; r.best_e1rm_date = s.date_str; }
       if (heavy > r.heaviest) { r.heaviest = heavy; r.heaviest_date = s.date_str; }
@@ -665,16 +963,17 @@ function stats(sessions, bodyweights) {
 /* ---------- session normalisation (live CSV shapes -> one shape) ---------- */
 
 // warmList = the planned warm-up sets that warmDone indexes into (live sessions); as gym_api._write_csv
-function canonSets(raw, warmDone, warmList) {
+function canonSets(raw, warmDone, warmList, name) {
   var out = [], i, x;
   for (i = 0; i < asArray(raw).length; i++) {
     x = raw[i];
-    var cs = {weight_kg: setW(x), reps: setR(x), set_type: x.set_type || 'normal',
+    var cs = {weight_kg: setW(x), reps: setR(x), set_type: setTag(x.set_type),
       distance_km: num(has(x, 'distance_km') ? x.distance_km : x.km),
       set_index: has(x, 'set_index') ? num(x.set_index) : i,
       duration_seconds: num(has(x, 'duration_seconds') ? x.duration_seconds : x.sec), rpe: has(x, 'rpe') ? x.rpe : null,
       t: x.t || null, pr: x.pr || null};
     if (isCardioSet(x)) { cs.mode = x.mode; cs.kmh = num(x.kmh); cs.kcal = num(x.kcal); }
+    if (name && isTimed(name)) cs.timed = 1;
     out.push(cs);
   }
   var wd = asArray(warmDone).slice().sort(function (a, b) { return a - b; });
@@ -696,12 +995,12 @@ function normalizeSession(s) {
     for (var i = 0; i < s.exercises.length; i++) {
       var e = s.exercises[i];
       if (!e || !e.name) continue;
-      ex[e.name] = canonSets(e.done || [], e.warm_done || [], e.warmup || []);
+      ex[e.name] = canonSets(e.done || [], e.warm_done || [], e.warmup || [], e.name);
     }
   } else {
     for (name in (s.exercises || {})) {
       if (!has(s.exercises, name)) continue;
-      ex[name] = canonSets(s.exercises[name]);
+      ex[name] = canonSets(s.exercises[name], null, null, name);
     }
   }
   var totalSets = 0, volume = 0;
@@ -725,15 +1024,140 @@ function normalizeSessions(sessions) {
     .sort(function (a, b) { return a.start - b.start; });
 }
 function isStrength(sets) {
-  var i;
-  for (i = 0; i < sets.length; i++) if (setR(sets[i]) > 0) break;
-  if (i === sets.length) return false;
-  for (i = 0; i < sets.length; i++) if (num(sets[i].distance_km) > 0) return false;
-  return true;
+  var i, work = false;
+  for (i = 0; i < sets.length; i++) {
+    if (isCardioSet(sets[i]) || num(sets[i].distance_km) > 0) return false;
+    if (setR(sets[i]) > 0) work = true;
+    else if (sets[i].timed && setSec(sets[i]) > 0) work = true;   // a timed hold (marked by canonSets)
+  }
+  return work;
 }
 function workSets(sets) {
   var w = sets.filter(function (s) { return s.set_type !== 'warmup'; });
   return w.length ? w : sets;
+}
+
+/* ---------- workout history search (phase V) ----------
+ * The one copy of "find a workout": Recent workouts -> See all and the calendar's Table view both
+ * ask this. A plain case-insensitive substring match on the workout title, its notes and every
+ * exercise name (the canonical session map, a list of names, or an editor's [{name}] rows).
+ * search(items, q, opts) returns copies of the matching items newest first, at most `max` (50 by
+ * default); each copy carries `hit` = {field: 'title'|'exercise'|'notes', text} so a list can say
+ * why it matched. An empty query matches nothing. Nothing is stored, sorted or recomputed.
+ */
+function searchText(v) {
+  return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
+}
+function searchNames(s) {
+  var ex = s && s.exercises, out = [], i, n;
+  if (Array.isArray(ex)) {
+    for (i = 0; i < ex.length; i++) {
+      var e = ex[i];
+      if (typeof e === 'string') { if (e) out.push(e); }
+      else if (e && e.name) out.push(String(e.name));
+    }
+  } else if (ex && typeof ex === 'object') {
+    for (n in ex) if (has(ex, n) && n) out.push(String(n));
+  }
+  return out;
+}
+function searchStart(s) {
+  var x = num(s && s.start);
+  if (!x) {
+    var d = s && (s.date || s.date_str);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(d))) x = new Date(String(d) + 'T12:00:00').getTime() || 0;
+  }
+  return x;
+}
+function search(items, q, opts) {
+  opts = opts || {};
+  var max = opts.max == null ? 50 : Math.max(0, Math.round(num(opts.max)));
+  var needle = searchText(q), out = [];
+  if (!needle || !max) return out;
+  asArray(items).forEach(function (s) {
+    if (!s) return;
+    var hit = null, title = String(s.title || '');
+    if (searchText(title).indexOf(needle) >= 0) hit = {field: 'title', text: title};
+    if (!hit) {
+      var names = searchNames(s);
+      for (var i = 0; i < names.length && !hit; i++) {
+        if (searchText(names[i]).indexOf(needle) >= 0) hit = {field: 'exercise', text: names[i]};
+      }
+    }
+    if (!hit && s.note && searchText(s.note).indexOf(needle) >= 0) hit = {field: 'notes', text: String(s.note)};
+    if (!hit) return;
+    var copy = {}, k;
+    for (k in s) if (has(s, k)) copy[k] = s[k];
+    copy.hit = hit;
+    out.push(copy);
+  });
+  out.sort(function (a, b) { return searchStart(b) - searchStart(a); });
+  return out.slice(0, max);
+}
+
+/* ---------- week streaks (phase S) -----------------------------------------
+ * The trophy wall shows the longest run of weeks with any work, and the achievements read the same
+ * weeks, so the rule lives here once. `weekTrained` = that week has a muscle with sets logged;
+ * `longestStreak(weeks)` returns {weeks, from, to} with the first and last week keys of the best run. */
+function weekTrained(week) {
+  var s = (week && week.sets) || {}, k;
+  for (k in s) if (has(s, k) && num(s[k]) > 0) return true;
+  return false;
+}
+function longestStreak(weeks) {
+  var best = {weeks: 0, from: null, to: null}, run = 0, start = null, i, w, list = asArray(weeks);
+  for (i = 0; i < list.length; i++) {
+    w = list[i];
+    if (weekTrained(w)) {
+      if (!run) start = w.week;
+      run++;
+      if (run > best.weeks) best = {weeks: run, from: start, to: w.week};
+    } else run = 0;
+  }
+  return best;
+}
+
+/* ---------- workout ratings (phase R) ---------------------------------------
+ * A session you enjoyed: one small map {<start_time>: 1-5}. It is keyed by the workout's start time,
+ * so an edit that keeps the start keeps the rating and a deleted workout takes it with it.
+ * Device-local: never written into the Hevy CSV, never in the friends snapshot. */
+function ratingKey(start) { var v = Math.round(num(start)); return v > 0 ? String(v) : ''; }
+function cleanRatings(raw) {
+  var out = {}, src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  Object.keys(src).forEach(function (k) {
+    var ks = ratingKey(k), v = Math.round(num(src[k]));
+    if (ks && v >= 1 && v <= 5) out[ks] = v;
+  });
+  return out;
+}
+function ratingOf(ratings, start) {
+  var k = ratingKey(start), v = ratings && typeof ratings === 'object' ? Math.round(num(ratings[k])) : 0;
+  return v >= 1 && v <= 5 ? v : 0;
+}
+/* Pure: returns a NEW map with the rating set (stars 0/null removes it). */
+function setRating(ratings, start, stars) {
+  var out = cleanRatings(ratings), k = ratingKey(start), v = Math.round(num(stars));
+  if (!k) return out;
+  if (v >= 1 && v <= 5) out[k] = v; else delete out[k];
+  return out;
+}
+/* The rated sessions in [from, to] (local date strings; either may be omitted), newest first.
+ * Unrated sessions are left out, so an average is never dragged down by "not rated". */
+function ratedSessions(sessions, ratings, from, to) {
+  sessions = normalizeSessions(sessions);
+  var out = [], i;
+  for (i = 0; i < sessions.length; i++) {
+    var s = sessions[i], v = ratingOf(ratings, s.start);
+    if (!v || (from && s.date_str < from) || (to && s.date_str > to)) continue;
+    out.push({start: s.start, date: s.date_str, title: s.title, stars: v});
+  }
+  return out.sort(function (a, b) { return b.start - a.start; });
+}
+function ratingAvg(list) {
+  var t = 0, i;
+  list = asArray(list);
+  for (i = 0; i < list.length; i++) t += num(list[i].stars);
+  return list.length ? t / list.length : null;
 }
 
 function bodyWeek(sessions, days, custom) {
@@ -860,6 +1284,219 @@ function progress(opts) {
     benchmarks: {sex: sex || 'unisex', source: sex === 'female' ? 'ExRx women 18-39 (estimate)' : 'men\'s 18-39 bodyweight table (estimate)'}};
 }
 
+/* ---------- effort trend per lift (phase U) ----------
+ * "The same weight feels easier". One rule for the exercise sheet and the wrap-up:
+ * effortSets(sessions, name) gives a lift's rated work sets (warm-ups and unrated sets out, as
+ * GymCore.history's `sets` carry them too); effortTrend(rows, opts) compares each weight rated in
+ * the window with the latest time that same weight (within one 0.5 kg step) was rated at least
+ * four weeks earlier. One row per weight, newest first, and only when the effort word changed, so a
+ * row always reads something like "Hard in Oct -> Moderate now".
+ * opts = {step, now, from, to, days (28), max (3)}
+ * Returns [{w, reps, from:{date, x, rpe, word, month}, to:{...}, easier, harder, days}].
+ */
+function effortSets(sessions, name) {
+  var all = normalizeSessions(sessions), out = [], i, j, ws, rpe;
+  for (i = 0; i < all.length; i++) {
+    ws = all[i].exercises[name];
+    if (!ws || !isStrength(ws)) continue;
+    ws = workSets(ws);
+    for (j = 0; j < ws.length; j++) {
+      rpe = setRpe(ws[j]);
+      if (rpe === null || setW(ws[j]) <= 0 || setR(ws[j]) <= 0) continue;
+      out.push({date: all[i].date_str, x: all[i].start, w: setW(ws[j]), r: setR(ws[j]), rpe: rpe});
+    }
+  }
+  return out;
+}
+function effortTrend(rows, opts) {
+  opts = opts || {};
+  var stepKg = num(opts.step) > 0 ? num(opts.step) : 0.5;
+  var gap = num(opts.days) > 0 ? num(opts.days) : 28;
+  var now = opts.now == null ? Date.now() : num(opts.now);
+  var from = opts.from == null ? 0 : num(opts.from);
+  var to = opts.to == null ? now : num(opts.to);
+  var max = opts.max == null ? 3 : Math.max(0, Math.round(num(opts.max)));
+  var DAY = 86400000, i, j, o, key, seen = {}, out = [];
+  var all = asArray(rows).map(function (r) {
+    var x = r && r.x != null ? num(r.x) : (r && r.date ? new Date(String(r.date) + 'T12:00:00').getTime() : NaN);
+    return {x: x, date: r && r.date, w: num(r.w), r: Math.round(num(r.r)), rpe: setRpe(r)};
+  }).filter(function (r) { return r.x > 0 && r.w > 0 && r.rpe !== null; })
+    .sort(function (a, b) { return a.x - b.x; });
+  /* one observation per session and weight: the average effort there, and the most reps */
+  var obs = [], byKey = {}, a;
+  for (i = 0; i < all.length; i++) {
+    o = all[i];
+    key = (o.date || dateStr(new Date(o.x))) + '|' + Math.round(o.w / stepKg);
+    a = byKey[key];
+    if (!a) { a = byKey[key] = {x: o.x, date: o.date || dateStr(new Date(o.x)), w: o.w, reps: 0, sum: 0, n: 0}; obs.push(a); }
+    a.sum += o.rpe; a.n++; if (o.r > a.reps) a.reps = o.r; if (o.w > a.w) a.w = o.w;
+  }
+  obs.forEach(function (v) { v.rpe = pyRound(v.sum / v.n * 2) / 2; });
+  /* newest rated weight first; "then" = the latest rating of that weight 4+ weeks before it */
+  for (i = obs.length - 1; i >= 0; i--) {
+    a = obs[i];
+    if (a.x < from || a.x > to) continue;
+    key = Math.round(a.w / stepKg);
+    if (has(seen, key)) continue;
+    seen[key] = 1;
+    var then = null;
+    for (j = 0; j < obs.length; j++) {
+      o = obs[j];
+      if (o.x > a.x - gap * DAY) break;
+      if (Math.abs(o.w - a.w) > stepKg + 1e-9) continue;
+      if (!then || o.x > then.x) then = o;
+    }
+    if (!then) continue;
+    var lvThen = effortLevel(then.rpe), lvNow = effortLevel(a.rpe);
+    if (lvThen === lvNow) continue;
+    out.push({w: r1(a.w), reps: a.reps,
+      from: {date: then.date, x: then.x, rpe: then.rpe, word: effortWord(then.rpe), month: MONTHS[parseInt(then.date.slice(5, 7), 10) - 1]},
+      to: {date: a.date, x: a.x, rpe: a.rpe, word: effortWord(a.rpe), month: MONTHS[parseInt(a.date.slice(5, 7), 10) - 1]},
+      easier: lvNow < lvThen, harder: lvNow > lvThen, days: Math.round((a.x - then.x) / DAY)});
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/* ---------- shared training insights (Wrap-up + Focus card) ----------
+ * One place for the muscle/group maths both screens need. Warm-ups are always excluded and a secondary
+ * muscle earns half a set, exactly like the body map (progress() weeks).
+ * insights(sessions, {from, to, custom, seedBests, stallFrom, stallTo})
+ *   from / to       ms bounds of the muscles + groups window (default: the last 4 weeks)
+ *   stallFrom / to  ms bounds used for stalled lifts (default: the same window)
+ * Returns {workouts, weeks, groups, muscles, perMuscleWeekly, weekSets, ratios, stalled, easier}.
+ * `stalled` rows are {ex, sessions, best (e1RM before the window), top_w}, hardest first.
+ * `easier` rows are lifts whose latest rating in the window at a weight beat the effort word from
+ * 4+ weeks before: {ex, w, reps, from:{date,x,rpe,word,month}, to:{...}, days}, newest first.
+ */
+function insights(sessions, opts) {
+  opts = opts || {};
+  var all = normalizeSessions(sessions);
+  var custom = opts.custom, seed = opts.seedBests || {};
+  var to = opts.to == null ? Date.now() : num(opts.to, Date.now());
+  var from = opts.from == null ? to - 28 * 86400000 : num(opts.from, to - 28 * 86400000);
+  var stallTo = opts.stallTo == null ? to : num(opts.stallTo, to);
+  var stallFrom = opts.stallFrom == null ? from : num(opts.stallFrom, from);
+  var DAY = 86400000, i, j, m, g, name, mm, n, gc, s, idx;
+  var inWin = [], workouts = 0;
+  // warm-ups never count here; unlike workSets(), an all-warm-up exercise must stay at zero
+  function workOnly(list) { return asArray(list).filter(function (x) { return x.set_type !== 'warmup'; }); }
+
+  for (i = 0; i < all.length; i++) {
+    s = all[i];
+    if (s.start < from || s.start > to) continue;
+    inWin.push(s);
+    if (!SKIP_TITLES.test(s.title)) workouts++;
+  }
+
+  /* group credit + per-muscle sets (primary 1, secondary 0.5) */
+  var groups = {push: 0, pull: 0, legs: 0, core: 0}, muscles = {}, totalsByMuscle = {};
+  for (i = 0; i < inWin.length; i++) {
+    for (name in inWin[i].exercises) {
+      if (!has(inWin[i].exercises, name) || !isStrength(inWin[i].exercises[name])) continue;
+      mm = musclesFor(name, custom); n = workOnly(inWin[i].exercises[name]).length;
+      if (!n) continue;
+      for (j = 0; j < mm.primary.length; j++) {
+        m = mm.primary[j];
+        muscles[m] = (muscles[m] || 0) + n;
+        totalsByMuscle[m] = (totalsByMuscle[m] || 0) + n;
+      }
+      for (j = 0; j < mm.secondary.length; j++) {
+        m = mm.secondary[j];
+        muscles[m] = (muscles[m] || 0) + n * 0.5;
+        totalsByMuscle[m] = (totalsByMuscle[m] || 0) + n * 0.5;
+      }
+      gc = groupCredit(mm);
+      for (g in gc) if (has(gc, g)) groups[g] += n * gc[g];
+    }
+  }
+  for (m in muscles) if (has(muscles, m)) muscles[m] = r1(muscles[m]);
+  for (g in groups) if (has(groups, g)) groups[g] = r1(groups[g]);
+
+  /* weekly buckets (Monday-based, local time), oldest first, one row per muscle */
+  var weekFrom = weekStart(from), weekTo = weekStart(to), weeks = [], w;
+  for (w = weekFrom; w <= weekTo; w = w + 7 * DAY) weeks.push(w);
+  if (!weeks.length) weeks.push(weekTo);
+  var weekSets = {};
+  for (m in MUSCLES) if (has(MUSCLES, m)) {
+    weekSets[m] = [];
+    for (i = 0; i < weeks.length; i++) weekSets[m].push(0);
+  }
+  for (i = 0; i < inWin.length; i++) {
+    idx = Math.round((weekStart(inWin[i].start) - weekFrom) / (7 * DAY));
+    if (idx < 0 || idx >= weeks.length) continue;
+    for (name in inWin[i].exercises) {
+      if (!has(inWin[i].exercises, name) || !isStrength(inWin[i].exercises[name])) continue;
+      mm = musclesFor(name, custom); n = workOnly(inWin[i].exercises[name]).length;
+      if (!n) continue;
+      for (j = 0; j < mm.primary.length; j++) if (has(weekSets, mm.primary[j])) weekSets[mm.primary[j]][idx] += n;
+      for (j = 0; j < mm.secondary.length; j++) if (has(weekSets, mm.secondary[j])) weekSets[mm.secondary[j]][idx] += n * 0.5;
+    }
+  }
+  var perMuscleWeekly = {};
+  for (m in MUSCLES) if (has(MUSCLES, m)) perMuscleWeekly[m] = r1((totalsByMuscle[m] || 0) / weeks.length);
+
+  /* balanced-training ratios, compared with the person's own training only */
+  var upperSets = 0, lowerSets = 0;
+  for (m in UPPER) if (has(UPPER, m)) upperSets += totalsByMuscle[m] || 0;
+  for (m in LOWER) if (has(LOWER, m)) lowerSets += totalsByMuscle[m] || 0;
+  function ratio(a, b) { return {a: r1(a), b: r1(b), value: b > 0 ? r2(a / b) : null}; }
+  var ratios = {
+    push_pull: ratio(groups.push, groups.pull),
+    quad_ham: ratio(totalsByMuscle.quads || 0, totalsByMuscle.hamstrings || 0),
+    upper_lower: ratio(upperSets, lowerSets)
+  };
+
+  /* stalled lifts: >=3 sessions in the stall window and no e1RM above the earlier best */
+  var stalledBy = {};
+  for (i = 0; i < all.length; i++) {
+    s = all[i];
+    if (s.start < stallFrom || s.start > stallTo) continue;
+    for (name in s.exercises) {
+      if (!has(s.exercises, name) || !isStrength(s.exercises[name])) continue;
+      var ws = workOnly(s.exercises[name]);
+      if (!ws.length) continue;
+      var rec = stalledBy[name] || (stalledBy[name] = {sessions: 0, best: 0, top_w: 0});
+      rec.sessions++;
+      for (j = 0; j < ws.length; j++) {
+        rec.best = Math.max(rec.best, e1rm(setW(ws[j]), setR(ws[j])));
+        rec.top_w = Math.max(rec.top_w, setW(ws[j]));
+      }
+    }
+  }
+  var beforeWin = bestsUntil(all, stallFrom - 1, seed), stalled = [];
+  keys(stalledBy).forEach(function (nm) {
+    var r = stalledBy[nm], prior = beforeWin[nm] ? num(beforeWin[nm][0]) : 0;
+    if (r.sessions < 3 || prior <= 0 || r.best > prior + 1e-9) return;
+    stalled.push({ex: nm, sessions: r.sessions, best: r1(prior), top_w: r1(r.top_w)});
+  });
+  stalled.sort(function (a, b) {
+    return (b.sessions - a.sessions) || (a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : 0);
+  });
+
+  /* effort trend (phase U): lifts that felt easier at the same weight than 4+ weeks earlier.
+   * Only the recent side of the comparison has to be inside the window; the "then" side can be older. */
+  var ratedNames = {};
+  for (i = 0; i < inWin.length; i++) {
+    for (name in inWin[i].exercises) {
+      if (!has(inWin[i].exercises, name) || has(ratedNames, name) || !isStrength(inWin[i].exercises[name])) continue;
+      ratedNames[name] = 1;
+    }
+  }
+  var easier = [];
+  keys(ratedNames).forEach(function (nm) {
+    var trend = effortTrend(effortSets(all, nm), {step: step(nm), now: to, from: from, to: to, max: 1});
+    if (!trend.length || !trend[0].easier) return;
+    var row = trend[0];
+    easier.push({ex: nm, w: row.w, reps: row.reps, from: row.from, to: row.to, days: row.days});
+  });
+  easier.sort(function (a, b) { return (b.to.x - a.to.x) || (a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : 0); });
+
+  return {workouts: workouts, weeks: weeks.length, groups: groups, muscles: muscles,
+    totalsByMuscle: totalsByMuscle, perMuscleWeekly: perMuscleWeekly, weekSets: weekSets,
+    ratios: ratios, stalled: stalled, easier: easier};
+}
+
 /* ---------- Wrap-up (week / month / year) ----------
  * One pure, deterministic summary for the Wrap-up screen. Every input (including `now`) arrives through
  * opts so tools/test_wrap.js can pin the clock. Shapes mirror progress()/stats() so the screen can reuse
@@ -960,7 +1597,8 @@ function wrap(opts) {
   var prevTotals = totalsFor(PREV);
 
   /* ---- records, best session, exercise mix */
-  var prs = st.prs.filter(function (p) { return p.date >= startStr && p.date <= endStr; })
+  // Lift records only for the wrap-up (phase M: rep records live in their own Progress filter, never in these counts)
+  var prs = st.prs.filter(function (p) { return (p.kind === 'e1rm' || p.kind === 'weight') && p.date >= startStr && p.date <= endStr; })
     .map(function (p) { return {date: p.date, ex: p.ex, kind: p.kind, w: p.w, r: p.r, e1rm: p.e1rm}; });
   var bestWorkout = null;
   PW.forEach(function (w) {
@@ -978,21 +1616,10 @@ function wrap(opts) {
     .sort(function (a, b) { return (b.sets - a.sets) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); })
     .slice(0, 3);
 
-  /* ---- muscle-group credit + heat map (same rules as progress() weeks) */
-  var groups = {push: 0, pull: 0, legs: 0, core: 0}, muscles = {};
-  for (i = 0; i < periodSessions.length; i++) {
-    var pexs = periodSessions[i].exercises;
-    for (name in pexs) {
-      if (!has(pexs, name) || !isStrength(pexs[name])) continue;
-      mm = musclesFor(name, custom); n = workSets(pexs[name]).length;
-      for (k = 0; k < mm.primary.length; k++) { m = mm.primary[k]; muscles[m] = (muscles[m] || 0) + n; }
-      for (k = 0; k < mm.secondary.length; k++) { m = mm.secondary[k]; muscles[m] = (muscles[m] || 0) + n * 0.5; }
-      gc = groupCredit(mm);
-      for (g in gc) if (has(gc, g)) groups[g] += n * gc[g];
-    }
-  }
-  for (m in muscles) if (has(muscles, m)) muscles[m] = r1(muscles[m]);
-  for (g in groups) if (has(groups, g)) groups[g] = r1(groups[g]);
+  /* ---- muscle-group credit + heat map (shared with the Focus card) */
+  var IN = insights(sessions, {from: P.start, to: P.end, custom: custom, seedBests: seed,
+    stallFrom: P.end - 28 * DAY, stallTo: P.end});
+  var groups = IN.groups, muscles = IN.muscles;
 
   /* ---- level before/after + lifts that went up */
   function levelAt(until) { return overall(muscleLevels(bestsUntil(sessions, until, seed), bw, custom, sex)).lv; }
@@ -1076,6 +1703,18 @@ function wrap(opts) {
   }
   var rpeAvg = rpeOf(rated);
 
+  /* ---- session ratings (phase R): your favourite session, once three or more are rated ---- */
+  var ratedList = ratedSessions(periodSessions, opts.ratings, startStr, endStr);
+  var ratedBest = null;
+  ratedList.forEach(function (x) {
+    if (!ratedBest || x.stars > ratedBest.stars || (x.stars === ratedBest.stars && x.start > ratedBest.start)) ratedBest = x;
+  });
+  var ratedMean = ratingAvg(ratedList);
+  function shortDay(days) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(days))
+      ? parseInt(days.slice(8, 10), 10) + ' ' + MONTHS[parseInt(days.slice(5, 7), 10) - 1] : String(days);
+  }
+
   /* ---- insights: encouraging "what went well" + next-step "focus" */
   var available = false;
   for (i = 0; i < sessions.length; i++) if (sessions[i].start <= P.end) { available = true; break; }
@@ -1107,6 +1746,22 @@ function wrap(opts) {
       good.push(insight('prs', '🏆', prs.length === 1 ? 'New record' : 'New records',
         prs.length === 1 ? '1 new personal record \u2014 ' + leadTxt + '.' : pluralCount(prs.length, 'new personal record', 'new personal records') + ' \u2014 ' + leadTxt + ' led the way.',
         {count: prs.length, best: lead}));
+    }
+    /* same weight, less effort (phase U): a lift rated easier than it was 4+ weeks ago */
+    if (IN.easier.length) {
+      var ez = IN.easier[0];
+      good.push(insight('effort', '🪶', 'Feels easier',
+        ez.ex + ' felt easier this ' + norm + ' \u2014 ' + fmtKg(ez.w) + ' kg \u00d7 ' + ez.reps + ': ' +
+        ez.from.word + ' in ' + ez.from.month + ' \u2192 ' + ez.to.word + ' now.',
+        {name: ez.ex, weight: r1(ez.w), reps: ez.reps,
+          from: {date: ez.from.date, rpe: ez.from.rpe}, to: {date: ez.to.date, rpe: ez.to.rpe}}));
+    }
+    /* session ratings (phase R): your favourite session, once three or more are rated (never for fewer) */
+    if (ratedList.length >= 3 && ratedBest) {
+      good.push(insight('ratings', '⭐', 'Best rated',
+        ratedBest.title + ' on ' + shortDay(ratedBest.date) + ' was your favourite \u2014 ' + ratedBest.stars + ' out of 5. ' +
+        'Your ' + ratedList.length + ' rated sessions average ' + (Math.round(ratedMean * 10) / 10).toFixed(1) + '.',
+        {count: ratedList.length, avg: r1(ratedMean), best: ratedBest}));
     }
     if (totals.workouts >= 1 && avg4 > 0 && !thin && totals.workouts >= avg4 - 0.5) {
       good.push(insight('consistency', '📅', 'Consistency',
@@ -1160,33 +1815,12 @@ function wrap(opts) {
         {push: groups.push, pull: groups.pull}));
     }
     /* stalled lift: >=3 sessions in the last 4 weeks to the period end, no e1RM above the earlier best */
-    var wFrom = P.end - 28 * DAY, stalledBy = {};
-    for (i = 0; i < sessions.length; i++) {
-      var ssess = sessions[i];
-      if (ssess.start < wFrom || ssess.start > P.end) continue;
-      for (name in ssess.exercises) {
-        if (!has(ssess.exercises, name) || !isStrength(ssess.exercises[name])) continue;
-        var rec = stalledBy[name] || (stalledBy[name] = {sessions: 0, best: 0, top_w: 0});
-        rec.sessions++;
-        var ws = workSets(ssess.exercises[name]);
-        for (j = 0; j < ws.length; j++) {
-          rec.best = Math.max(rec.best, e1rm(setW(ws[j]), setR(ws[j])));
-          rec.top_w = Math.max(rec.top_w, setW(ws[j]));
-        }
-      }
-    }
-    var beforeWin = bestsUntil(sessions, wFrom - 1, seed), stalled = null;
-    keys(stalledBy).forEach(function (nm) {
-      var r = stalledBy[nm], prior = beforeWin[nm] ? num(beforeWin[nm][0]) : 0;
-      if (r.sessions < 3 || prior <= 0 || r.best > prior + 1e-9) return;
-      if (!stalled || r.sessions > stalled.sessions || (r.sessions === stalled.sessions && nm < stalled.name))
-        stalled = {name: nm, sessions: r.sessions, best: prior, top_w: r.top_w};
-    });
+    var stalled = IN.stalled[0] || null;
     if (stalled) {
       improve.push(insight('stalled', '⏸️', 'A nudge',
-        stalled.name + ' has held around ' + f1(stalled.top_w > 0 ? stalled.top_w : stalled.best) +
+        stalled.ex + ' has held around ' + f1(stalled.top_w > 0 ? stalled.top_w : stalled.best) +
           ' kg. Try one more rep at the same weight before going heavier.',
-        {name: stalled.name, weight: r1(stalled.top_w), e1rm: r1(stalled.best)}));
+        {name: stalled.ex, weight: r1(stalled.top_w), e1rm: r1(stalled.best)}));
     }
     var allLevels = muscleLevels(bestsUntil(sessions, null, seed), bw, custom, sex), weakest = null;
     keys(allLevels).forEach(function (nm) { if (weakest === null || allLevels[nm].score < allLevels[weakest].score) weakest = nm; });
@@ -1198,7 +1832,7 @@ function wrap(opts) {
     }
     if (rpeAvg !== null && rpeAvg >= 9) {
       improve.push(insight('recovery', '😮‍💨', 'Recovery',
-        'Sessions felt very hard (RPE ' + fmtKg(rpeAvg) + ' avg). ' + (kind === 'week' ? 'A slightly easier week' : 'An easier week or two') + ' can help you come back stronger.',
+        'Sessions felt very hard on average. ' + (kind === 'week' ? 'A slightly easier week' : 'An easier week or two') + ' can help you come back stronger.',
         {rpe: rpeAvg}));
     }
     if (!improve.length) {
@@ -1250,6 +1884,7 @@ function wrap(opts) {
     prs: prs, best_workout: bestWorkout, top_exercises: topExercises,
     groups: groups, muscles: muscles, level: level, lifts_up: liftsUp, by_sub: bySub,
     streak_weeks: streakWeeks, longest_streak_weeks: longest, fav_day: favDay, rpe_avg: rpeAvg,
+    ratings: {count: ratedList.length, avg: ratedList.length ? r1(ratedMean) : null, best: ratedBest},
     ready_up: readyUp, good: good, improve: improve};
 }
 
@@ -1267,7 +1902,7 @@ function exerciseHistory(name, ctx) {
     e = e1rm(setW(top), setR(top)); pr = e > best && best > 0; best = Math.max(best, e);
     pts.push({date: sessions[i].date_str, e1rm: e, w: setW(top), r: setR(top), pr: pr,
       volume: rnd(work.reduce(function (a, x) { return a + setW(x) * setR(x); }, 0)),
-      sets: work.map(function (x) { return {w: setW(x), r: setR(x)}; })});
+      sets: work.map(function (x) { return {w: setW(x), r: setR(x), rpe: setRpe(x)}; })});   // rpe: phase U effort trend
   }
   var names = {}, all;
   sessions.forEach(function (s) { Object.keys(s.exercises).forEach(function (n) { names[n] = 1; }); });
@@ -1297,6 +1932,65 @@ function customNames(custom) {
     .filter(function (n) { return !!n; });
 }
 
+/* Supersets (phase G). A routine exercise is either a plain name or {name, ss}: `ss` is the group
+ * letter (A, B, ...) shared by the exercises done back to back. One normaliser for both shapes, and
+ * one place that decides where a set goes next, so the phone and gym_api._apply stay identical. */
+function supersetLetter(v) {
+  return String(v == null ? '' : v).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 1);
+}
+function routineItem(x) {
+  if (typeof x === 'string') return {name: x.trim(), ss: ''};
+  if (x && typeof x === 'object' && x.name) return {name: String(x.name).trim(), ss: supersetLetter(x.ss)};
+  return {name: '', ss: ''};
+}
+function routineItems(list) {
+  return asArray(list).map(routineItem).filter(function (x) { return !!x.name; });
+}
+function ssOf(ex) { return ex ? supersetLetter(ex.ss) : ''; }
+// Indices of the exercises in one group, in routine order. A letter with fewer than 2 members is solo.
+function supersetGroup(exs, letter) {
+  var out = [], i;
+  if (!letter) return out;
+  for (i = 0; i < asArray(exs).length; i++) if (ssOf(exs[i]) === letter) out.push(i);
+  return out;
+}
+// Live card label: "Superset A · 2 of 3" -> {letter, index, count}; null when this is not a group.
+function supersetInfo(exs, i) {
+  var letter = ssOf(asArray(exs)[i]), g = supersetGroup(exs, letter);
+  if (g.length < 2 || g.indexOf(i) < 0) return null;
+  return {letter: letter, index: g.indexOf(i) + 1, count: g.length};
+}
+// The next station in this round: the next group member (after i, wrapping) that still has a set
+// left in the round just logged. null when the round is finished.
+function ssRoundNext(exs, members, i, round) {
+  var n = members.length, k, j, e;
+  for (k = 1; k < n; k++) {
+    j = members[(members.indexOf(i) + k) % n];
+    e = exs[j];
+    if (asArray(e.done).length < round && asArray(e.done).length < asArray(e.target).length) return j;
+  }
+  return null;
+}
+// The group's rest is the longest rest of its members (the engine rule from the phase G spec).
+function ssRest(exs, members) {
+  var secs = 0, k;
+  for (k = 0; k < members.length; k++) secs = Math.max(secs, num(exs[members[k]].rest));
+  return secs || REST_ACCESSORY;
+}
+// CSV superset_id: group numbers in order of first appearance (Hevy writes "0", "1", ...; solo rows '').
+function supersetIds(exs) {
+  var ids = {}, next = 0, i, letter, g;
+  exs = asArray(exs);
+  for (i = 0; i < exs.length; i++) {
+    letter = ssOf(exs[i]);
+    if (!letter || has(ids, letter)) continue;
+    g = supersetGroup(exs, letter);
+    if (g.length < 2) continue;
+    ids[letter] = String(next++);
+  }
+  return ids;
+}
+
 // Same shape as /api/gym/plan.
 function buildPlan(opts) {
   opts = opts || {};
@@ -1307,7 +2001,10 @@ function buildPlan(opts) {
   for (name in seed) {
     if (!has(seed, name)) continue;
     var v = bestEntry(seed[name]);
-    if (v.e > 0) bestBy[name] = {e1rm: v.e, w: v.w, r: v.r, max_w: v.w};
+    if (v.e > 0) {
+      bestBy[name] = {e1rm: v.e, w: v.w, r: v.r, max_w: v.w, reps: {}};
+      if (num(v.w) > 0 && num(v.r) > 0) bestBy[name].reps[wkey(v.w)] = num(v.r);
+    }
   }
   for (i = 0; i < sessions.length; i++) {
     for (name in sessions[i].exercises) {
@@ -1319,10 +2016,15 @@ function buildPlan(opts) {
       if (!weightsBy[name]) weightsBy[name] = [];
       for (j = 0; j < work.length; j++) {
         x = work[j]; weightsBy[name].push(setW(x));
-        b = bestBy[name] || (bestBy[name] = {e1rm: 0, w: 0, r: 0, max_w: 0});
+        b = bestBy[name] || (bestBy[name] = {e1rm: 0, w: 0, r: 0, max_w: 0, reps: {}});
         e = e1rm(setW(x), setR(x));
         if (e > b.e1rm) { b.e1rm = e; b.w = setW(x); b.r = setR(x); }
         b.max_w = Math.max(b.max_w, setW(x));
+        // rep records (phase M): best reps per weight over every earlier set, so the live markPr can see it
+        if (num(setW(x)) > 0 && setR(x) > 0) {
+          if (!b.reps) b.reps = {};
+          b.reps[wkey(setW(x))] = Math.max(num(b.reps[wkey(setW(x))]), setR(x));
+        }
       }
     }
   }
@@ -1330,13 +2032,13 @@ function buildPlan(opts) {
   function exInfo0(n) {
     var last = lastBy[n] || {date: null, sets: []}, st = step(n);
     tr = target(n, last.sets, st); tg = asArray(tr);
-    var why = tr.why || '';
-    if (!tg.length) { tg = [{w: 20, r: 10}, {w: 20, r: 10}, {w: 20, r: 10}]; why = 'new exercise'; }
-    return {name: n,
-      last: last.sets.map(function (s) { return {w: setW(s), r: setR(s)}; }),
-      last_date: last.date, target: tg, why: why, step: st, warmup: warmup(n, tg),
+    var why = tr.why || '', timed = isTimed(n);
+    if (!tg.length) { tg = timed ? [{w: 0, r: 0, sec: 30}, {w: 0, r: 0, sec: 30}, {w: 0, r: 0, sec: 30}] : [{w: 20, r: 10}, {w: 20, r: 10}, {w: 20, r: 10}]; why = 'new exercise'; }
+    return {name: n, timed: timed,
+      last: last.sets.map(function (s) { return {w: setW(s), r: setR(s), sec: setSec(s)}; }),
+      last_date: last.date, target: tg, why: why, step: st, warmup: timed ? [] : warmup(n, tg),
       rest: COMPOUND.test(n) ? REST_COMPOUND : REST_ACCESSORY,
-      best: bestBy[n] || {e1rm: 0, w: 0, r: 0, max_w: 0},
+      best: bestBy[n] || {e1rm: 0, w: 0, r: 0, max_w: 0, reps: {}},
       group: classify(n), muscles: musclesFor(n, custom), note: notes[n] || ''};
   }
   var byTitle = {}, titles = [], k;
@@ -1351,12 +2053,17 @@ function buildPlan(opts) {
     if (cfg.hidden.indexOf(title) >= 0) continue;
     var ss = byTitle[title] || [], latest = ss.length ? ss[ss.length - 1] : null;
     if (ss.length < 2 && !has(cfg.templates, title)) continue;
-    var names = has(cfg.templates, title) ? cfg.templates[title].slice() :
-      Object.keys(latest.exercises).filter(function (n) { return isStrength(latest.exercises[n]); });
+    var items = has(cfg.templates, title) ? routineItems(cfg.templates[title]) :
+      Object.keys(latest.exercises).filter(function (n) { return isStrength(latest.exercises[n]); })
+        .map(function (n) { return {name: n, ss: ''}; });
     routines.push({name: title, count: ss.length, last_date: latest ? latest.date_str : null,
       last_volume: latest ? rnd(latest.total_volume_kg) : null,
       last_minutes: latest ? latest.duration_min : null,
-      custom: has(cfg.templates, title), exercises: names.map(exInfo)});
+      custom: has(cfg.templates, title), exercises: items.map(function (it) {
+        var info = exInfo(it.name);
+        if (it.ss) info.ss = it.ss;          // the live session copies it, so the engine knows the group
+        return info;
+      })});
   }
   routines.sort(function (a, b) { return (b.last_date || '9999').localeCompare(a.last_date || '9999'); });
   var today = new Date(); today.setHours(0, 0, 0, 0);
@@ -1368,7 +2075,9 @@ function buildPlan(opts) {
   var suggested = recent.length ? recent.slice().sort(function (a, b) { return (a.last_date || '').localeCompare(b.last_date || ''); })[0].name :
     (routines.length ? routines[0].name : null);
   var inRoutines = [];   // exercises listed in your routines (not the routine names themselves)
-  Object.keys(cfg.templates).forEach(function (t) { inRoutines = inRoutines.concat(asArray(cfg.templates[t])); });
+  Object.keys(cfg.templates).forEach(function (t) {
+    inRoutines = inRoutines.concat(routineItems(cfg.templates[t]).map(function (it) { return it.name; }));
+  });
   var catalogue = Object.keys(lastBy).concat(custom, inRoutines, Object.keys(notes), PRESET_NAMES);
   var seen = {};
   catalogue = catalogue.filter(function (n) { if (!n || seen[n]) return false; seen[n] = 1; return true; });
@@ -1455,21 +2164,32 @@ function markPr(ex, w, r) {
   }
   if (w > 0 && num(best.e1rm) > 0 && e1rm(w, r) > bestE) return 'e1rm';
   if (w > 0 && num(best.max_w) > 0 && w > bestW) return 'weight';
+  // rep record (phase M): more reps than ever at this exact weight, which must have been lifted before
+  var wk = wkey(w), repMap = best.reps || {}, was = has(repMap, wk) ? num(repMap[wk]) : null, rn = num(r);
+  for (i = 0; i < prior.length; i++) {
+    if (wkey(prior[i].w) !== wk) continue;
+    was = was == null ? num(prior[i].r) : Math.max(was, num(prior[i].r));
+  }
+  if (num(w) > 0 && rn > 0 && was != null && rn > was) return 'reps';
   return null;
 }
 function newExercise(name, ctx) {
   ctx = ctx || {};
   var notes = typeof ctx.notes === 'function' ? (ctx.notes() || {}) : (ctx.notes || {});
   var custom = typeof ctx.custom === 'function' ? (ctx.custom() || []) : (ctx.custom || []);
-  var info = customMap(custom)[name] || {}, ref = info.ref_max || {}, tg, best;
-  if (num(ref.w) > 0 && num(ref.r) > 0) {
+  var info = customMap(custom)[name] || {}, ref = info.ref_max || {}, tg, best, timed = isTimed(name);
+  if (timed) {
+    tg = [{w: 0, r: 0, sec: 30}, {w: 0, r: 0, sec: 30}, {w: 0, r: 0, sec: 30}];
+    best = {e1rm: 0, max_w: 0, reps: {}};
+  } else if (num(ref.w) > 0 && num(ref.r) > 0) {
     tg = [{w: num(ref.w), r: num(ref.r)}, {w: num(ref.w), r: num(ref.r)}, {w: num(ref.w), r: num(ref.r)}];
-    best = {e1rm: e1rm(ref.w, ref.r), w: num(ref.w), r: num(ref.r), max_w: num(ref.w)};
+    best = {e1rm: e1rm(ref.w, ref.r), w: num(ref.w), r: num(ref.r), max_w: num(ref.w), reps: {}};
+    best.reps[wkey(ref.w)] = num(ref.r);
   } else {
-    tg = [{w: 20, r: 10}, {w: 20, r: 10}, {w: 20, r: 10}]; best = {e1rm: 0, max_w: 0};
+    tg = [{w: 20, r: 10}, {w: 20, r: 10}, {w: 20, r: 10}]; best = {e1rm: 0, max_w: 0, reps: {}};
   }
-  var out = {name: name, last: [], target: tg, why: ref.w > 0 ? 'reference max' : 'new exercise',
-    warmup: warmup(name, tg), step: step(name), rest: COMPOUND.test(name) ? REST_COMPOUND : REST_ACCESSORY,
+  var out = {name: name, timed: timed, last: [], target: tg, why: !timed && ref.w > 0 ? 'reference max' : 'new exercise',
+    warmup: timed ? [] : warmup(name, tg), step: step(name), rest: COMPOUND.test(name) ? REST_COMPOUND : REST_ACCESSORY,
     best: best, group: classify(name), muscles: musclesFor(name, custom), note: notes[name] || ''};
   return isCardio(name) ? cardioInfo(out) : out;
 }
@@ -1518,13 +2238,35 @@ function applyOp(state, op, ctx) {
   ex = exs[i] && typeof i === 'number' && i >= 0 && i < exs.length ? exs[i] : null;
   if (kind === 'log' && ex) {
     ex.done = asArray(ex.done);
-    var w = num(op.w), r = num(op.r);
-    ex.done.push({w: w, r: r, t: t, pr: markPr(ex, w, r)});
+    var w = num(op.w), r = num(op.r), hold = num(op.sec);
+    if ((isTimed(ex.name) || hold > 0) && !(r > 0 && w > 0)) {
+      var tg0 = asArray(ex.target), tsec = tg0.length ? num(tg0[Math.min(ex.done.length, tg0.length - 1)].sec) : 0;
+      ex.done.push({w: 0, r: 0, sec: Math.max(1, Math.min(600, pyRound(hold || tsec || 30))), t: t, pr: null});
+    }
+    else
+      ex.done.push({w: w, r: r, t: t, pr: markPr(ex, w, r)});
     delete ex.tip;                 // the coach tip was about this set; it is done now
     s.current = i;
     secs = num(op.rest, ex.rest || REST_ACCESSORY);
     s.rest_until = t + secs * 1000; s.rest_total = secs;
-    if (ex.done.length >= asArray(ex.target).length) {
+    // Superset rule (phase G): the next station in this round comes with no rest; the last one starts
+    // the group's rest and goes back to the first member with sets left. Solo exercises are unchanged.
+    var ssLet = ssOf(ex), members = supersetGroup(exs, ssLet), round = ex.done.length, nj = null, left = null, m, ssHandled = false, groupDone = false;
+    if (members.length > 1) {
+      ssHandled = true;
+      nj = ssRoundNext(exs, members, i, round);
+      if (nj !== null) {
+        s.current = nj; s.rest_until = null; s.rest_total = 0;
+      } else {
+        secs = num(op.rest, ssRest(exs, members));
+        s.rest_until = t + secs * 1000; s.rest_total = secs;
+        for (m = 0; m < members.length; m++) {
+          if (asArray(exs[members[m]].done).length < asArray(exs[members[m]].target).length) { left = members[m]; break; }
+        }
+        if (left !== null) s.current = left; else groupDone = true;
+      }
+    }
+    if ((!ssHandled || groupDone) && ex.done.length >= asArray(ex.target).length) {
       nxt = null;
       var order = [];
       for (k = i + 1; k < exs.length; k++) order.push(k);
@@ -1550,8 +2292,11 @@ function applyOp(state, op, ctx) {
     k = num(op.i, -1);
     if (k >= 0 && k < asArray(ex.done).length) {
       var d = ex.done[k];
-      d.w = num(op.w, d.w); d.r = num(op.r, d.r);
-      d.pr = markPr({best: ex.best, done: ex.done.slice(0, k)}, d.w, d.r);
+      if (op.sec != null) {                            // a timed hold (plank): time only, never weight x reps
+        d.w = 0; d.r = 0;
+        d.sec = Math.max(1, Math.min(600, pyRound(num(op.sec, d.sec) || 30)));
+      } else { d.w = num(op.w, d.w); d.r = num(op.r, d.r); }
+      d.pr = markPr({best: ex.best, done: ex.done.slice(0, k)}, num(d.w), num(d.r));
     }
   } else if (kind === 'rate' && ex) {             // how hard a set felt, 1-10 (phone only); tip = coach line for the watch
     k = num(op.i, -1);
@@ -1610,34 +2355,42 @@ function csvRows(session) {
   var start = num(has(session, 'started') ? session.started : (has(session, 'start') ? session.start : parseAppDate(session.start_time)), Date.now());
   var end = num(has(session, 'ended') ? session.ended : (has(session, 'end') ? session.end : parseAppDate(session.end_time)), Date.now());
   var title = session.routine || session.title || 'Workout';
-  var s0 = appDate(start), s1 = appDate(end), rows = [], i, j, k, e, warm, d, kind;
+  var s0 = appDate(start), s1 = appDate(end), rows = [], i, j, k, e, warm, d, kind, gids = {};
   if (Array.isArray(session.exercises)) {
+    gids = supersetIds(session.exercises);            // phase G: group number per superset letter
     for (i = 0; i < session.exercises.length; i++) {
       e = session.exercises[i]; d = asArray(e.done);
       if (!d.length) continue;
       warm = asArray(e.warm_done).slice().sort(function (a, b) { return a - b; }).filter(function (w) { return w < asArray(e.warmup).length; })
         .map(function (w) { return {d: e.warmup[w], kind: 'warmup'}; });
       k = 0;
-      warm.concat(d.map(function (x) { return {d: x, kind: 'normal'}; })).forEach(function (row) {
+      warm.concat(d.map(function (x) { return {d: x, kind: setTag(x.set_type)}; })).forEach(function (row) {
         var out = {title: title, start_time: s0, end_time: s1, description: 'Gym Companion',
-          exercise_title: e.name, superset_id: '', exercise_notes: '', set_index: k++, set_type: row.kind,
+          exercise_title: e.name, superset_id: gids[ssOf(e)] || '', exercise_notes: '', set_index: k++, set_type: row.kind,
           weight_kg: fmtKg(row.d.w), reps: num(row.d.r), distance_km: '', duration_seconds: '',
-          rpe: row.kind === 'normal' && row.d.rpe != null && row.d.rpe !== '' ? fmtG(row.d.rpe) : ''};
+          rpe: row.kind !== 'warmup' && row.d.rpe != null && row.d.rpe !== '' ? fmtG(row.d.rpe) : ''};
         if (isCardioSet(row.d)) {       // Hevy-style cardio row, as gym_api._write_csv
           out.weight_kg = ''; out.reps = ''; out.distance_km = row.d.km ? fmtG(row.d.km) : '';
           out.duration_seconds = row.d.sec ? String(row.d.sec) : ''; out.exercise_notes = cardioNotes(row.d);
+        } else if (isTimedSet(row.d)) { // timed hold (plank): seconds only, as gym_api._write_csv
+          out.weight_kg = ''; out.reps = ''; out.duration_seconds = String(row.d.sec);
         }
         rows.push(out);
       });
     }
   } else {
-    for (i = 0; i < Object.keys(session.exercises || {}).length; i++) {
-      var name = Object.keys(session.exercises)[i]; k = 0;
+    var sup = session.supersets || {};                // edited sessions keep the letters in a small map
+    var names = Object.keys(session.exercises || {});
+    gids = supersetIds(names.map(function (n) { return {name: n, ss: sup[n]}; }));
+    for (i = 0; i < names.length; i++) {
+      var name = names[i]; k = 0;
       asArray(session.exercises[name]).forEach(function (x) {
+        var hold = isTimedSet(x);
         rows.push({title: title, start_time: s0, end_time: s1, description: 'Gym Companion',
-          exercise_title: name, superset_id: '', exercise_notes: '', set_index: k++,
-          set_type: x.set_type === 'warmup' ? 'warmup' : 'normal',
-          weight_kg: fmtKg(setW(x)), reps: setR(x), distance_km: '', duration_seconds: '', rpe: ''});
+          exercise_title: name, superset_id: gids[supersetLetter(sup[name])] || '', exercise_notes: '', set_index: k++,
+          set_type: setTag(x.set_type),
+          weight_kg: hold ? '' : fmtKg(setW(x)), reps: hold ? '' : setR(x), distance_km: '',
+          duration_seconds: hold ? String(setSec(x)) : '', rpe: ''});
       });
     }
   }
@@ -1662,16 +2415,30 @@ function csv(sessions) {
 }
 
 global.GymCore = {
-  MUSCLES: MUSCLES, LEVELS: LEVELS, MUSCLE_LIFTS: MUSCLE_LIFTS, APPROX: APPROX,
+  MUSCLES: MUSCLES, LEVELS: LEVELS, MUSCLE_LIFTS: MUSCLE_LIFTS, APPROX: APPROX, MAIN_LIFTS: MAIN_LIFTS,
   STRENGTH_STANDARDS: STRENGTH_STANDARDS, BODYWEIGHT_LOADED: BODYWEIGHT_LOADED, FIELDS: FIELDS,
+  UPPER: UPPER, LOWER: LOWER,
   FEMALE_ABS: FEMALE_ABS, standardsFor: standardsFor,
-  e1rm: e1rm, step: step, goalReps: goalReps, target: target, warmup: warmup, rpeOf: rpeOf, coachTip: coachTip,
+  e1rm: e1rm, step: step, goalReps: goalReps, percentTable: percentTable, percentBase: percentBase, target: target, warmup: warmup, rpeOf: rpeOf, effortWord: effortWord, coachTip: coachTip,
+  projection: projection, e1rmFit: e1rmFit,
+  planSet: planSet, plannedNext: plannedNext,
   musclesFor: musclesFor, alternatives: alternatives, classify: classify, setPresets: setPresets,
-  presets: function () { return PRESET_NAMES.slice(); },
+  presets: function () { return PRESET_NAMES.slice(); }, exerciseDb: exerciseDb,
   rateLift: rateLift, score: score, muscleLevels: muscleLevels, overall: overall, progress: progress,
+  bwRatio: bwRatio, weighInNear: weighInNear, latestWeighIn: latestWeighIn, perBodyweight: perBodyweight, bwStrength: bwStrength,
   bodyWeek: bodyWeek, weekStats: weekStats, history: exerciseHistory, buildPlan: buildPlan,
-  summary: summary, newExercise: newExercise, applyOp: applyOp, stats: stats, wrap: wrap,
-  isCardio: isCardio, cardioEntry: cardioEntry, cardioSummary: cardioSummary,
-  csvRows: csvRows, csv: csv, normalizeSession: normalizeSession, normalizeSessions: normalizeSessions
+  effortSets: effortSets, effortTrend: effortTrend,
+  summary: summary, newExercise: newExercise, markPr: markPr, applyOp: applyOp, stats: stats, wrap: wrap,
+  insights: insights, weekStart: weekStart,
+  isCardio: isCardio, isTimed: isTimed, isTimedSet: isTimedSet, setSec: setSec,
+  cardioEntry: cardioEntry, cardioSummary: cardioSummary,
+  routineItem: routineItem, routineItems: routineItems, supersetLetter: supersetLetter,
+  ssOf: ssOf, supersetGroup: supersetGroup, supersetInfo: supersetInfo, supersetIds: supersetIds,
+  SET_TYPES: SET_TYPES, SET_TAG: SET_TAG, setTag: setTag, nextSetTag: nextSetTag,
+  csvRows: csvRows, csv: csv, normalizeSession: normalizeSession, normalizeSessions: normalizeSessions,
+  isStrength: isStrength, workSets: workSets, weekTrained: weekTrained, longestStreak: longestStreak,
+  search: search,
+  ratingKey: ratingKey, cleanRatings: cleanRatings, ratingOf: ratingOf, setRating: setRating,
+  ratedSessions: ratedSessions, ratingAvg: ratingAvg
 };
 })(window);

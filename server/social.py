@@ -45,6 +45,7 @@ Endpoints (all JSON unless noted; prefix /gs is accepted and stripped):
   GET    /api/friends                                     -> {friends:[...]}
   POST   /api/friends               {code}                -> {friend}
   DELETE /api/friends/<id>                                -> {ok}
+  GET    /api/challenges?week=YYYY-MM-DD                  -> {week, people, rank, group}   (me + friends)
   POST   /api/posts                 {caption, workout}    -> {post}
   PUT    /api/posts/<id>/photo      raw image body        -> {post}
   DELETE /api/posts/<id>                                  -> {ok}
@@ -75,6 +76,7 @@ import threading
 import time
 import unicodedata
 from collections import defaultdict, deque
+from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -409,6 +411,11 @@ def _opt(v, lo, hi, nd=1):
     return None if v is None else _num(v, lo, hi, nd)
 
 
+# phase Q: the scene behind the character is a cosmetic id, so only the ids the app knows survive
+SCENE_IDS = {"none", "garage", "park", "beach", "rooftop", "arena", "summit", "stage"}
+_ACH_ID = re.compile(r"^[a-z0-9_]{1,40}$")
+
+
 def clean_profile(b):
     """Whitelist the stats snapshot friends can view: level, muscle levels, headline stats, recent workout cards,
     and (v1.19) the dated workout list for the calendar + the numbers behind every Progress card. Everything is
@@ -451,7 +458,28 @@ def clean_profile(b):
                       "since": clean_text(st.get("since"), 10)})
     out["progress"] = clean_progress(b.get("progress"))
     out["body"] = clean_body(b.get("body"))
+    out["achievements"] = clean_achievements(b.get("achievements"))
+    if out["achievements"] is None:
+        del out["achievements"]
+    scene = str(b.get("bg") or "").strip().lower()
+    if scene in SCENE_IDS:
+        out["bg"] = scene
     return out
+
+
+def clean_achievements(a):
+    """phase D: the count and at most three achievement ids (the hardest-earned), never the whole list.
+    Any other key, a non-string id or an id outside the app's slug alphabet is dropped."""
+    if not isinstance(a, dict):
+        return None
+    top = []
+    for x in (a.get("top") or [])[:3]:
+        if isinstance(x, str) and _ACH_ID.match(x) and x not in top:
+            top.append(x)
+    count = _num(a.get("count"), 0, 1000)
+    if not count and not top:
+        return None
+    return {"count": count, "top": top}
 
 
 def clean_body(v):
@@ -516,6 +544,102 @@ def clean_progress(p):
 
 def photo_json(r):
     return {"id": r["id"], "kind": r["kind"], "date": r["date"], "lv": r["lv"], "url": media_url(r["file"])}
+
+
+# ---------------------------------------------------------------- weekly challenges
+def _week_key(d):
+    """Monday (ISO) of a snapshot's own date string (days[].d, YYYY-MM-DD). Weeks are keyed from those
+    local dates and never from epoch milliseconds: a Sunday 23:30 UK workout belongs to the week that
+    started six days earlier, and the BST change never moves a workout into another week."""
+    try:
+        x = date.fromisoformat(str(d or "").strip()[:10])
+    except ValueError:
+        return ""
+    return (x - timedelta(days=x.weekday())).isoformat()
+
+
+def _week_arg(qs):
+    """?week=YYYY-MM-DD -> the Monday of that week; no argument -> this week. Bad values are refused."""
+    raw = (qs.get("week") or [""])[0].strip()
+    if not raw:
+        return _week_key(date.today().isoformat())
+    try:
+        d = date.fromisoformat(raw)
+    except ValueError:
+        raise ApiError(400, "week must look like 2026-12-07")
+    if not (2000 <= d.year <= 2100):
+        raise ApiError(400, "that week is too far away")
+    return _week_key(d.isoformat())
+
+
+CHALLENGE_GROUPS = ("push", "pull", "legs", "core")
+
+
+def _challenge_scores(prof, week, prev_week):
+    """One snapshot, one Monday week: workouts, work sets, whether the streak is intact (trained this
+    week and the week before) and balance (the spread between the four group counts for that week,
+    lower = more even). Nothing individual leaves here: only these totals."""
+    days = prof.get("days") or []
+    if not days:
+        # snapshot from an older app (no calendar yet): its recent workout cards are all it has
+        days = [{"d": w.get("date"), "s": w.get("sets") or 0, "v": w.get("volume") or 0}
+                for w in (prof.get("workouts") or []) if isinstance(w, dict)]
+    out = {"workouts": 0, "sets": 0, "volume": 0, "streak": False, "balance": None}
+    trained_before = False
+    for d in days:
+        if not isinstance(d, dict):
+            continue
+        k = _week_key(d.get("d"))
+        if k == week:
+            out["workouts"] += 1
+            out["sets"] += int(_num(d.get("s"), 0, 2000))
+            out["volume"] += int(_num(d.get("v"), 0, 10_000_000))
+        elif k == prev_week:
+            trained_before = True
+    out["streak"] = bool(out["workouts"] and trained_before)
+    for row in ((prof.get("progress") or {}).get("prog") or {}).get("weeks") or []:
+        if isinstance(row, dict) and row.get("week") == week:
+            g = row.get("groups") if isinstance(row.get("groups"), dict) else {}
+            counts = [int(_num(g.get(k), 0, 1000)) for k in CHALLENGE_GROUPS]
+            if sum(counts) >= 6:                       # a quiet week has no spread worth ranking
+                out["balance"] = max(counts) - min(counts)
+            break
+    return out
+
+
+def _rank(people, key, lowest_first=False):
+    """Ids ordered for one metric. Ties keep everyone (the client only shows the top few), and people
+    without a score for that metric are left out (sharing off, or nothing logged)."""
+    rows = [p for p in people if p.get(key) is not None and (lowest_first or p[key] > 0)]
+    rows.sort(key=lambda p: (p[key] if lowest_first else -p[key], p["name"].lower()))
+    return [p["id"] for p in rows]
+
+
+def challenges_for(people, week, me_id):
+    """GET /api/challenges payload from me + my friends' latest snapshots. Pure: no DB, no I/O.
+    `people` is [(user, profile_or_None), ...]; a profile with shared=False (or no profile at all)
+    contributes its name and level only. `week` may be any day of the week."""
+    week = _week_key(week) or week
+    monday = date.fromisoformat(week)
+    out_people, group = [], {"workouts": 0, "sets": 0, "volume": 0}
+    for u, prof in people:
+        p = {"id": u["id"], "name": clean_text(u.get("name"), 30) or "Athlete",
+             "avatar": u.get("avatar"), "lv": _num((prof or {}).get("lv"), 0, 50), "mine": u["id"] == me_id,
+             "shared": bool(prof and prof.get("shared") is not False)}
+        if p["shared"]:
+            s = _challenge_scores(prof, week, (monday - timedelta(days=7)).isoformat())
+            p.update(workouts=s["workouts"], sets=s["sets"], streak=s["streak"], balance=s["balance"])
+            group["workouts"] += s["workouts"]
+            group["sets"] += s["sets"]
+            group["volume"] += s["volume"]
+        out_people.append(p)
+    out_people.sort(key=lambda p: (not p["mine"], p["name"].lower()))     # you first, then by name
+    return {"ok": True, "week": week, "prev": (monday - timedelta(days=7)).isoformat(),
+            "next": (monday + timedelta(days=7)).isoformat(), "people": out_people,
+            "rank": {"workouts": _rank(out_people, "workouts"), "sets": _rank(out_people, "sets"),
+                     "streak": [p["id"] for p in out_people if p.get("streak")],
+                     "balance": _rank(out_people, "balance", lowest_first=True)},
+            "group": group}
 
 
 def limited(key, kind):
@@ -1132,6 +1256,17 @@ class Handler(BaseHTTPRequestHandler):
                 "SELECT * FROM posts WHERE created < ? AND (user_id=? OR user_id IN (SELECT b FROM friends WHERE a=?)) "
                 "ORDER BY created DESC LIMIT ?", (before, uid, uid, FEED_PAGE)).fetchall()
             return 200, {"ok": True, "posts": [post_json(con, r, uid) for r in rows]}
+
+        if method == "GET" and path == "/api/challenges":
+            # me + my friends only, straight from the latest snapshots: no new table, no history
+            week = _week_arg(qs)
+            rows = con.execute("SELECT u.id, u.name, u.avatar, p.data FROM users u "
+                               "LEFT JOIN profiles p ON p.user_id = u.id "
+                               "WHERE u.id = ? OR u.id IN (SELECT b FROM friends WHERE a = ?) "
+                               "ORDER BY u.name COLLATE NOCASE", (uid, uid)).fetchall()
+            people = [({"id": r["id"], "name": r["name"], "avatar": media_url(r["avatar"])},
+                       json.loads(r["data"]) if r["data"] else None) for r in rows]
+            return 200, challenges_for(people, week, uid)
 
         raise ApiError(404, "not found")
 

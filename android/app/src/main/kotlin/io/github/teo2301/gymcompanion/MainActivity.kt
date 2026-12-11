@@ -71,6 +71,15 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    /** Android 13+ asks for notifications once, the first time a rest timer starts (restAlarm below). */
+    private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private fun askNotifyOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || RestAlert.hasPermission(this)) return
+        if (!RestAlert.askOnce(this)) return
+        try { notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) } catch (e: Exception) { }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -244,6 +253,23 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun mode(): String = "public"
+
+        /** Rest timer in the background (restalarm.js): countdown on the lock screen + an exact wake-up that
+         *  buzzes when the rest is over. Called whenever the live workout's rest_until changes. */
+        @JavascriptInterface
+        fun restAlarm(untilMs: Long, next: String): Boolean {
+            runOnUiThread {
+                askNotifyOnce()
+                try { RestAlert.start(this@MainActivity, untilMs, next, System.currentTimeMillis()) } catch (e: Exception) { }
+            }
+            return true
+        }
+
+        /** Rest skipped, +30 s undone, workout finished/discarded or the app came back to the foreground. */
+        @JavascriptInterface
+        fun restCancel() {
+            runOnUiThread { try { RestAlert.stop(this@MainActivity) } catch (e: Exception) { } }
+        }
 
         /** Workout share card (PNG, base64): Android share menu (Instagram, Strava, WhatsApp...). */
         @JavascriptInterface

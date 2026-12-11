@@ -3,6 +3,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- rest timer: show the countdown + the "rest over" alert (asked once on Android 13+, first rest) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- rest timer: wake the phone on time with the screen off. Alarm-clock class permission, granted at install. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <!-- No cloud backup: workout/health data stays on the phone (export file is the backup).
          Android 12+ still allows device-to-device transfer, which is exempt from this flag. -->
@@ -43,6 +47,8 @@
                 <data android:scheme="wear" android:host="*" android:path="/gym/nudge" />
             </intent-filter>
         </service>
+        <!-- rest timer: the exact wake-up that turns the countdown into a "Rest over" alert (works with the app closed) -->
+        <receiver android:name=".RestAlarmReceiver" android:exported="false" />
     </application>
 
 </manifest>

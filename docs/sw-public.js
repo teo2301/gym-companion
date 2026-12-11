@@ -3,9 +3,9 @@
  * Strategy: serve from cache, refresh in the background; a new CACHE name drops old copies.
  * Bump CACHE whenever any shipped file changes (tools/build.sh does this from a content hash).
  */
-var CACHE = 'gym-public-0984c2721e77';
-var SHELL = ['./', 'index.html', 'config.js', 'body.js', 'character.js', 'gymcore.js', 'gymstore.js',
-  'backup.js', 'pwa.js', 'photo.js', 'social.js', 'charts.js', 'progress.js', 'wrap.js', 'cardio.js', 'watchlink.js', 'sharecard.js', 'fonts/inter-var.woff2', 'exercises.json',
+var CACHE = 'gym-public-4b636c0fc8c0';
+var SHELL = ['./', 'index.html', 'config.js', 'body.js', 'character.js', 'gymcore.js', 'gymcache.js', 'gymstore.js',
+  'backup.js', 'pwa.js', 'photo.js', 'social.js', 'challenges.js', 'charts.js', 'bodymeas.js', 'ratings.js', 'progress.js', 'photocmp.js', 'wrap.js', 'focus.js', 'injury.js', 'achieve.js', 'bg.js', 'cardio.js', 'watchlink.js', 'restalarm.js', 'nextplan.js', 'evaluate.js', 'goals.js', 'solo.js', 'trophy.js', 'story.js', 'sharecard.js', 'nav.js', 'fonts/inter-var.woff2', 'design.css', 'exercises.json',
   'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'revamp.css'].concat(
   ['m', 'f'].reduce(function (a, b) { for (var i = 1; i <= 5; i++) a.push('lifter/' + b + i + '.webp', 'lifter/' + b + i + '.skin.png'); return a; }, []))
   // Extra hairstyles: written by avatar/tools/cut.py --register (one line per style = 10 paths).

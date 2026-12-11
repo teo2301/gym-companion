@@ -17,6 +17,7 @@ if (!N) return;
 
 var running = false, again = false, quiet = false, timer = null, retry = null, attached = null;
 var lastLive = '', lastPlan = '', lastAvatar = '';
+var seen = 0;                  // when the watch last sent anything (phase F: "is the watch running this workout?")
 var MAX_ITEM = 90000;          // a Data Layer item is limited to 100 KB
 
 function parse(s, d) { try { return JSON.parse(s); } catch (e) { return d; } }
@@ -124,10 +125,15 @@ function tipsFor(s, ops) {
 function sync() {
   var s = S();
   if (!s || !s.live) return Promise.resolve();
+  // Owner link configured but the server is unreachable: this page fell back to the empty on-device store.
+  // Publishing it would clear the live workout on the watch, and applying watch actions here would lose them.
+  // Stay quiet (leave the watch's queue untouched) until a reload reconnects to the owner's server.
+  if (s.ownerFallback) return Promise.resolve();
   if (running) { again = true; return Promise.resolve(); }
   running = true; quiet = true;
   var ops = parse(N.drainWatchOps(), []);
   if (!Array.isArray(ops)) ops = [];
+  if (ops.length) seen = Date.now();     // a watch that logs, rates or sends heart rate is a watch that is here
   ops.sort(byTime);
   var failed = false;
   var applied = ops.length
@@ -174,6 +180,6 @@ function attach(store) {
   sync();
 }
 
-g.GymWatch = {attach: attach, poke: function () { poke(0); }, sync: sync};
+g.GymWatch = {attach: attach, poke: function () { poke(0); }, sync: sync, lastSeen: function () { return seen; }};
 document.addEventListener('visibilitychange', function () { if (!document.hidden) poke(300); });
 })(window);

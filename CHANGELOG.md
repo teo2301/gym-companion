@@ -3,6 +3,27 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.36 — 11 Dec 2026: new navigation and search, goals, timed holds, workout evaluation
+
+- **New navigation.** Home, Progress, Start (in the middle), Friends and Me sit in a bottom bar; on a tablet or
+  folded-out phone the same bar becomes a left rail. Progress now holds **Charts · Goals · Body**, with the
+  calendar, wrap-up and trophy wall inside it.
+- **Search.** The magnifier searches features and your workouts; tap a result to jump straight there.
+- **Goals and body.** Set up to three lift goals (target estimated 1RM and a date) and see the pace on Home and
+  on each exercise. Progress → Body logs weight, waist, chest, arm and thigh.
+- **Timed holds.** Plank and side plank are logged in seconds with a seconds target, not weight and reps, and
+  they are no longer mistaken for cardio in your history.
+- **Workout evaluation.** The done screen now reads the session: **what went well**, **what can improve**, which
+  lifts are **ready for more** and which should **stay**, and how today moved your training goal and lift goals.
+  The effectiveness score's bands are 60 Solid, 70 Strong, 80 Very strong and 90 Excellent.
+- **Advice that knows your week.** The effectiveness card no longer suggests a leg exercise when legs were
+  trained earlier in the week.
+- **Watch.** A live workout stays on the watch when the phone briefly loses the server: the watch keeps the
+  session and queues its sets until the owner link is back. Holds show in seconds.
+- **Dashboard.** A cleaner ledger layout, a level ruler, a labelled calendar and mobile fixes.
+  [Open the dashboard](https://teo2301.github.io/gym-companion/dashboard.html).
+- Install over the existing app; your data is kept. The watch app is updated too.
+
 ## 1.35 — 10 Dec 2026: dashboard on the home screen, themes, recent workouts
 
 - **Easier to find.** The home screen has two new sections under Friends: **Web dashboard** (Open dashboard) and

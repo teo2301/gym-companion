@@ -42,7 +42,7 @@ import kotlin.math.roundToInt
  *   Home      -> suggested routine + all routines (bezel scrolls)
  *   Exercise  -> big weight × reps (bezel changes the highlighted one, tap to switch), ✓ logs the
  *                set; ≡ opens the exercise list (also on the rest screen)
- *   Rate      -> after each working set: bezel picks effort 1-10 (RPE), OK saves it (the phone's coach adds a tip)
+ *   Rate      -> after each working set: bezel picks effort 1-5 (saved as RPE 6-10, as on the phone), OK saves it (the phone's coach adds a tip)
  *   Rest      -> countdown ring; bezel adds/removes 15 s; ends with a buzz, then back to Exercise
  *   Summary   -> time, volume, sets, PRs, heart rate
  * Everything mirrors the phone page (/gym/) live through the server; works offline too.
@@ -490,9 +490,9 @@ class MainActivity : ComponentActivity() {
         val n = Store.session?.getJSONArray("exercises")?.optJSONObject(idx)?.optJSONArray("done")?.length() ?: 0
         if (n > 0) {
             rateFor = idx to n - 1
-            // start from how the previous set of this exercise felt, else 8 (hard, ~2 reps left)
+            // start from how the previous set of this exercise felt, else 3 = Hard (RPE 8, ~2 reps left)
             val prev = ex.getJSONArray("done").optJSONObject(n - 2)
-            rateVal = prev?.optDouble("rpe")?.takeIf { !it.isNaN() }?.roundToInt()?.coerceIn(1, 10) ?: 8
+            rateVal = prev?.optDouble("rpe")?.takeIf { !it.isNaN() }?.let { (it.roundToInt() - 5).coerceIn(1, 5) } ?: 3
             shownKey = ""; render()        // Store.log already redrew (to Rest) before rateFor was set
         }
         // celebrate immediately if it was a PR (Store marks it locally)
@@ -547,7 +547,7 @@ class MainActivity : ComponentActivity() {
 
     // =================================================================== RATE (effort after a set)
     private var rateFor: Pair<Int, Int>? = null      // (exercise index, set index) waiting for a rating
-    private var rateVal = 8
+    private var rateVal = 3                          // effort 1-5; saved as RPE rateVal + 5
     private lateinit var rateNum: TextView
     private lateinit var rateWord: TextView
     private lateinit var rateRing: EdgeRing
@@ -558,20 +558,20 @@ class MainActivity : ComponentActivity() {
         return session()?.getJSONArray("exercises")?.optJSONObject(e)?.optJSONArray("done")?.optJSONObject(i)
     }
 
-    private fun rateColor(v: Int) = when { v >= 9 -> C.HR; v >= 7 -> C.VOLT; else -> C.DIM }
+    private fun rateColor(v: Int) = when { v >= 4 -> C.HR; v >= 2 -> C.VOLT; else -> C.DIM }
+    /** Same words as the phone's effort buttons, plus the reps-left hint. */
     private fun rateLabel(v: Int) = when (v) {
-        10 -> "Max · not 1 more"
-        9 -> "Could do 1 more"
-        8 -> "Could do 2 more"
-        7 -> "Could do 3 more"
-        5, 6 -> "Could do 4+ more"
-        else -> "Easy · many more"
+        5 -> "Max · not 1 more"
+        4 -> "Very hard · 1 more"
+        3 -> "Hard · 2 more"
+        2 -> "Moderate · 3 more"
+        else -> "Easy · 4+ more"
     }
 
     private fun paintRate() {
         rateNum.text = rateVal.toString(); rateNum.setTextColor(rateColor(rateVal))
         rateWord.text = rateLabel(rateVal)
-        rateRing.color = rateColor(rateVal); rateRing.setProgress(rateVal / 10f, 120)
+        rateRing.color = rateColor(rateVal); rateRing.setProgress(rateVal / 5f, 120)
     }
 
     private fun buildRate() {
@@ -581,7 +581,7 @@ class MainActivity : ComponentActivity() {
         val ex = session()!!.getJSONArray("exercises").getJSONObject(e)
         rateRing = EdgeRing(this).apply { stroke = W * 0.04f; glow = false; track = C.CARD2 }
         content.addView(rateRing, FrameLayout.LayoutParams(-1, -1))
-        rateRing.setProgress(rateVal / 10f, 0)
+        rateRing.setProgress(rateVal / 5f, 0)
         place(tv("HOW HARD?", 10f, C.DIM, true).apply { letterSpacing = 0.2f }, .5f, .13f, .6f)
         val w = d.optDouble("w")
         place(tv((if (w > 0) fmt(w) + " kg × " else "") + d.optInt("r") + " · " +
@@ -593,7 +593,7 @@ class MainActivity : ComponentActivity() {
         place(circleBtn("−", C.CARD, Color.WHITE, 18f) { stepRate(-1) }, .2f, .42f, .15f, .15f)
         place(circleBtn("+", C.CARD, Color.WHITE, 18f) { stepRate(1) }, .8f, .42f, .15f, .15f)
         place(pill("OK", C.VOLT, C.ON_ACCENT, 15f) {
-            buzz(30); Store.rate(e, i, rateVal.toDouble()); rateFor = null; shownKey = ""; render()
+            buzz(30); Store.rate(e, i, (rateVal + 5).toDouble()); rateFor = null; shownKey = ""; render()
         }, .5f, .74f, .34f, .14f)
         place(tv("skip", 10f, C.DIM2).apply { setPadding(0, 16, 0, 16); setOnClickListener { haptic(it); rateFor = null; shownKey = ""; render() } },
             .5f, .82f, .3f)
@@ -601,7 +601,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stepRate(dir: Int) {
-        val v = (rateVal + dir).coerceIn(1, 10)
+        val v = (rateVal + dir).coerceIn(1, 5)
         if (v == rateVal) return
         rateVal = v
         if (screen == Screen.RATE && ::rateNum.isInitialized) { paintRate(); bumpView(rateNum, v.toString(), dir > 0) }

@@ -108,6 +108,7 @@ def main():
         # --- Alice joins by email (default path) with a profile photo; AUTH_DEBUG returns the code
         A.goto(site_origin + "/")
         onboard(A, 80)
+        A.click("#tabFriends"); A.wait_for_timeout(400)     # friends now live in their own tab
         A.locator("#sJoin").scroll_into_view_if_needed(); A.click("#sJoin")
         A.fill("#sEm", "alice@example.com"); A.fill("#sName", "Alice"); A.set_input_files("#sAva", ava)
         A.wait_for_selector("#sAvaPrev img", timeout=5000)
@@ -119,8 +120,9 @@ def main():
         A.fill("#sEmC", dev_code); A.click("#sEmOk")
         save_recovery_key(A, "Alice")
         check(True, "Alice joined by email and saved her recovery key")
+        A.click("#tabMe"); A.wait_for_timeout(500)                     # Web dashboard / Other devices moved to Me
         A.wait_for_selector("#dashSec #dOpen", state="visible", timeout=10000)
-        check(A.is_visible("#devSec #dDev"), "home shows Web dashboard + Other devices once joined")
+        check(A.is_visible("#devSec #dDev"), "Me shows Web dashboard + Other devices once joined")
         A.click("#dDev")
         A.wait_for_function("/^[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test((document.getElementById('sDev') || {}).textContent || '')", timeout=10000)
         check("dashboard.html" in A.inner_text("#sheetBody"), "Other devices gives a one-time code and the dashboard address")
@@ -130,7 +132,7 @@ def main():
         code = A.inner_text(".scode").strip()
         check(len(code) == 9 and code[4] == "-", "Alice joined, friend code " + code)
         A.screenshot(path=SHOTS / "social-1-alice-friends.png")
-        A.evaluate("closeSheet()")
+        A.evaluate("closeSheet(); show('home')")
 
         # --- Bob opens Alice's invite link on a fresh install: onboarding first, then join, then accept
         B.goto(site_origin + "/#friend=" + code)
@@ -198,7 +200,27 @@ def main():
         # --- Bob opens Alice's profile: level + recent workouts
         A.evaluate("Social.sync(true)"); A.wait_for_timeout(1500)
         B.evaluate("closeSheet()"); B.wait_for_timeout(300); B.evaluate("Social.friends()")
-        B.wait_for_selector("#sList .sfn", timeout=8000); B.click("#sList .sfn")
+        B.wait_for_selector("#sList .sfn", timeout=8000)
+
+        # --- weekly challenges (phase C): one quiet card in the Friends tab, this week + last week
+        B.wait_for_selector("#chCard .chk", timeout=10000)
+        B.wait_for_selector("#chCard .chkg", timeout=12000)          # the shared group total has loaded
+        ch = B.inner_text("#chCard")
+        check("Weekly challenge" in ch and "together" in ch, "Friends tab shows the weekly challenge with one shared total (%r)" % ch.replace("\n", " ")[:90])
+        check("Alice" in ch and "workouts" in ch.lower(), "the challenge card ranks this week's workouts")
+        B.screenshot(path=SHOTS / "social-12-bob-challenges.png")
+        this_week = B.inner_text("#chCard .chkh small")
+        B.click("#chCard .chkbtn")
+        B.wait_for_function("(function(){var s=document.querySelector('#chCard .chkh small');return !!s&&s.textContent!==%r})()" % this_week, timeout=10000)
+        check(B.inner_text("#chCard .chkbtn") == "This week", "the challenge card can look at last week and come back")
+        B.screenshot(path=SHOTS / "social-13-bob-challenges-last-week.png")
+        B.click("#chCard .chkbtn")
+        B.wait_for_function("(function(){var s=document.querySelector('#chCard .chkh small');return !!s&&s.textContent===%r})()" % this_week, timeout=10000)
+        B.evaluate("document.documentElement.setAttribute('data-theme','aurora')"); B.wait_for_timeout(350)
+        B.screenshot(path=SHOTS / "social-14-bob-challenges-aurora.png")      # second theme, same 412px card
+        B.evaluate("document.documentElement.setAttribute('data-theme','volt')"); B.wait_for_timeout(200)
+
+        B.click("#sList .sfn")
         B.wait_for_selector("#pv .pvnum", timeout=8000)
         pv = B.inner_text("#pv")
         check("Alice" in pv and "recent workouts" in pv.lower(), "Bob sees Alice's profile page (%r)" % pv[:80].replace("\n", " "))
@@ -219,15 +241,27 @@ def main():
         B.locator("#pvCal").scroll_into_view_if_needed(); B.screenshot(path=SHOTS / "social-6-bob-alice-calendar.png")
         B.click("#pvProg"); B.wait_for_selector("#prog.on #pg_train svg", timeout=10000)
         check("Alice" in B.inner_text("#pgTitle") and "Workouts\n1" in B.inner_text(".pgtiles"), "Bob sees Alice's full Progress tiles")
-        check(B.locator("#pg_bw").count() == 0 and B.locator("#pg_evo").count() == 0 and B.locator("#pg_split").count() == 1 and B.locator("#pg_qual").count() == 1,
+        check(B.locator("#pg_bw").count() == 0 and B.locator("#pg_evo").count() == 0 and B.locator("#pg_split").count() == 1 and B.locator("#pg_str").count() == 1 and B.locator("#pg_qual").count() == 0,
               "friend Progress: same cards, no bodyweight / private photos")
         B.screenshot(path=SHOTS / "social-7-bob-alice-progress.png")
         B.evaluate("GymBack()"); B.wait_for_selector("#pv .pvnum", timeout=8000)
         check(B.evaluate("cur") == "home", "Back from her Progress returns to her profile")
 
+        # --- Trophy wall (phase S): a friend's view comes from the snapshot only, so it says
+        # read-only, has no per-set rep tile and nothing on it opens an editor.
+        check(B.locator("#pvTrophy").count() == 1, "a shared profile offers the trophy wall")
+        B.click("#pvTrophy"); B.wait_for_selector("#trophy.on .trwtile", timeout=10000)
+        check("Read-only" in B.inner_text("#trwSub"), "a friend's trophy wall says it is read-only")
+        check(B.locator("#trwBody .trwtile[data-tile='reps']").count() == 0,
+              "the snapshot carries no whole sets, so a friend gets no rep tile")
+        check(B.locator("#trwBody button.trwtile").count() == 0, "a friend's trophy tiles are not tappable")
+        B.wait_for_timeout(600)                             # let the profile sheet finish closing
+        B.screenshot(path=SHOTS / "social-7b-bob-alice-trophy.png")
+        B.click("#trwBack"); B.wait_for_selector("#pv .pvnum", timeout=8000)
+
         # --- photos: a progress photo + a character photo, Private by default, Public = friends see them
         A.evaluate("closeSheet(); show('home')"); A.wait_for_timeout(300)
-        A.evaluate("GymProfile.open()"); A.wait_for_selector("#meCal .gcd", timeout=8000)
+        A.evaluate("GymProfile.open()"); A.wait_for_selector("#mePhIn", state="attached", timeout=8000)
         A.set_input_files("#mePhIn", prog); A.wait_for_selector('#mePh .tlrow[data-kind="progress"]', timeout=8000)
         A.evaluate("GymPhoto.timeline().then(function (l) { return GymPhoto.savePhoto(l[0].img, {lv: 7}); }).then(function () { GymProfile.open(); })")
         A.wait_for_selector('#mePh .tlrow[data-kind="character"]', timeout=8000)
@@ -271,7 +305,7 @@ def main():
             A.wait_for_timeout(800)
             if A.locator("#lvup.on").count():
                 A.click("#lvup")
-            A.evaluate("GymProfile.open()"); A.wait_for_selector("#meCal .gcd", timeout=10000)
+            A.evaluate("Progress.open()"); A.wait_for_selector("#meCal .gcd", timeout=10000)
             day = A.evaluate("(function(){var d=new Date(Date.now()-2*864e5);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)})()")
             for _ in range(2):
                 if A.locator('#meCal .gcd[data-d="%s"]' % day).count():

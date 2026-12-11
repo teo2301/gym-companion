@@ -411,7 +411,9 @@ function friendsSheet() {
     '<div class="scode">' + e(me.code) + '</div>' +
     '<div class="sbtns" style="margin-bottom:16px"><button class="pri" id="sInvite">Share invite</button><button id="sCopy">Copy code</button><button id="sProf">👤 Profile</button></div>' +
     '<div class="scin" style="margin-bottom:16px"><input class="txt" id="sAdd" placeholder="Friend’s code or username" autocomplete="off" autocapitalize="characters"><button id="sAddGo">Add</button></div>' +
+    '<div id="chCard"></div>' +
     '<div class="label" style="margin:0 2px 8px">Your friends</div><div id="sList"><p class="sub">Loading…</p></div>');
+  if (window.Challenges) Challenges.mount($('chCard'));       // the weekly challenge card (phase C), when there are friends
   $('sInvite').onclick = function () {
     var txt = 'Add me on Gym Companion: ' + link;
     if (navigator.share) navigator.share({title: 'Gym Companion', text: 'Add me on Gym Companion (code ' + me.code + ')', url: link}).catch(function () {});
@@ -488,18 +490,20 @@ function loadFriends() {
     Array.prototype.forEach.call($('sList').querySelectorAll('button[data-id]'), function (b) {
       b.onclick = function () {
         if (!confirm('Remove ' + b.getAttribute('data-n') + '? You stop seeing each other’s posts.')) return;
-        api('DELETE', '/api/friends/' + b.getAttribute('data-id')).then(function () { loadFriends(); renderHome(); }).catch(function (err) { toast(err.message); });
+        api('DELETE', '/api/friends/' + b.getAttribute('data-id')).then(function () { loadFriends(); renderHome(); refreshChallenges(); }).catch(function (err) { toast(err.message); });
       };
     });
   }).catch(function (err) { if ($('sList')) $('sList').innerHTML = '<p class="sub">' + e(err.message) + '</p>'; });
 }
+/* the weekly challenge card (phase C) reloads when the friends list changes */
+function refreshChallenges() { if (window.Challenges && $('chCard')) Challenges.mount($('chCard')); }
 function addFriend(input) {
   var v = String(input || '').trim(); if (!v) { toast('Type a friend code or username'); return; }
   var compact = v.replace(/[^A-Za-z0-9]/g, '');
   var body = (v.indexOf('-') >= 0 || compact.length === 8) ? {code: v} : {username: v.replace(/^@/, '')};
   return api('POST', '/api/friends', body).then(function (j) {
     buzz([10, 40, 10]); toastOk('You and ' + j.friend.name + ' are now friends'); if ($('sAdd')) $('sAdd').value = '';
-    loadFriends(); renderHome();
+    loadFriends(); renderHome(); refreshChallenges();
   }).catch(function (err) { toast(err.message); });
 }
 function copy(t) {
@@ -523,7 +527,8 @@ function cardFor(w, summary) {
   return {title: w.title, date: w.date_str, minutes: (summary && summary.minutes) || w.duration_min, sets: (summary && summary.sets) || w.total_sets,
     volume: (summary && summary.volume) || w.total_volume_kg, lv: o.lv || 0, tier: o.tier || '',
     lifts: lifts.map(function (l) { return {name: l.name, w: l.w, r: l.r, sets: l.sets}; }),
-    prs: ((summary && summary.prs) || []).map(function (p) { return p.ex + ' ' + kg(p.w) + ' kg × ' + p.r; })};
+    prs: ((summary && summary.prs) || []).filter(function (p) { return p.kind !== 'reps'; })
+      .map(function (p) { return p.ex + ' ' + kg(p.w) + ' kg × ' + p.r; })};
 }
 /* Optional "about me" shown on my profile: each of weight / height / favourite lift only if I ticked it (default off). */
 function bodyShare(sb, bw, ht, fav) {
@@ -546,7 +551,8 @@ function buildSnapshot() {
   var base = {lv: o.lv, tier: o.tier, score: o.score, xp: ((o.score * 10) % 1)};
   if (!shareOn) { base.shared = false; return Promise.resolve(base); }     // "Share my stats" off: name + level only
   return Promise.all([Store.workouts(), Store.stats ? Store.stats().catch(function () { return null; }) : null,
-    Store.get('shareBody'), Store.get('height'), Store.get('favLift'), Store.get('bodyweight')]).then(function (v) {
+    Store.get('shareBody'), Store.get('height'), Store.get('favLift'), Store.get('bodyweight'),
+    window.Achieve && Achieve.summary ? Achieve.summary() : null]).then(function (v) {
     // server-linked (owner) mode: a weight typed in Settings wins over the server's figure, since that is what the person chose to show
     var list = v[0], st = v[1], P = window.prog || {}, body = bodyShare(v[2], (Store.remote && v[5] > 0) ? v[5] : P.bodyweight, v[3], v[4]);
     var total = list.reduce(function (t, w) { return t + (w.total_volume_kg || 0); }, 0);
@@ -568,10 +574,15 @@ function buildSnapshot() {
           // calendar: every workout, newest first, compact (date, title, minutes, kg, sets) - nothing else
           days: list.map(function (w) { return {d: w.date_str, t: w.title, m: w.duration_min || 0, v: w.total_volume_kg || 0, s: w.total_sets || 0}; }),
           week: window.plan && plan.week ? plan.week : null,
-          progress: st ? {stats: {workouts: st.workouts || [], exercises: (st.exercises || []).slice(0, 200), prs: (st.prs || []).slice(-500)},
+          progress: st ? {stats: {workouts: st.workouts || [], exercises: (st.exercises || []).slice(0, 200),
+            prs: (st.prs || []).filter(function (p) { return p.kind !== 'reps'; }).slice(-500)},
             prog: {overall: P.overall || null, strongest: P.strongest || null, weakest: P.weakest || null,
               weeks: (P.weeks || []).map(function (w) { return {week: w.week, lv: w.lv, score: w.score, sets: w.sets || {}, groups: w.groups || {}}; }),
               muscles: P.muscles || {}}} : null};
+        // achievements: the count and the three hardest-earned only, and only while sharing is on (phase D)
+        if (v[6]) snap.achievements = {count: v[6].count, top: v[6].top};
+        // phase Q: the scene behind the character is a cosmetic choice, shared with stats only
+        if (window.GymBg && GymBg.current() !== 'none') snap.bg = GymBg.current();
         return fit(snap);
       });
   });
@@ -665,6 +676,17 @@ function ownerSync(force) {
 }
 
 /* ---------- a friend's profile page: level, calendar, full Progress (read-only), photos timeline */
+/* Achievements from the snapshot (phase D): a count, a badge and up to three titles. The ids come
+ * from the server, so unknown ones are dropped and the number is re-checked before it is shown. */
+function achievementsLine(a) {
+  var n = Math.max(0, Math.round(Number(a && a.count) || 0));
+  var titles = window.Achieve && Achieve.titles ? Achieve.titles(asArrayOf(a && a.top)) : [];
+  var badge = window.Achieve && Achieve.badge ? Achieve.badge(n).name : '';
+  return '<div class="pvach"><b>\uD83C\uDFC5 ' + n + ' achievement' + (n === 1 ? '' : 's') + '</b>' +
+    (badge ? ' <span class="achb">' + e(badge) + '</span>' : '') +
+    (titles.length ? '<small>' + e(titles.join(' · ')) + '</small>' : '') + '</div>';
+}
+function asArrayOf(v) { return Array.isArray(v) ? v : []; }
 var friendCache = {};
 function profileView(id) {
   openSheet('<div id="pv"><p class="sub">Loading…</p></div>');
@@ -697,21 +719,32 @@ function profileView(id) {
       '<div><b>' + s.streak_weeks + '</b><small>week streak</small></div><div><b>' + s.avg_week + '</b><small>per week</small></div></div>';
     h += '<div class="label" style="margin:16px 2px 6px">Training calendar</div><div class="pvcal" id="pvCal"></div>';
     if (p.progress) h += '<button class="log" id="pvProg" style="margin-top:12px">📈 See ' + (j.mine ? 'my' : e(u.name) + '’s') + ' full Progress</button>';
+    if (p.progress && window.Trophy) h += '<button class="pgopen" id="pvTrophy" style="margin-top:8px">🏆 Trophy wall <span>›</span></button>';
     if (p.muscles.length) h += '<div class="label" style="margin:14px 2px 6px">Muscle levels</div>' + p.muscles.map(function (m) {
       var i = m.score < 0 ? 0 : Math.min(4, Math.floor(m.score)), w = Math.max(4, Math.min(100, (m.score + 1) / 6 * 100));
       return '<div class="pvm"><span>' + e(m.name) + '</span><div><i style="width:' + w + '%;background:' + tc[i] + '"></i></div><small>' + e(m.level) + '</small></div>';
     }).join('');
+    if (p.achievements && p.achievements.count) h += '<div class="label" style="margin:14px 2px 6px">Achievements</div>' + achievementsLine(p.achievements);
+    if (window.Focus) h += '<div class="label" style="margin:14px 2px 6px">Focus areas</div><div id="pvFocus"></div>';
     h += photosHtml;
     h += '<div class="label" style="margin:14px 2px 6px">Recent workouts</div>' + (p.workouts.length ? p.workouts.map(function (w) {
       return '<div class="pvwd">' + e(w.date) + '</div>' + workoutCard(w);
     }).join('') : '<p class="sub">No workouts yet.</p>');
     $('pv').innerHTML = h;
+    // phase Q: the scene behind the character (my own choice; a friend's only when the snapshot carries it)
+    var pvFig = $('pv').querySelector ? $('pv').querySelector('.pvfig') : null;
+    if (pvFig && window.GymBg) GymBg.apply(pvFig, j.mine ? null : (p.bg || 'none'));
     // calendar: strictly read-only for friends (no add / edit controls), built with textContent
     GymCal.render($('pvCal'), (p.days || []).map(function (d) { return {date: d.d, title: d.t, minutes: d.m, volume: d.v, sets: d.s}; }),
       {key: 'f' + id, editable: false});
+    if (window.Focus && $('pvFocus')) Focus.render($('pvFocus'), Focus.fromSnapshot(p, Date.now()), {readOnly: true});
     if ($('pvProg')) $('pvProg').onclick = function () {
       buzz(); closeSheet();
       Progress.openFriend({name: u.name, mine: j.mine, data: p.progress, week: p.week, back: function () { profileView(id); }});
+    };
+    if ($('pvTrophy')) $('pvTrophy').onclick = function () {
+      buzz(); closeSheet();
+      Trophy.openSnapshot(p.progress, {name: u.name, mine: j.mine, readOnly: true, back: function () { profileView(id); }});
     };
     drawPhotos();
   }).catch(function (err) { if ($('pv')) $('pv').innerHTML = '<p class="sub">' + e(err.message) + '</p>'; });

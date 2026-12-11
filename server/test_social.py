@@ -139,6 +139,98 @@ def accounts(base):
     check(c("POST", "/api/auth/start", {"email": "not-an-email"})[0] == 400, "invalid email rejected")
 
 
+def challenges(base):
+    """Weekly challenges (phase C): weeks keyed from the snapshot's date strings, sharing off,
+    no friends, an unknown week, and never a single day in the payload."""
+    ip = [40]
+
+    def c(method, path, body=None, token=None):
+        ip[0] += 1
+        return call(base, method, path, body, token=token, ip="10.40.0.%d" % (ip[0] % 250 + 1))
+
+    def reg(name):
+        _, r, _ = c("POST", "/api/register", {"name": name})
+        return r["token"], r["me"]
+
+    def prof(days, weeks=None, shared=True, lv=10):
+        return {"lv": lv, "tier": "Intermediate", "score": 1.8, "xp": 0.2, "shared": shared, "days": days,
+                "stats": {"workouts": len(days), "volume": 1000, "streak_weeks": 1, "avg_week": 2.0, "since": "2026-01-01"},
+                "progress": {"prog": {"weeks": weeks or []}}}
+
+    M, m = reg("Chal Me")
+    F, f = reg("Chal Friend")
+    S, s = reg("Chal Stranger")
+    check(c("POST", "/api/friends", {"code": f["code"]}, token=M)[0] == 200, "challenges: I add my friend")
+
+    me_days = [{"d": "2026-12-13", "t": "Sunday late", "m": 50, "v": 3000, "s": 12},   # Sunday 23:30 UK
+               {"d": "2026-12-07", "t": "Push", "m": 40, "v": 2000, "s": 10},
+               {"d": "2026-11-30", "t": "Pull", "m": 40, "v": 1000, "s": 8},
+               {"d": "2026-12-14", "t": "Next week", "m": 40, "v": 1, "s": 99},
+               {"d": "2026-10-25", "t": "BST Sunday", "m": 30, "v": 500, "s": 5},     # the clocks went back
+               {"d": "2026-10-26", "t": "After BST", "m": 30, "v": 600, "s": 6}]
+    me_weeks = [{"week": "2026-12-07", "lv": 25, "score": 2.0, "groups": {"push": 14, "pull": 12, "legs": 10, "core": 0}}]
+    friend_days = [{"d": "2026-12-09", "t": "Legs", "m": 45, "v": 4000, "s": 20},
+                   {"d": "2026-12-02", "t": "Legs", "m": 45, "v": 4000, "s": 20}]
+    friend_weeks = [{"week": "2026-12-07", "lv": 5, "score": 1.0, "groups": {"push": 20, "pull": 20, "legs": 20, "core": 20}}]
+    stranger_days = [{"d": "2026-12-08", "t": "Stranger session", "m": 60, "v": 9000, "s": 50}]
+    check(c("PUT", "/api/me/profile", prof(me_days, me_weeks, lv=30), token=M)[0] == 200, "challenges: my snapshot saved")
+    check(c("PUT", "/api/me/profile", prof(friend_days, friend_weeks, lv=12), token=F)[0] == 200, "challenges: my friend's snapshot saved")
+    call(base, "PUT", "/api/me/profile", prof(stranger_days), token=S, ip="10.40.9.9")
+
+    check(call(base, "GET", "/api/challenges", ip="10.40.1.1")[0] == 401, "challenges: sign in first")
+    check(c("GET", "/api/challenges?week=yesterday", token=M)[0] == 400 and
+          c("GET", "/api/challenges?week=2026-02-30", token=M)[0] == 400,
+          "challenges: a week that isn't a date is refused")
+    out = c("GET", "/api/challenges?week=2026-12-10", token=M)             # a Thursday inside the week
+    check(out[0] == 200, "challenges: a normal week answers")
+    j = out[1]
+    check(j["week"] == "2026-12-07" and j["prev"] == "2026-11-30" and j["next"] == "2026-12-14",
+          "challenges: any day of the week is keyed to its Monday")
+    ids = [p["id"] for p in j["people"]]
+    check(sorted(ids) == sorted([m["id"], f["id"]]), "challenges: me + my friends only (never a stranger)")
+    by = {p["id"]: p for p in j["people"]}
+    check(by[m["id"]]["mine"] and not by[f["id"]]["mine"] and by[m["id"]]["lv"] == 30,
+          "challenges: my row is marked and levels come from the snapshots")
+    check((by[m["id"]]["workouts"], by[m["id"]]["sets"]) == (2, 22),
+          "challenges: Sunday 23:30 UK workout counted in the week it belongs to (Mon 7 Dec)")
+    check((by[f["id"]]["workouts"], by[f["id"]]["sets"]) == (1, 20), "challenges: my friend's week")
+    check(by[m["id"]]["streak"] and by[f["id"]]["streak"], "challenges: streak intact = trained this week and last")
+    check(j["group"] == {"workouts": 3, "sets": 42, "volume": 9000}, "challenges: one shared group total")
+    check(j["rank"]["workouts"] == [m["id"], f["id"]] and j["rank"]["sets"] == [m["id"], f["id"]],
+          "challenges: workouts and sets ranked")
+    check(j["rank"]["balance"] == [f["id"], m["id"]], "challenges: the lowest spread ranks first for balance")
+    dump = json.dumps(j)
+    check('"days"' not in dump and "2026-12-13" not in dump and "Sunday late" not in dump and "Stranger session" not in dump,
+          "challenges: only per-week totals leave the server, never anyone's days")
+    nxt = c("GET", "/api/challenges?week=2026-12-14", token=M)[1]
+    nb = {p["id"]: p for p in nxt["people"]}
+    check(nb[m["id"]]["workouts"] == 1 and nb[m["id"]]["sets"] == 99,
+          "challenges: the Sunday session does not slide into the next week")
+    bst1, bst2 = c("GET", "/api/challenges?week=2026-10-19", token=M)[1], c("GET", "/api/challenges?week=2026-10-26", token=M)[1]
+    b1, b2 = {p["id"]: p for p in bst1["people"]}, {p["id"]: p for p in bst2["people"]}
+    check((b1[m["id"]]["workouts"], b1[m["id"]]["sets"]) == (1, 5) and (b2[m["id"]]["workouts"], b2[m["id"]]["sets"]) == (1, 6),
+          "challenges: the BST-change Sunday stays in its own week")
+    check(c("PUT", "/api/me/profile", prof(friend_days, friend_weeks, shared=False, lv=12), token=F)[0] == 200,
+          "challenges: my friend turns sharing off")
+    off = c("GET", "/api/challenges?week=2026-12-07", token=M)[1]
+    off_by = {p["id"]: p for p in off["people"]}
+    check(off_by[f["id"]] == {"id": f["id"], "name": "Chal Friend", "avatar": None, "lv": 12, "mine": False, "shared": False},
+          "challenges: sharing off -> name + level, no scores at all")
+    check(f["id"] not in off["rank"]["workouts"] and off["group"] == {"workouts": 2, "sets": 22, "volume": 5000},
+          "challenges: a private snapshot is neither ranked nor in the group total")
+    solo = c("GET", "/api/challenges?week=2026-12-07", token=S)[1]
+    check([p["id"] for p in solo["people"]] == [s["id"]] and solo["group"] == {"workouts": 1, "sets": 50, "volume": 9000},
+          "challenges: with no friends you only see your own week")
+    old = c("GET", "/api/challenges?week=2001-01-01", token=M)[1]
+    check(old["group"] == {"workouts": 0, "sets": 0, "volume": 0} and
+          old["rank"] == {"workouts": [], "sets": [], "streak": [], "balance": []},
+          "challenges: a week with no history comes back empty, not as an error")
+    import datetime
+    today = datetime.date.today()
+    wk = (today - datetime.timedelta(days=today.weekday())).isoformat()
+    check(c("GET", "/api/challenges", token=M)[1]["week"] == wk, "challenges: no week argument means this week")
+
+
 def main():
     data = Path(tempfile.mkdtemp(prefix="gym-social-test-"))
     port = free_port()
@@ -233,6 +325,20 @@ def main():
         check(call(base, "PUT", "/api/me/profile", prof, token=B)[0] == 200, "profile snapshot saved")
         s, r, _ = call(base, "GET", "/api/users/%s" % b_me["id"], token=A)
         check(s == 200 and r["profile"]["lv"] == 26 and r["profile"]["workouts"][0]["title"] == "Push", "friend can view a profile")
+        # phase D/Q: achievements and the chosen scene survive the whitelist, scrubbed and clamped
+        call(base, "PUT", "/api/me/profile", dict(prof, achievements={"count": 7, "top": ["first_workout", "level_10"]}, bg="rooftop"), token=B)
+        pv = call(base, "GET", "/api/users/%s" % b_me["id"], token=A)[1]["profile"]
+        check(pv.get("achievements") == {"count": 7, "top": ["first_workout", "level_10"]} and pv.get("bg") == "rooftop",
+              "friend sees the achievement count/top and the scene")
+        call(base, "PUT", "/api/me/profile", dict(prof, achievements={"count": 9999, "top": ["<script>", "a b", "ok_id", "nosuch"]}, bg="<svg>"), token=B)
+        pv = call(base, "GET", "/api/users/%s" % b_me["id"], token=A)[1]["profile"]
+        check(pv["achievements"]["count"] == 1000 and pv["achievements"]["top"] == ["ok_id"] and "bg" not in pv,
+              "achievement ids are slug-checked, the count clamped and an unknown scene dropped")
+        call(base, "PUT", "/api/me/profile", dict(prof, shared=False, achievements={"count": 7, "top": ["first_workout"]}, bg="rooftop"), token=B)
+        pv = call(base, "GET", "/api/users/%s" % b_me["id"], token=A)[1]["profile"]
+        check(pv.get("shared") is False and "achievements" not in pv and "bg" not in pv,
+              "Share my stats off keeps achievements and the scene private")
+        call(base, "PUT", "/api/me/profile", prof, token=B)
         check(call(base, "GET", "/api/users/%s" % b_me["id"], token=C)[0] == 404, "non-friend cannot view a profile")
         # older-app snapshot (no `days`): calendar falls back to its recent workouts
         call(base, "PUT", "/api/me/profile", {"lv": 5, "workouts": [{"title": "Full Body", "date": "2026-11-27", "minutes": 44, "sets": 12, "volume": 4105, "lifts": []}]}, token=B)
@@ -355,6 +461,7 @@ def main():
         check(call(base, "POST", "/api/posts", {"caption": "x" * 20000}, token=B)[0] == 413, "oversized JSON -> 413")
 
         accounts(base)
+        challenges(base)
     finally:
         proc.terminate()
         err = proc.communicate(timeout=5)[1].decode()

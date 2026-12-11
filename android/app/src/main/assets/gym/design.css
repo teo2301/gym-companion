@@ -1,0 +1,1116 @@
+/* ============================================================================
+   Gym Companion: "calmer pro" design layer (loads after revamp.css)
+   ----------------------------------------------------------------------------
+   Phase 0: tokens + the bundled Inter font for every screen.
+   Phase 1: Home. One loud element (the Up Next slab, in the theme accent);
+   everything else is flat, quiet and sentence case.
+   Style only: no markup, ids or behaviour change. Colours come from the theme
+   variables, so all themes and Settings > Colours keep working.
+   iOS 12-safe: no flex gap, clamp(), :is(), color-mix(), aspect-ratio, inset.
+   ========================================================================== */
+
+/* ---------- Phase 0: font ------------------------------------------------ */
+@font-face{
+  font-family:"GC Inter";
+  src:url(fonts/inter-var.woff2) format("woff2");
+  font-weight:100 900;font-style:normal;font-display:swap}
+
+html.revamp{
+  /* type scale (px): 12 / 13.5 / 15 / 17 / 22 / 30 / 44 */
+  --ds-t1:12px;--ds-t2:13.5px;--ds-t3:15px;--ds-t4:17px;--ds-t5:22px;--ds-t6:30px;--ds-t7:44px;
+  /* radii follow hierarchy */
+  --ds-r-hero:22px;--ds-r-card:16px;--ds-r-row:14px;--ds-r-inner:10px;
+  /* surfaces: flat, one hairline */
+  --ds-surface:var(--card);
+  --ds-raised:var(--card2);
+  --ds-edge:rgba(255,255,255,.07);
+  --ds-ink:#0b0d10;                          /* text on the accent */
+  --ds-gap:10px}
+html.revamp body{font-family:"GC Inter",Inter,system-ui,-apple-system,Roboto,sans-serif;
+  font-feature-settings:"cv11","ss01";letter-spacing:-.006em}
+html.revamp .num,html.revamp b{font-variant-numeric:tabular-nums}
+
+/* visible keyboard focus everywhere (old Safari ignores this rule safely) */
+html.revamp button:focus-visible,html.revamp a:focus-visible,html.revamp input:focus-visible{
+  outline:2px solid var(--volt);outline-offset:2px}
+
+/* section labels: sentence case, no accent bar, no tracking */
+html.revamp .label{
+  font-size:var(--ds-t3);font-weight:650;letter-spacing:-.01em;text-transform:none;color:var(--text);
+  margin:28px 2px 10px}
+html.revamp .label:before{display:none}
+html.revamp .labelrow{margin:28px 2px 10px}
+html.revamp .labelrow .label{margin:0}
+html.revamp .labelrow .mini{color:var(--dim);font-weight:600;font-size:var(--ds-t2)}
+
+/* ---------- Phase 1: Home ----------------------------------------------- */
+
+/* masthead: quiet */
+html.revamp .brand{font-size:var(--ds-t4);font-weight:750;letter-spacing:-.02em}
+html.revamp .brand .logo{box-shadow:none;border-radius:9px}
+html.revamp .setbtn{
+  height:44px;padding:0 14px 0 12px;border-radius:22px;
+  background:transparent;background-image:none;border:1px solid var(--ds-edge);box-shadow:none;
+  font-size:var(--ds-t2);font-weight:600;color:var(--dim)}
+html.revamp .setbtn svg{stroke:var(--dim)}
+
+/* greeting */
+html.revamp #hello{font-size:var(--ds-t6);font-weight:780;letter-spacing:-.03em;margin:20px 0 0}
+html.revamp .nowline{font-size:var(--ds-t2);font-weight:500;letter-spacing:0;color:var(--dim);opacity:1;margin:4px 0 14px}
+html.revamp .nprompt{background:var(--ds-surface);background-image:none;border:1px solid var(--ds-edge);border-radius:var(--ds-r-card)}
+html.revamp .nprompt .ok{box-shadow:none}
+html.revamp #hellosub{font-size:var(--ds-t2);margin:0 0 14px}
+
+/* Up Next: kept exactly as revamp.css draws it (see-through, glowing, with rings): the owner prefers it */
+
+/* fold-away lists: the section title is the toggle */
+html.revamp .label.fold{display:flex;align-items:center;min-height:44px;padding:0;margin:0;background:none;border:0;cursor:pointer;text-align:left}
+html.revamp .label.fold:after{
+  content:"";width:7px;height:7px;margin-left:10px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);
+  -webkit-transform:rotate(-45deg);transform:rotate(-45deg);transition:transform .25s var(--ease)}
+html.revamp .label.fold[aria-expanded="true"]:after{-webkit-transform:rotate(45deg) translate(-2px,-2px);transform:rotate(45deg) translate(-2px,-2px)}
+html.revamp .fcount{margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--ds-raised);color:var(--dim);font-size:var(--ds-t1);font-weight:600}
+html.revamp .fcount:empty{display:none}
+html.revamp .foldbox{overflow:hidden;transition:height .3s var(--ease)}
+
+/* lifter / level card: flat */
+html.revamp .lcard{background:var(--ds-surface);background-image:none;border:1px solid var(--ds-edge);box-shadow:none;border-radius:var(--ds-r-card)}
+html.revamp .lv small{font-size:var(--ds-t1);font-weight:600;letter-spacing:0;text-transform:none}
+html.revamp .lv b{font-weight:800}
+html.revamp .tier{font-size:var(--ds-t2);font-weight:650;letter-spacing:0;text-transform:none}
+html.revamp .xp{height:6px;border-radius:3px;box-shadow:none;background:var(--ds-raised)}
+html.revamp .xp i{background:var(--volt);box-shadow:none;border-radius:3px}
+html.revamp .lnext{font-size:var(--ds-t1);line-height:1.5}
+
+/* your weeks: three numbers split by hairlines, not three boxes */
+html.revamp .wkcard{background:var(--ds-surface);background-image:none;border:1px solid var(--ds-edge);border-radius:var(--ds-r-card);padding:16px}
+html.revamp .wkstats{grid-gap:0;gap:0}
+html.revamp .wkstats div{background:transparent;background-image:none;border:0;border-radius:0;padding:0 12px}
+html.revamp .wkstats div:first-child{padding-left:2px}
+html.revamp .wkstats div + div{border-left:1px solid var(--ds-edge)}
+html.revamp .wkstats small{font-size:var(--ds-t1);font-weight:500;letter-spacing:0;text-transform:none}
+html.revamp .wkstats b{font-size:26px;font-weight:780;letter-spacing:-.03em}
+html.revamp .wkstats b i{font-size:var(--ds-t1);font-weight:500}
+html.revamp .wkbars span.on{background:var(--volt);opacity:.45}
+html.revamp .wkbars span.now{background:var(--volt);box-shadow:none}
+html.revamp .wkax{letter-spacing:0;font-size:11px}
+html.revamp .wknote{font-size:var(--ds-t1);color:var(--dim)}
+
+/* shortcut rows */
+html.revamp .pgopen{height:52px;border-radius:var(--ds-r-row);background:var(--ds-surface);background-image:none;border:1px solid var(--ds-edge);
+  font-size:var(--ds-t3);font-weight:600;margin-bottom:8px}
+html.revamp .pgopen span{font-weight:600}
+
+/* routines: one row per routine; Edit becomes a quiet pencil inside the row */
+html.revamp .rrow{
+  margin-bottom:8px;border-radius:var(--ds-r-row);background:var(--ds-surface);border:1px solid var(--ds-edge);overflow:hidden}
+html.revamp .rcard{background:transparent;background-image:none;border:0;border-radius:0;min-height:64px;padding:11px 6px 11px 12px}
+html.revamp .rcard:active{background:var(--ds-raised);transform:none}
+html.revamp .rcard .ic{width:40px;height:40px;border-radius:var(--ds-r-inner);margin-right:12px;background:var(--ds-raised);box-shadow:none;
+  color:var(--text);font-size:var(--ds-t2);font-weight:700;letter-spacing:0}
+html.revamp .rcard b{font-size:var(--ds-t3);font-weight:650}
+html.revamp .rcard small{font-size:var(--ds-t1)}
+html.revamp .redit{
+  width:52px;margin:0;border:0;border-left:1px solid var(--ds-edge);border-radius:0;background:transparent;background-image:none;
+  color:var(--dim);font-size:0}
+html.revamp .redit .pen{font-size:18px}
+html.revamp .redit:active{background:var(--ds-raised);transform:none}
+
+/* recent workouts */
+html.revamp .wcard{background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-row);padding:12px 14px}
+html.revamp .wcard b{font-size:var(--ds-t3);font-weight:650}
+html.revamp .wcard small{font-size:var(--ds-t1)}
+html.revamp .wcard .act{background:transparent;padding:10px 4px 10px 10px;color:var(--dim);font-weight:600;font-size:var(--ds-t2)}
+html.revamp .wcard:active{transform:none;background:var(--ds-raised)}
+
+/* body map + insights: flat */
+html.revamp .bodycard{background:var(--ds-surface);background-image:none;border:1px solid var(--ds-edge);border-radius:var(--ds-r-card)}
+html.revamp .ins{background:var(--ds-surface);background-image:none;border:1px solid var(--ds-edge);border-radius:var(--ds-r-row)}
+html.revamp .ins small{font-size:11px;font-weight:550;letter-spacing:0;text-transform:none}
+html.revamp .ins b{font-weight:650}
+html.revamp .seg{background:var(--ds-surface);border:1px solid var(--ds-edge)}
+
+/* friends card on Home + the Web dashboard / Other devices sections */
+html.revamp .shome{background:var(--ds-surface);background-image:none;border:1px solid var(--ds-edge);border-radius:var(--ds-r-card);box-shadow:none}
+
+/* ---------- Phase 2: live workout ------------------------------------- */
+/* the loud element here is Log set; the rest stays quiet */
+html.revamp .rt{font-size:var(--ds-t5);font-weight:750;letter-spacing:-.025em}
+html.revamp .rt small{font-size:var(--ds-t1);font-weight:500;letter-spacing:0}
+html.revamp .pill{background:transparent;background-image:none;border:1px solid var(--ds-edge)}
+html.revamp .prog{height:4px;background:var(--ds-raised);box-shadow:none}
+html.revamp .prog i{background:var(--volt);box-shadow:none}
+
+html.revamp body .ex{border-radius:var(--ds-r-card);padding:18px 16px;background-color:var(--ds-surface);background-image:none;
+  border:1px solid var(--ds-edge);box-shadow:none}
+html.revamp .ex .grp{font-size:var(--ds-t2);font-weight:600;letter-spacing:0;text-transform:none}
+html.revamp .ex .grp:before{display:none}
+html.revamp .ex h2{font-size:26px;font-weight:780;letter-spacing:-.03em;margin:4px 0 4px}
+html.revamp .ex .last{font-size:var(--ds-t2)}
+html.revamp .why{box-shadow:none;background:var(--ds-raised);color:var(--dim);font-weight:600;letter-spacing:0}
+html.revamp .chip{background:transparent;color:var(--dim);box-shadow:0 0 0 1px var(--ds-edge) inset;font-weight:600;letter-spacing:0}
+html.revamp .chip:first-child{color:var(--text)}
+html.revamp .tools button{background:transparent;background-image:none;border:1px solid var(--ds-edge);border-radius:12px;
+  font-size:var(--ds-t2);font-weight:600;color:var(--dim)}
+
+/* set ledger: done = filled check, current = accent outline, next = dim text */
+html.revamp .wlab{font-size:var(--ds-t1);font-weight:500;letter-spacing:0;text-transform:none}
+html.revamp .set{height:52px;border-radius:12px;background:transparent;border:1px solid transparent;margin-bottom:4px}
+html.revamp .set.done{background:var(--ds-raised);border-color:transparent}
+html.revamp .set.done .n{box-shadow:none;background-image:none}
+html.revamp .set.cur{background:transparent;border-color:var(--volt);box-shadow:none}
+html.revamp .set.cur .n{background:transparent;box-shadow:0 0 0 1.5px var(--volt) inset;color:var(--text)}
+html.revamp .set.todo{opacity:.45}
+html.revamp .set .v small{font-size:var(--ds-t1);font-weight:500;letter-spacing:0;text-transform:none}
+html.revamp .set .rp{box-shadow:none;background:var(--ds-surface);color:var(--dim);font-weight:650;letter-spacing:0}
+
+/* steppers */
+html.revamp .stp{background:var(--ds-raised);background-image:none;border:0;box-shadow:none;border-radius:var(--ds-r-row)}
+html.revamp .stp .cap{font-size:var(--ds-t1);font-weight:550;letter-spacing:0;text-transform:none}
+html.revamp .stp .row button{background:var(--ds-surface);background-image:none;border:0;border-radius:10px;font-weight:500}
+html.revamp .stp .val{font-weight:780}
+html.revamp .log{height:60px;border-radius:var(--ds-r-row);background:var(--volt);background-image:none;box-shadow:none;
+  color:var(--ds-ink);font-size:var(--ds-t4);font-weight:720;letter-spacing:-.01em}
+html.revamp .log:active{opacity:.86}
+
+/* lower half */
+html.revamp .list .it{background:var(--ds-surface);background-image:none;border:1px solid var(--ds-edge);border-radius:var(--ds-r-row)}
+html.revamp .list .it b{font-weight:650}
+html.revamp .ghost{border:1px dashed var(--ds-edge);border-radius:var(--ds-r-row);font-weight:600}
+html.revamp .finish{background:transparent;background-image:none;border:1px solid var(--ds-edge);border-radius:var(--ds-r-row);font-weight:650}
+html.revamp .danger{letter-spacing:0}
+
+/* ---------- Phase 2: rest timer ---------------------------------------- */
+/* the loud element is the countdown; one accent ring, no halos */
+html.revamp body .rest{background:var(--bg);background-image:none}
+html.revamp .rest .cap{height:auto;padding:0;background:transparent;box-shadow:none;color:var(--dim);
+  font-size:var(--ds-t3);font-weight:600;letter-spacing:0;text-transform:none}
+html.revamp .ringwrap:before,html.revamp .ringwrap:after,html.revamp .rest.ending .ringwrap:before{display:none}
+html.revamp .ringwrap circle{stroke-width:6}
+html.revamp .ringwrap .bg{stroke:var(--ds-raised)}
+html.revamp .ringwrap .fg{stroke:var(--volt)}
+html.revamp .rest.ending .ringwrap .fg{stroke:var(--hr)}
+html.revamp .ringwrap .t b{font-size:72px;font-weight:760;letter-spacing:-.05em;text-shadow:none}
+html.revamp .ringwrap .t small{font-size:var(--ds-t2);letter-spacing:0}
+html.revamp .rest .next{background:var(--ds-surface);background-image:none;border:1px solid var(--ds-edge);border-radius:var(--ds-r-card);
+  font-size:var(--ds-t1);font-weight:550;letter-spacing:0;text-transform:none}
+html.revamp .rest .next b{font-size:var(--ds-t4);font-weight:700;margin-top:3px}
+html.revamp .rpe .q{font-size:var(--ds-t2);letter-spacing:0}
+html.revamp .rpe .row button{background:var(--ds-surface);background-image:none;border:1px solid var(--ds-edge);font-weight:650}
+html.revamp .rpe .row button.on{background:var(--text);background-image:none;color:var(--bg);border-color:var(--text);box-shadow:none}
+html.revamp .rpe .row.r5{grid-template-columns:repeat(5,1fr)}
+html.revamp .rpe .row.r5 button{height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 2px}
+html.revamp .rpe .row.r5 button b{font-size:var(--ds-t4);font-weight:700;line-height:1.1}
+html.revamp .rpe .row.r5 button small{display:block;margin-top:3px;font-size:10.5px;font-weight:550;color:var(--dim);white-space:nowrap}
+html.revamp .rpe .row.r5 button.on small{color:var(--bg);opacity:.75}
+html.revamp .tip{background:var(--ds-surface);box-shadow:0 0 0 1px var(--ds-edge) inset}
+html.revamp .rest .btns button{background:transparent;background-image:none;border:1px solid var(--ds-edge);border-radius:var(--ds-r-row);
+  font-weight:650;margin:0 6px}
+html.revamp .rest .btns .skip{background:var(--volt);border-color:var(--volt);color:var(--ds-ink);box-shadow:none}
+html.revamp[data-theme="aurora"] body .rest{background:#0e0b12;-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ---------- Phase 3: progress, calendar + profile, wrap-ups ------------- */
+/* the same flat surfaces as Home; colour only where it carries meaning (selected range, data) */
+html.revamp .pghead h1{font-size:var(--ds-t6);font-weight:780;letter-spacing:-.03em}
+html.revamp .pgback,html.revamp .wrnav button{background:transparent;border:1px solid var(--ds-edge);color:var(--text)}
+html.revamp .pgrange{background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-row)}
+html.revamp .pgrange button{height:38px;font-weight:650}
+html.revamp .pgcard{background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-card);padding:16px 16px 14px;box-shadow:none}
+html.revamp .pgch h3{font-size:var(--ds-t4);font-weight:700;letter-spacing:-.015em}
+html.revamp .pgtiles div,html.revamp .wrtiles div{background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-row)}
+html.revamp .pgtiles small,html.revamp .wrtiles small{font-weight:500}
+html.revamp .pgtiles b,html.revamp .wrtiles b{font-weight:760;letter-spacing:-.02em}
+html.revamp .pgtab{height:32px;background:transparent;border:1px solid var(--ds-edge);font-weight:600}
+html.revamp .pgtab.on{color:var(--text);border-color:var(--dim2)}
+html.revamp .pgseg button{background:transparent;border:1px solid var(--ds-edge);font-weight:600}
+html.revamp .pgseg button.on{background:var(--ds-raised);border-color:transparent;color:var(--text)}
+html.revamp .pgrank{background:var(--ds-raised);font-weight:700}
+html.revamp .pgrow .v{font-weight:720}
+html.revamp .pgmore{background:transparent;border:1px solid var(--ds-edge);font-weight:650}
+html.revamp .pgsplit span{font-weight:700}
+html.revamp .cax,html.revamp .clab{font-family:"GC Inter",Inter,system-ui,-apple-system,sans-serif}
+html.revamp .ctip{font-family:"GC Inter",Inter,system-ui,-apple-system,sans-serif;border-radius:10px}
+html.revamp .chbt{height:10px;border-radius:5px}
+/* calendar + profile */
+html.revamp .mehead{background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-card)}
+html.revamp .mehead .ini{background:var(--ds-raised)}
+html.revamp .gcsum div{background:var(--ds-raised);border:0;border-radius:var(--ds-r-inner)}
+html.revamp .gcnav button,html.revamp .gctab{background:transparent;border:1px solid var(--ds-edge)}
+html.revamp .gcd{border-radius:var(--ds-r-inner)}
+html.revamp .tlday{font-size:var(--ds-t1);font-weight:600;letter-spacing:0;text-transform:none}
+html.revamp .tlrow{background:var(--ds-raised);border-radius:var(--ds-r-row)}
+/* wrap-ups */
+html.revamp .wrins{border-top-color:var(--ds-edge)}
+html.revamp .wric{border-radius:var(--ds-r-inner)}
+html.revamp .wrnav span{font-weight:700}
+
+/* ---------- tap feedback: a quick press-in on everything tappable ------- */
+html.revamp .hero .go,html.revamp .hedit,html.revamp .setbtn,html.revamp .rrow,html.revamp .redit,html.revamp .wcard,html.revamp .pgopen,
+html.revamp .mini,html.revamp .log,html.revamp .tools button,html.revamp .stp .row button,html.revamp .rpe .row button,
+html.revamp .rest .btns button,html.revamp .finish,html.revamp .ghost,html.revamp .nprompt .ok,html.revamp .seg button,
+html.revamp .list .it,html.revamp .shome button,html.revamp .sheet button,html.revamp .label.fold,html.revamp .pgrange button,
+html.revamp .pgtab,html.revamp .pgseg button,html.revamp .pgback,html.revamp .pgmore,html.revamp .gcd,html.revamp .gcnav button,html.revamp .wrnav button{
+  transition:transform .16s var(--ease),background-color .16s ease,opacity .16s ease,border-color .16s ease}
+html.revamp .hero .go:active,html.revamp .log:active,html.revamp .hedit:active,html.revamp .setbtn:active,html.revamp .mini:active,
+html.revamp .tools button:active,html.revamp .stp .row button:active,html.revamp .rpe .row button:active,html.revamp .rest .btns button:active,
+html.revamp .finish:active,html.revamp .ghost:active,html.revamp .nprompt .ok:active,html.revamp .seg button:active,
+html.revamp .shome button:active,html.revamp .sheet button:active,html.revamp .label.fold:active,html.revamp .pgrange button:active,
+html.revamp .pgtab:active,html.revamp .pgseg button:active,html.revamp .pgback:active,html.revamp .pgmore:active,html.revamp .gcd:active,
+html.revamp .gcnav button:active,html.revamp .wrnav button:active{
+  -webkit-transform:scale(.96);transform:scale(.96)}
+html.revamp .rrow:active,html.revamp .wcard:active,html.revamp .pgopen:active,html.revamp .list .it:active{
+  -webkit-transform:scale(.985);transform:scale(.985)}
+html.revamp .hero .go:active,html.revamp .log:active{opacity:.9}
+/* a logged set's tick pops in once */
+@keyframes dsPop{0%{-webkit-transform:scale(.6);transform:scale(.6)}60%{-webkit-transform:scale(1.12);transform:scale(1.12)}100%{-webkit-transform:scale(1);transform:scale(1)}}
+html.revamp .rpe .row button.on{-webkit-animation:dsPop .28s var(--ease);animation:dsPop .28s var(--ease)}
+
+/* aurora keeps its glass: let the background show through the flat surfaces */
+html.revamp[data-theme="aurora"]{--ds-surface:rgba(255,255,255,.06);--ds-raised:rgba(255,255,255,.10);--ds-edge:rgba(255,255,255,.12)}
+
+/* motion: respect the phone's reduced-motion setting */
+@media (prefers-reduced-motion:reduce){
+  html.revamp *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+/* ---------- Phase 4: sheets (settings, onboarding), friends + feed -------- */
+/* sheets: one flat panel with a hairline top edge; inputs and choices quiet */
+html.revamp .sheet{border-top:1px solid var(--ds-edge);box-shadow:0 -20px 60px rgba(0,0,0,.45)}
+html.revamp .sheet h2{font-weight:700;letter-spacing:-.02em}
+html.revamp .sheet .label{margin:18px 2px 8px;font-size:var(--ds-t2);color:var(--dim)}
+html.revamp .txt{background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-inner);
+  transition:border-color .2s}
+html.revamp .txt:focus{outline:0;border-color:var(--volt)}
+html.revamp .erow{background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-row);-webkit-animation:none;animation:none}
+/* option buttons (hair, sex, goal, character): outline, the chosen one inverted like the effort picker */
+html.revamp .char-row button{background:transparent;border:1px solid var(--ds-edge);border-radius:var(--ds-r-inner);
+  font-weight:600;font-size:var(--ds-t2);color:var(--text);box-shadow:none}
+html.revamp .char-row button.on{background:var(--text);border-color:var(--text);color:var(--bg)}
+/* swatches: a clean ring, no glow */
+html.revamp .tones button.on,html.revamp .themes button.on,html.revamp .tones.hc .hc-pick.on{
+  box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--text);border-color:transparent;transform:scale(1.06)}
+
+/* friends + feed */
+html.revamp .sbtns button{background:transparent;border:1px solid var(--ds-edge);border-radius:var(--ds-r-row);font-weight:650}
+html.revamp .sbtns button.pri{background:var(--volt);border-color:var(--volt);color:var(--ds-ink);box-shadow:none}
+html.revamp .smini{border-bottom-color:var(--ds-edge)}
+html.revamp .spost,html.revamp .pvlv,html.revamp .stog,html.revamp .sfr{
+  background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-card);box-shadow:none}
+html.revamp .swk,html.revamp .scrow div{background:var(--ds-raised);border-radius:var(--ds-r-inner)}
+html.revamp .pvstats div{background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-row)}
+html.revamp .pvstats small,html.revamp .swks{font-size:var(--ds-t1)}
+html.revamp .pvnum{font-weight:800;letter-spacing:-.03em}
+html.revamp .sact button{background:transparent;border:1px solid var(--ds-edge);border-radius:var(--ds-r-inner);font-size:var(--ds-t2)}
+html.revamp .scin button,html.revamp .pgbw button{box-shadow:none}
+/* friend code: readable, not shouting */
+html.revamp .scode{font-family:"GC Inter",Inter,system-ui,sans-serif;font-weight:700;font-size:var(--ds-t6);letter-spacing:.12em;
+  color:var(--text);background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-card)}
+html.revamp .spick label{background:transparent;border:1px solid var(--ds-edge);border-radius:var(--ds-r-row);color:var(--text);font-weight:650}
+html.revamp .sdel{color:var(--dim2)}
+
+/* tap feedback for the Phase 4 controls */
+html.revamp .char-row button,html.revamp .sbtns button,html.revamp .sact button,html.revamp .sfr button,html.revamp .spick label,
+html.revamp .tones button,html.revamp .themes button{
+  -webkit-transition:transform .14s var(--ease),background-color .2s,border-color .2s,color .2s;
+  transition:transform .14s var(--ease),background-color .2s,border-color .2s,color .2s}
+html.revamp .char-row button:active,html.revamp .sbtns button:active,html.revamp .sact button:active,
+html.revamp .sfr button:active,html.revamp .spick label:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){
+  html.revamp .char-row button,html.revamp .sbtns button,html.revamp .sact button{transition:none}
+  html.revamp .char-row button:active,html.revamp .sbtns button:active,html.revamp .sact button:active{transform:none}}
+
+/* ---------- Focus card (phase A) ----------------------------------------- */
+/* lives inside the Home "Your body" card: a quiet list, accent only on the icons */
+.focus{margin-top:12px;padding-top:12px;border-top:1px solid var(--ds-edge)}
+.focus-h{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 4px}
+.focus-h b{font-size:var(--ds-t3);font-weight:650;letter-spacing:-.01em;color:var(--text)}
+.focus-h small{font-size:var(--ds-t1);color:var(--dim);font-weight:550}
+.focus-row{display:flex;align-items:flex-start;padding:7px 2px}
+.focus-ic{width:24px;flex:none;margin-right:9px;font-size:15px;line-height:1.3;text-align:center}
+.focus-t{flex:1;min-width:0}
+.focus-t b{display:block;font-size:var(--ds-t2);font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.focus-t span{display:block;margin-top:1px;font-size:var(--ds-t1);line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
+.focus-empty{margin:6px 2px 2px;font-size:var(--ds-t2);line-height:1.4;color:var(--dim)}
+html.revamp[data-theme="aurora"] .focus{border-top-color:rgba(255,255,255,.12)}
+
+/* ---------- Set tags (phase B) -------------------------------------------- */
+/* The set-number cell doubles as the tag control (tap to cycle). It reads W / F / RP / B / D,
+   and the plain set number when normal. Quiet by default; only the warm-up keeps the accent,
+   exactly like the old "sn wu" cell. 42px tall so it matches the weight and reps inputs. */
+.wset .sn.tag{width:34px;height:42px;padding:0;margin:0;flex:none;border:0;background:none;
+  font-family:inherit;font-size:13px;font-weight:700;letter-spacing:0;color:var(--dim);text-align:center;
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.wset .sn.tag.warmup{color:var(--pr)}
+.wset .sn.tag.failure,.wset .sn.tag.restpause,.wset .sn.tag.backoff,.wset .sn.tag.drop{color:var(--text)}
+.wset button.sn.tag:active{transform:scale(.88)}
+@media (prefers-reduced-motion:reduce){.wset button.sn.tag:active{transform:none}}
+
+/* ---------- Weekly challenges (phase C) ----------------------------------- */
+/* One quiet card in the Friends sheet: a shared total, four ranked lines and one text switch.
+   Flat surface, hairline rows, sentence case; the accent stays off the names (the total is the signal). */
+.chk{margin:16px 0 2px;padding:12px;background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-card)}
+.chkh{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 2px}
+.chkh b{font-size:var(--ds-t3);font-weight:650;letter-spacing:-.01em;color:var(--text)}
+.chkh small{font-size:var(--ds-t1);color:var(--dim);font-weight:550}
+.chkg{margin:4px 2px 8px;font-size:var(--ds-t2);color:var(--dim);line-height:1.4}
+.chkg b{color:var(--text);font-weight:750}
+.chkrow{display:flex;align-items:baseline;padding:6px 2px;border-top:1px solid var(--ds-edge)}
+.chkl{flex:none;width:92px;font-size:var(--ds-t2);color:var(--dim);font-weight:600}
+.chkv{flex:1;min-width:0;font-size:var(--ds-t2);color:var(--text);text-align:right;overflow-wrap:anywhere}
+.chknote{margin:8px 2px 0;font-size:var(--ds-t1);line-height:1.4;color:var(--dim)}
+.chkbtn{display:block;width:100%;height:44px;margin-top:10px;padding:0;background:transparent;border:1px solid var(--ds-edge);
+  border-radius:var(--ds-r-row);color:var(--text);font-family:inherit;font-weight:650;font-size:var(--ds-t2);
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  -webkit-transition:transform .14s var(--ease),border-color .2s;transition:transform .14s var(--ease),border-color .2s}
+.chkbtn:active{transform:scale(.98)}
+@media (prefers-reduced-motion:reduce){.chkbtn,.chkbtn:active{-webkit-transition:none;transition:none;transform:none}}
+
+/* ---------- Achievements + weekly quests (phase D) ------------------------- */
+/* Home gets exactly one new card ("This week"): three quiet quest rows and one text button.
+   The achievements card lives in My profile; the sheet behind both is the only place that lists
+   all 24. Flat surfaces, hairline rows, sentence case; the accent marks a finished quest only. */
+#weekQuests{margin-top:10px}
+.tw{background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-card);padding:14px 14px 12px}
+.twh,.achhead{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 4px}
+.twh b,.achhead b{font-size:var(--ds-t3);font-weight:650;letter-spacing:-.01em;color:var(--text)}
+.twh small,.achhead small{font-size:var(--ds-t1);color:var(--dim);font-weight:550}
+.twrow{display:flex;align-items:center;padding:7px 2px;border-top:1px solid var(--ds-edge)}
+.twq{width:24px;flex:none;font-size:15px;line-height:1.3;text-align:center;margin-right:8px}
+.twt{flex:1;min-width:0}
+.twt b{display:block;font-size:var(--ds-t2);font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.twt span{display:block;margin-top:1px;font-size:var(--ds-t1);line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
+.twbar{flex:none;width:46px;height:4px;margin-left:10px;border-radius:3px;background:var(--card2);overflow:hidden}
+.twbar i{display:block;height:100%;border-radius:3px;background:var(--dim)}
+.twrow.done .twbar i{background:var(--volt)}
+.twbtn{display:block;width:100%;height:44px;margin-top:10px;padding:0;background:transparent;border:1px solid var(--ds-edge);
+  border-radius:var(--ds-r-row);color:var(--text);font-family:inherit;font-weight:650;font-size:var(--ds-t2);
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  -webkit-transition:transform .14s var(--ease),border-color .2s;transition:transform .14s var(--ease),border-color .2s}
+.twbtn:active{transform:scale(.98)}
+/* sheet: the full quest list and all 24 achievements, grouped */
+.twlrow{display:flex;align-items:flex-start;padding:9px 2px;border-top:1px solid var(--ds-edge)}
+.twlrow .twt b{font-size:var(--ds-t3)}
+.twlrow.done .twt b:after{content:" ✓";color:var(--volt)}
+.twlv{flex:none;margin-left:10px;font-size:var(--ds-t1);color:var(--dim);text-align:right;max-width:96px;line-height:1.35}
+.achgrp{margin:0 0 8px}
+.achgh{font-size:var(--ds-t1);font-weight:650;letter-spacing:.02em;text-transform:uppercase;color:var(--dim);margin:10px 2px 2px}
+.achrow{display:flex;align-items:flex-start;padding:7px 2px;border-top:1px solid var(--ds-edge)}
+.achic{flex:none;width:22px;height:22px;margin-right:8px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+  background:rgba(var(--volt-rgb),.14);color:var(--volt);font-size:13px;font-weight:800}
+.acht{flex:1;min-width:0}
+.acht b{display:block;font-size:var(--ds-t2);font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.acht span{display:block;margin-top:1px;font-size:var(--ds-t1);line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
+.achrow.lock .achic{background:var(--card2);color:var(--dim)}
+.achrow.lock .acht b{color:var(--dim);font-weight:550}
+.achb{margin-left:6px;font-size:var(--ds-t1);font-weight:700;border-radius:7px;padding:2px 7px;
+  background:rgba(var(--volt-rgb),.14);color:var(--volt);vertical-align:1px}
+.mebadge{display:block;margin-top:2px;color:var(--dim);font-size:var(--ds-t1);font-weight:600}
+.mebadge:empty{display:none}
+.pvach{display:flex;align-items:center;flex-wrap:wrap;margin:0 2px;font-size:var(--ds-t2);color:var(--text)}
+.pvach b{font-weight:700}.pvach small{margin-left:8px;color:var(--dim);font-size:var(--ds-t1)}
+.char-row button.lock{opacity:.45}
+html.revamp[data-theme="aurora"] .tw,html.revamp[data-theme="aurora"] #meAchCard{border-color:rgba(255,255,255,.12)}
+@media (prefers-reduced-motion:reduce){.twbtn,.twbtn:active{-webkit-transition:none;transition:none;transform:none}}
+/* Photo compare (phase J): Character / Progress + Slider / Side by side on the Progress evolution card.
+   The photo frames themselves reuse progress.js's .evo / .evl / .evosel rules; these are the switches and
+   the weight captions under each photo. Neutral on-states (accent stays for the one live signal). */
+.pcseg{display:flex;gap:4px;margin:6px 0 8px;flex-wrap:wrap}
+.pcseg button{flex:1 1 0;min-width:0;height:44px;padding:0 10px;border-radius:var(--ds-r-row);background:var(--card2);
+  color:var(--dim);font-family:inherit;font-weight:650;font-size:var(--ds-t2);border:1px solid transparent;
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  -webkit-transition:transform .14s var(--ease),color .2s,background .2s;transition:transform .14s var(--ease),color .2s,background .2s}
+.pcseg button.on{background:var(--line);color:var(--text)}
+.pcseg button:active{transform:scale(.98)}
+.pcseg button[disabled]{opacity:.42}
+.pccap{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 2px;color:var(--dim);font-size:var(--ds-t1);line-height:1.35}
+.pccap b{display:block;font-weight:650;color:var(--text)}
+.pcside{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 2px}
+.pcf{margin:0;min-width:0}
+.pcfimg{position:relative;aspect-ratio:3/4;border-radius:16px;overflow:hidden;background:#0b0d11;box-shadow:inset 0 0 0 1px var(--line)}
+.pcf img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.pcf figcaption{margin-top:5px;color:var(--dim);font-size:var(--ds-t1);line-height:1.35}
+@media (prefers-reduced-motion:reduce){.pcseg button,.pcseg button:active{-webkit-transition:none;transition:none;transform:none}}
+/* Working weights (phase I): the % of max table in an exercise's detail and the same table in the live workout.
+   Rows reuse the Progress list (.pgrow); only the tap target and the small % chip beside the target weight are new. */
+.wwrow{min-height:46px}
+.pgrow.wwone{min-height:48px}
+.pgrow.wwone b{display:inline;font-size:var(--ds-t3);font-weight:700}
+.wwone .wwr{margin-left:8px;color:var(--dim);font-size:var(--ds-t2);font-weight:600}
+html.revamp .wwrow b{font-weight:700}
+#wwPick .wwrow{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  -webkit-transition:transform .14s var(--ease);transition:transform .14s var(--ease)}
+#wwPick .wwrow:active{transform:scale(.985)}
+html.revamp .set.cur[data-pct]{cursor:pointer}
+.pcth{flex:none;display:flex;align-items:center;justify-content:center;width:28px;height:28px;margin-left:8px;
+  border-radius:9px;border:1px solid var(--ds-edge);color:var(--dim);font-size:12.5px;font-weight:700}
+@media (prefers-reduced-motion:reduce){#wwPick .wwrow,#wwPick .wwrow:active{-webkit-transition:none;transition:none;transform:none}}
+
+/* ---------- Injury / sore flags (phase H) ----------------------------------- */
+/* The body map gets a hatched overlay on a flagged muscle; the weekly "still sore?" line sits under
+   the map; the mark sheet uses two quiet options. Accent stays off all of it: a flag is information,
+   not a call to action. Every control is a 44px tap target. */
+.minfo .injopen{display:block;width:100%;min-height:44px;margin:6px 0 0;padding:0 12px;
+  background:transparent;border:1px solid var(--ds-edge);border-radius:var(--ds-r-row);
+  color:var(--dim);font-family:inherit;font-weight:650;font-size:var(--ds-t2);text-align:left;
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  -webkit-transition:transform .14s var(--ease),border-color .2s;transition:transform .14s var(--ease),border-color .2s}
+.minfo .injopen:active{transform:scale(.99)}
+path.mhatch{pointer-events:none}
+#injuryLine{margin-top:12px}
+.injline{border-top:1px solid var(--ds-edge);padding-top:8px}
+.injh{margin:2px 2px 2px;font-size:var(--ds-t2);font-weight:650;color:var(--text)}
+.injrow{display:flex;align-items:center;width:100%;min-height:44px;padding:0 2px;margin:0;
+  background:none;border:0;border-top:1px solid var(--ds-edge);color:var(--text);font-family:inherit;
+  text-align:left;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.injt{flex:1;min-width:0}
+.injt b{display:block;font-size:var(--ds-t2);font-weight:650;line-height:1.3}
+.injt span{display:block;margin-top:1px;font-size:var(--ds-t1);color:var(--dim);line-height:1.3}
+.injq{flex:none;margin-left:10px;font-size:var(--ds-t1);font-weight:650;color:var(--dim)}
+.injopts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
+.injopt{min-height:44px;padding:0 10px;background:var(--card2);border:1px solid transparent;border-radius:var(--ds-r-row);
+  color:var(--dim);font-family:inherit;font-weight:650;font-size:var(--ds-t2);
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  -webkit-transition:transform .14s var(--ease),color .2s,background .2s;transition:transform .14s var(--ease),color .2s,background .2s}
+.injopt.on{background:var(--line);border-color:var(--ds-edge);color:var(--text)}
+.injopt.wide{display:block;width:100%;margin:0 0 10px}
+.injopt:active{transform:scale(.98)}
+#injClear[disabled]{opacity:.42}
+html.revamp .chip.sore{background:transparent;border:1px solid var(--ds-edge);color:var(--dim);
+  display:inline-flex;align-items:center;height:44px;padding:0 14px;margin:0 5px 5px 0;
+  font-family:inherit;font-size:var(--ds-t2);font-weight:650;border-radius:999px;
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+@media (prefers-reduced-motion:reduce){
+  .injopen,.injopen:active,.injopt,.injopt:active{-webkit-transition:none;transition:none;transform:none}}
+
+/* ---------- Body measurements (phase K) ------------------------------------ */
+/* The Progress "Body" card adds Weight / Waist / Chest / Arm / Thigh to the existing chart + table, and
+   the sheet logs the five measurements. Flat 52px rows with a hairline; inputs are the shared .txt field.
+   No new accent: only the sheet's one primary button uses it. */
+#pgBodySeg{margin-bottom:4px}
+.bmf{display:flex;align-items:center;min-height:52px;border-top:1px solid var(--ds-edge)}
+.bmf:first-of-type{border-top:0}
+.bmf span{flex:1;min-width:0;color:var(--text);font-size:var(--ds-t3);font-weight:600}
+.bmf input{flex:none;width:112px;height:42px;margin:0;text-align:right;-moz-appearance:textfield}
+.bmf input::-webkit-outer-spin-button,.bmf input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+#bmSave{width:100%;margin-top:14px}
+
+/* ---------- Next-time plan (phase N) --------------------------------------- */
+/* The workout-done screen lists what the coach plans for each lift: flat rows, hairline separators,
+   name on the left and the plan in the reading column. No accent, no icons: the words carry it.
+   Four rows show first, then one text button, same rule as the Progress lists. */
+#nextPlan{margin-top:14px}
+.np{border:1px solid var(--ds-edge);border-radius:var(--ds-r-card);background:var(--ds-surface);padding:10px 12px}
+.np-h{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 2px}
+.np-h b{font-size:var(--ds-t3);font-weight:650;letter-spacing:-.01em;color:var(--text)}
+.np-h small{font-size:var(--ds-t1);color:var(--dim);font-weight:550}
+.nprow{display:flex;align-items:baseline;min-height:34px;padding:6px 2px;border-top:1px solid var(--ds-edge)}
+.npn{flex:1;min-width:0;font-size:var(--ds-t2);color:var(--text);font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.npv{flex:none;margin-left:10px;font-family:"GC Inter",Inter,system-ui,sans-serif;font-size:var(--ds-t2);color:var(--dim);
+  font-weight:650;font-variant-numeric:tabular-nums;text-align:right}
+.np-list.npclip .nprow:nth-child(n+5){display:none}
+.np-list.npclip.npopen .nprow:nth-child(n+5){display:flex}
+.npmore{display:block;width:100%;min-height:44px;margin-top:2px;padding:0;background:none;border:0;
+  color:var(--text);font-family:inherit;font-size:var(--ds-t2);font-weight:650;text-align:left;
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.npmore:active{color:var(--volt)}
+@media (prefers-reduced-motion:reduce){.npmore:active{color:var(--text)}}
+
+/* ---------- Workout evaluation (phase W) ----------------------------------- */
+/* The done-screen read of the session: a calm flat card, hairline sections, the same surface and type
+   as Next time. No accent and no icons — the one key action on this screen is still Done. */
+#workoutEval{margin-top:14px;text-align:left}
+.we{border:1px solid var(--ds-edge);border-radius:var(--ds-r-card);background:var(--ds-surface);padding:10px 12px}
+.we-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 2px 2px}
+.we-h b{font-size:var(--ds-t3);font-weight:650;letter-spacing:-.01em;color:var(--text)}
+.we-h small{flex:none;font-size:var(--ds-t1);color:var(--dim);font-weight:550;text-align:right}
+.we-lead{margin:6px 2px 2px;font-size:var(--ds-t2);line-height:1.45;color:var(--text);font-weight:550}
+.we-goalnote{margin:2px 2px 0;font-size:var(--ds-t1);line-height:1.45;color:var(--dim)}
+.we-sec{margin-top:8px;padding-top:8px;border-top:1px solid var(--ds-edge)}
+.we-k{display:block;margin:0 2px 2px;font-size:var(--ds-t1);color:var(--dim);font-weight:600;letter-spacing:0}
+.we-item{padding:5px 2px;font-size:var(--ds-t2);line-height:1.45;color:var(--text)}
+.we-nrow{display:flex;align-items:baseline;gap:10px;min-height:32px;padding:5px 2px}
+.we-nk{flex:none;width:96px;font-size:var(--ds-t1);color:var(--dim);font-weight:600}
+.we-nv{flex:1;min-width:0;font-size:var(--ds-t2);line-height:1.4;color:var(--text);font-weight:600;overflow-wrap:anywhere}
+.we-note{margin:8px 2px 0;font-size:var(--ds-t1);line-height:1.45;color:var(--dim2,var(--dim))}
+@media (max-width:380px){.we-nk{width:84px}}
+
+/* ---------- Supersets (phase G) -------------------------------------------- */
+/* A quiet bracket marks exercises done back to back: one hairline on the left, a sentence-case label.
+   No accent: the only loud element on the live screen stays the Log set button. 44px tap targets. */
+html.revamp .erow .ssb{flex:none;margin:0 6px 0 0;padding:0 8px;height:24px;display:inline-flex;align-items:center;
+  border:1px solid var(--ds-edge);border-radius:999px;color:var(--dim);
+  font-size:var(--ds-t1);font-weight:650;letter-spacing:0;text-transform:none}
+.sslink{display:flex;align-items:center;width:100%;min-height:44px;margin:-2px 0 4px;padding:0 10px 0 26px;
+  background:none;border:0;color:var(--dim);font-family:inherit;font-size:var(--ds-t2);font-weight:650;
+  text-align:left;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  -webkit-transition:color .2s;transition:color .2s}
+.sslink .ssbr{flex:none;width:12px;height:18px;margin-right:8px;border-left:2px solid var(--line);
+  border-top:2px solid var(--line);border-top-left-radius:6px}
+.sslink.on{color:var(--text)}
+.sslink.on .ssbr{border-color:var(--volt)}
+.sslink:active{color:var(--text)}
+html.revamp .ex .grp.ssline{border-left:2px solid var(--line);padding-left:8px;color:var(--dim)}
+html.revamp .wexh .ssb{flex:none;margin-left:8px;padding:0 8px;height:24px;display:inline-flex;align-items:center;
+  border:1px solid var(--ds-edge);border-radius:999px;color:var(--dim);font-size:var(--ds-t1);font-weight:650}
+@media (prefers-reduced-motion:reduce){.sslink{-webkit-transition:none;transition:none}}
+
+/* ---------- Lift goals (phase L) ------------------------------------------- */
+/* A goal reuses the "This week" card's row (three lines: lift, start → target by date, then the pace).
+   The exercise card adds one bar from the starting 1RM to the target; the sheet is two 52px rows and
+   one primary button. The accent marks a reached goal only, everything else stays neutral. */
+.glrow .twt span+span{color:var(--dim)}
+.glrow .twt span:last-child{font-variant-numeric:tabular-nums}
+.twlrow.glsr{width:100%;display:flex;align-items:flex-start;padding:9px 2px;border:0;border-top:1px solid var(--ds-edge);
+  background:none;color:inherit;font-family:inherit;text-align:left;-webkit-appearance:none;appearance:none;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.twlrow.glsr:active{background:var(--card2)}
+.glsr .twt span:last-child{color:var(--dim)}
+.glbig{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+.glbig b{font-size:var(--ds-t3);font-weight:700;font-variant-numeric:tabular-nums;color:var(--text)}
+.glbig small{font-size:var(--ds-t1);color:var(--dim);font-weight:550}
+.glbig span{flex-basis:100%;font-size:var(--ds-t2);color:var(--dim)}
+.glbig span b{font-size:var(--ds-t2);font-weight:650;color:var(--text)}
+.glbar{height:5px;border-radius:4px;background:var(--card2);overflow:hidden;margin:0 0 8px}
+.glbar i{display:block;height:100%;border-radius:4px;background:var(--dim)}
+.glacts{display:flex;gap:8px}
+.glacts .twbtn{flex:1 1 0;min-width:0}
+.glf{display:flex;align-items:center;min-height:52px;border-top:1px solid var(--ds-edge)}
+.glf:first-of-type{border-top:0}
+.glf span{flex:1;min-width:0;color:var(--text);font-size:var(--ds-t3);font-weight:600}
+.glf input{flex:none;width:112px;height:42px;margin:0;text-align:right;-moz-appearance:textfield}
+.glf input[type="date"]{width:152px;height:44px;text-align:left;font-size:var(--ds-t2);padding-right:6px}
+.glf input::-webkit-outer-spin-button,.glf input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+#glSave{width:100%;margin-top:14px}
+@media (prefers-reduced-motion:reduce){.twlrow.glsr:active{background:none}}
+
+/* ---------- Solo challenges (phase P) -------------------------------------- */
+/* A challenge reuses the "This week" card's row: a small ring, then three lines (what, how far, when).
+   The ring is a hairline until it is full, and the accent marks a reached target only. The create
+   sheet is four quiet template rows and one form; nothing here is a new screen. */
+#weekQuests .solrow{align-items:flex-start}
+.soringwrap{flex:none;width:22px;height:22px;margin:6px 8px 0 2px;display:block}
+.soring{display:block;width:22px;height:22px}
+.soring circle{fill:none;stroke-width:3}
+.soring .bg{stroke:var(--card2)}
+.soring .fg{stroke:var(--dim);stroke-linecap:round}
+.soring .fg.on{stroke:var(--volt)}
+.solrow .twt span+span,.solsr .twt span+span{color:var(--dim);font-variant-numeric:tabular-nums}
+.twlrow.solsr{align-items:flex-start}
+.solsr .soringwrap{margin-top:5px}
+.scdel{flex:none;align-self:center;min-width:44px;min-height:44px;margin-left:6px;padding:0 4px;background:none;border:0;
+  color:var(--dim);font-family:inherit;font-size:var(--ds-t1);font-weight:650;-webkit-appearance:none;appearance:none;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.scdel:active{color:var(--text)}
+.scbtn{display:flex;flex-direction:column;justify-content:center;width:100%;min-height:56px;margin-top:8px;padding:10px 12px;
+  background:transparent;border:1px solid var(--ds-edge);border-radius:var(--ds-r-row);color:var(--text);
+  font-family:inherit;text-align:left;-webkit-appearance:none;appearance:none;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  -webkit-transition:transform .14s var(--ease),border-color .2s;transition:transform .14s var(--ease),border-color .2s}
+.scbtn b{font-size:var(--ds-t3);font-weight:650}
+.scbtn small{display:block;margin-top:1px;color:var(--dim);font-size:var(--ds-t1)}
+.scbtn:active{transform:scale(.99);border-color:var(--line)}
+.glf select.txt{flex:none;width:168px;height:42px;margin:0;padding:0 28px 0 10px;font-size:var(--ds-t2);text-align:left;
+  -webkit-appearance:none;appearance:none;color:var(--text);
+  background:var(--ds-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238b93a1'/%3E%3C/svg%3E") no-repeat right 10px center}
+#scSave{width:100%;margin-top:14px}
+@media (prefers-reduced-motion:reduce){.scbtn,.scbtn:active{-webkit-transition:none;transition:none;transform:none}}
+
+/* ---------- Workout rating (phase R) --------------------------------------- */
+/* The done screen's five stars: one 44 px row, muted until chosen; the chosen ones are the one
+   accented signal there. Progress gets one quiet line under Best workouts and a small star chip
+   in a rated row. Nothing glows; the stars are text, so a screen reader gets "4 out of 5". */
+#doneRate{margin-top:14px}
+.rts{border:1px solid var(--ds-edge);border-radius:var(--ds-r-card);background:var(--ds-surface);padding:10px 12px 8px}
+.rts-h{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 2px}
+.rts-h b{font-size:var(--ds-t3);font-weight:650;letter-spacing:-.01em;color:var(--text)}
+.rts-h small{font-size:var(--ds-t1);color:var(--dim);font-weight:550}
+.rts-row{display:flex;margin:2px -4px 0}
+.rtsb{flex:1 1 0;min-width:0;height:44px;padding:0;background:none;border:0;color:var(--dim2);
+  font-family:inherit;font-size:23px;line-height:1;-webkit-appearance:none;appearance:none;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  -webkit-transition:color .16s ease,transform .16s var(--ease);transition:color .16s ease,transform .16s var(--ease)}
+.rtsb.on{color:var(--volt)}
+.rtsb:active{-webkit-transform:scale(.92);transform:scale(.92)}
+.rtsb[disabled]{opacity:.5}
+.rts-t{margin:3px 2px 0;min-height:16px;font-size:var(--ds-t1);color:var(--dim);font-weight:550}
+.pgrate{margin-top:8px;font-size:var(--ds-t2);color:var(--dim)}
+.pgrate b{color:var(--text);font-weight:700}
+@media (prefers-reduced-motion:reduce){.rtsb{-webkit-transition:none;transition:none}
+  .rtsb:active{-webkit-transform:none;transform:none}}
+
+/* ---------- Trophy wall (phase S) ----------------------------------------- */
+/* One all-time-bests screen, reached from Progress and My profile. A quiet two-column grid: label,
+   big number, then where and when it happened. Only the headline tile (the heaviest lift) carries
+   the accent; every other value is neutral. Taps open that exercise, that workout, or the workouts
+   inside a week / streak / month. Flat surfaces, hairline edges, sentence-case labels, 44 px rows. */
+.trwhead{display:flex;align-items:center;gap:10px;margin:6px 0 14px}
+.trwhead h1{margin:0;flex:1}
+.trwback{width:44px;height:44px;border-radius:22px;background:var(--card2);font-size:22px;color:var(--text);flex:none;
+  -webkit-appearance:none;appearance:none;border:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.trwback:active{background:var(--line)}
+.trwsub{margin:0 2px 10px;color:var(--dim);font-size:var(--ds-t2);line-height:1.4}
+.trwsec{margin:18px 0 0}
+.trwsech{margin:0 2px 8px;font-size:var(--ds-t2);font-weight:650;letter-spacing:-.01em;color:var(--dim)}
+.trwgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.trwtile{display:flex;flex-direction:column;align-items:flex-start;min-height:96px;width:100%;padding:12px 12px 11px;
+  background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-card);color:var(--text);
+  font-family:inherit;text-align:left;-webkit-appearance:none;appearance:none;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  -webkit-transition:transform .14s var(--ease),border-color .2s;transition:transform .14s var(--ease),border-color .2s}
+button.trwtile{cursor:pointer}
+button.trwtile:active{-webkit-transform:scale(.985);transform:scale(.985);border-color:var(--line)}
+.trwl{display:block;font-size:var(--ds-t1);font-weight:600;line-height:1.3;color:var(--dim);overflow-wrap:anywhere}
+.trwv{display:block;margin-top:3px;font-size:var(--ds-t5);font-weight:800;line-height:1.15;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.trwv i{font-style:normal;font-size:var(--ds-t2);font-weight:600;color:var(--dim);margin-left:3px;letter-spacing:0}
+.trwtile.lead .trwv{color:var(--volt)}
+.trwc{display:block;margin-top:auto;padding-top:8px;font-size:var(--ds-t1);line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
+.trwempty{margin:14px 2px;color:var(--dim);font-size:var(--ds-t3);line-height:1.45}
+.trwpr{display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid var(--ds-edge);cursor:pointer}
+.trwpr:first-of-type{border-top:0}
+.trwpr:active{background:var(--card2)}
+.trwpr div{flex:1;min-width:0}
+.trwpr b{display:block;font-size:var(--ds-t3);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trwpr small{display:block;color:var(--dim);font-size:var(--ds-t1)}
+.trwpr .v{flex:none;text-align:right;font-weight:800;font-size:var(--ds-t3);font-variant-numeric:tabular-nums}
+.trwpr .v small{font-weight:600}
+@media (prefers-reduced-motion:reduce){.trwtile,button.trwtile:active{-webkit-transition:none;transition:none;-webkit-transform:none;transform:none}}
+
+/* ---------- Year story cards (phase O) ------------------------------------ */
+/* The Year tab of the wrap-up can open your year as a full-screen deck: one card at a time, a dot per
+   card, 44 px ‹ / Share / › controls and a swipe. Flat surface, one hairline edge, sentence case; only
+   the first card's number carries the accent. The body map lights the one muscle the year was built on;
+   the level card shows the character at the old and the new level. Nothing glows, and the card
+   animation is off under reduced motion. */
+.stlaunch{display:block;width:100%;height:44px;margin-top:8px;border-radius:22px;
+  border:1px solid var(--ds-edge);background:transparent;color:var(--text);
+  font-family:inherit;font-size:var(--ds-t3);font-weight:650;
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.stlaunch:active{background:var(--card2)}
+
+#story{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.sthead{display:flex;align-items:center;gap:10px;margin:6px 0 12px}
+.sthead h1{margin:0;font-size:var(--ds-t4);font-weight:700;letter-spacing:-.02em;color:var(--dim)}
+.stheadt{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px}
+.stheadt span{font-size:var(--ds-t2);font-weight:600;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stback{width:44px;height:44px;flex:none;border-radius:22px;background:var(--card2);border:0;color:var(--text);
+  font-size:22px;line-height:1;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;
+  touch-action:manipulation}
+.stback:active{background:var(--line)}
+.stcount{font-size:var(--ds-t2);font-weight:600;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.stdeck{display:flex;flex-direction:column;min-height:calc(100vh - 250px);max-height:640px;touch-action:pan-y}
+.stcard{position:relative;flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;overflow:hidden;padding:22px 20px;
+  background:var(--ds-surface);border:1px solid var(--ds-edge);border-radius:var(--ds-r-hero)}
+.stcard.in{-webkit-animation:stin .22s var(--ease) both;animation:stin .22s var(--ease) both}
+@-webkit-keyframes stin{from{opacity:0;-webkit-transform:translateY(8px)}to{opacity:1;-webkit-transform:none}}
+@keyframes stin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.stkick{font-size:var(--ds-t2);font-weight:650;letter-spacing:.01em;color:var(--dim);text-transform:none}
+.stbig{margin-top:14px;font-size:56px;font-weight:800;line-height:1;letter-spacing:-.03em;
+  font-variant-numeric:tabular-nums;color:var(--text);overflow-wrap:anywhere}
+.stcard.loud .stbig{color:var(--volt)}
+.stunit{font-size:var(--ds-t3);font-weight:650;letter-spacing:0;margin-left:7px;color:var(--dim)}
+.stline{margin:12px 0 0;font-size:var(--ds-t3);line-height:1.45;color:var(--dim)}
+.stfig{margin-top:26px;min-height:0}
+.stmap svg{display:block;width:100%;height:auto;max-height:240px;margin:0 auto}
+.stlv{display:grid;grid-template-columns:1fr 1fr;align-items:end}
+.stlv figure{margin:0;min-width:0;text-align:center}
+.stfigbody{display:flex;align-items:flex-end;justify-content:center;height:190px}
+.stfigbody svg.lifter{display:block;max-width:100%;max-height:190px;width:auto;height:auto}
+.stlv figcaption{margin-top:2px;font-size:var(--ds-t1);font-weight:600;color:var(--dim);line-height:1.35}
+
+.stdots{display:flex;justify-content:center;align-items:center;margin:10px 0 0}
+.stdot{position:relative;width:26px;height:32px;padding:0;background:none;border:0;
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.stdot:before{content:"";position:absolute;left:10px;top:13px;width:6px;height:6px;border-radius:3px;
+  background:var(--line);-webkit-transition:background-color .2s;transition:background-color .2s}
+.stdot.on:before{background:var(--text)}
+.stnav{display:flex;align-items:center;margin-top:8px}
+.stnav #storyPrev,.stnav #storyNext{width:44px;height:44px;flex:none;border-radius:22px;border:1px solid var(--ds-edge);
+  background:transparent;color:var(--text);font-size:22px;line-height:1;-webkit-appearance:none;appearance:none;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.stnav #storyPrev{margin-right:8px}
+.stnav #storyNext{margin-left:8px}
+.stnav #storyPrev:active,.stnav #storyNext:active{background:var(--card2)}
+.stnav button[disabled]{opacity:.38}
+.stshare{flex:1 1 auto;min-width:0;height:44px;border-radius:22px;border:1px solid var(--ds-edge);background:transparent;
+  color:var(--text);font-family:inherit;font-size:var(--ds-t3);font-weight:650;
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.stshare:active{background:var(--card2)}
+/* a tall phone has room for a bigger body map and a bigger character pair */
+@media (min-height:760px){
+  .stmap svg{max-height:300px}
+  .stfigbody{height:230px}
+  .stfigbody svg.lifter{max-height:230px}}
+@media (prefers-reduced-motion:reduce){
+  .stcard.in{-webkit-animation:none;animation:none}
+  .stdot:before{-webkit-transition:none;transition:none}}
+
+/* Gym backgrounds (phase Q): the scene picker in Settings, next to Hair colour, and the scene behind
+   the character (Home level card, My profile head, a friend's character card, shared pictures).
+   Tiles are flat with a hairline edge; a locked scene is dimmed and says what unlocks it. The art
+   itself lives in bg.js, so these rules only place it. */
+.bgs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 2px}
+.bgs button{display:flex;flex-direction:column;gap:6px;padding:6px;min-height:44px;border-radius:var(--ds-r-inner);
+  background:var(--card2);border:1px solid var(--line);color:var(--dim);font-family:inherit;font-size:11.5px;
+  font-weight:650;line-height:1.2;text-align:left;-webkit-appearance:none;appearance:none;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:pointer;
+  -webkit-transition:transform .14s var(--ease),border-color .2s,color .2s;transition:transform .14s var(--ease),border-color .2s,color .2s}
+.bgs .bgsw{display:block;width:100%;height:40px;border-radius:6px;background-color:var(--bg2);
+  background-size:cover;background-position:center 45%}
+.bgs .bgsw[data-plain]{background-image:linear-gradient(135deg,var(--bg2) 0 46%,var(--line) 46% 54%,var(--bg2) 54% 100%)}
+.bgs .bgn{display:block;overflow-wrap:anywhere}
+.bgs button.on{border-color:var(--text);color:var(--text)}
+.bgs button.lock{opacity:.45}
+.bgs button:active{transform:scale(.97)}
+.lfig.bgscene{border-radius:14px;background-size:cover;background-position:center bottom}
+.mehead.bgscene{background-size:cover;background-position:center 32%}
+.pvfig.bgscene{border-radius:14px;background-size:cover;background-position:center bottom}
+@media (prefers-reduced-motion:reduce){
+  .bgs button{-webkit-transition:none;transition:none}
+  .bgs button:active{transform:none}}
+
+/* Workout history search (phase V): one box over the workout history. It sits at the top of the
+   "All workouts" sheet and of the calendar's Table view; the match line and the count line are quiet
+   text, the results keep the existing row cards. */
+.wfind{color:var(--dim);font-size:13px;margin:-4px 0 10px;line-height:1.35}
+.wcard .whit{display:block;margin-top:2px;color:var(--dim);font-size:12px;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcal .cfindbox{margin-top:10px}
+.gcal .cfind{margin-bottom:6px}
+.gcal .cfindnote{margin:0 0 6px}
+
+/* ============================================================================
+   Bottom tab bar / tablet rail + feature search (nav phase)
+   ----------------------------------------------------------------------------
+   One component: a frosted 5-item bar on phones (Start raised in the middle) and
+   the same bar as a left rail from 600 px. The accent appears in exactly two
+   places: the Start button and the live strip's dot. Everything else is the
+   existing dark surface + a hairline. Modern platform now (iOS 26 / Android 16):
+   clamp(), dvh, container queries, color-mix(), :has(), View Transitions.
+   ========================================================================== */
+html.revamp{
+  --nav-h:66px;--nav-rail:84px;--nav-safe:env(safe-area-inset-bottom);
+  --ds-t3:clamp(14.5px,3.8vw,16.5px);
+  --ds-t5:clamp(20px,5vw,23px);
+  --ds-t6:clamp(26px,7vw,32px);
+}
+
+/* the bar */
+#tabbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:60;
+  display:flex;align-items:flex-end;justify-content:space-around;
+  height:calc(var(--nav-h) + var(--nav-safe));
+  padding:6px 6px calc(9px + var(--nav-safe));
+  background:color-mix(in oklab,var(--bg) 93%,transparent);
+  -webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);
+  border-top:1px solid var(--ds-edge);
+  transition:transform .24s var(--ease),opacity .2s linear;
+  -webkit-tap-highlight-color:transparent;
+}
+html.nav-immersive #tabbar,
+html:has(#sheet.on) #tabbar,
+html:has(#rest.on) #tabbar,
+html:has(#lbox) #tabbar,
+html:has(#lvup.on) #tabbar{
+  transform:translateY(calc(100% + var(--nav-safe) + 4px));opacity:0;pointer-events:none;
+}
+#tabbar .tab{
+  position:relative;z-index:1;flex:1 1 0;min-width:0;min-height:46px;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;
+  padding:0 2px 2px;border-radius:14px;background:none;border:0;
+  color:var(--dim);font-family:inherit;
+  transition:color .18s var(--ease),transform .14s var(--ease);
+  -webkit-appearance:none;appearance:none;touch-action:manipulation;
+}
+#tabbar .tab.on{color:var(--text)}
+#tabbar .tab:active{transform:scale(.94)}
+#tabbar .ti{display:block;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+#tabbar .tl{font-size:10.5px;font-weight:600;letter-spacing:.01em;line-height:1.2;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#navPill{
+  position:absolute;left:0;top:0;z-index:0;border-radius:999px;
+  background:color-mix(in srgb,var(--text) 9%,transparent);
+  opacity:0;pointer-events:none;
+  -webkit-transition:transform .22s var(--ease),width .22s var(--ease),height .22s var(--ease),opacity .15s linear;
+  transition:transform .22s var(--ease),width .22s var(--ease),height .22s var(--ease),opacity .15s linear;
+}
+
+/* Start: the one accent in the bar */
+#tabbar .start{padding-bottom:0}
+#tabbar .startdot{
+  position:relative;width:52px;height:52px;margin-top:-19px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--volt);color:var(--ds-ink);
+  box-shadow:0 0 0 4px var(--bg);
+  transition:transform .15s var(--spring);
+}
+#tabbar .start:active .startdot{transform:scale(.94)}
+#tabbar .start .ti{width:26px;height:26px;stroke:var(--ds-ink);stroke-width:2.1;fill:none;
+  stroke-linejoin:round}
+#tabbar .start .tl{color:var(--dim);margin-top:2px}
+#tabbar .start.on .tl{color:var(--text)}
+#tabbar .startring{
+  position:absolute;inset:-5px;border-radius:50%;pointer-events:none;opacity:.55;
+  background:conic-gradient(var(--text) calc(var(--navp,0) * 1%),transparent 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 0);
+  mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 0);
+}
+#tabbar .startclock{font-size:11px;font-weight:750;letter-spacing:-.02em;color:var(--ds-ink)}
+#tabbar .start.live .startdot .ti{display:none}
+#tabbar .start.live .startring{opacity:.8}
+#tabbar .railsearch{display:none}
+
+/* keep the last card clear of the bar; with a live workout the strip is one more row */
+@media (max-width:599.9px){
+  html.revamp .screen{padding-bottom:calc(var(--nav-h) + 30px + var(--nav-safe))}
+  html.nav-live.revamp .screen{padding-bottom:calc(var(--nav-h) + 86px + var(--nav-safe))}
+}
+
+/* rail: the same component from 600 px, content in a centred column */
+@media (min-width:600px){
+  #tabbar{
+    top:0;bottom:0;right:auto;left:0;width:var(--nav-rail);height:auto;
+    flex-direction:column;align-items:center;justify-content:flex-start;
+    padding:calc(env(safe-area-inset-top) + 12px) 8px calc(env(safe-area-inset-bottom) + 12px);
+    border-top:0;border-right:1px solid var(--ds-edge);
+    transform:none;
+  }
+  html.nav-immersive #tabbar,
+  html:has(#sheet.on) #tabbar,
+  html:has(#rest.on) #tabbar,
+  html:has(#lbox) #tabbar,
+  html:has(#lvup.on) #tabbar{transform:translateX(calc(-100% - 6px));opacity:0}
+  #tabbar .tab{flex:0 0 auto;width:100%;min-height:56px;padding:4px 2px;margin:2px 0}
+  #tabbar .railsearch{display:flex;margin:0 0 14px;order:-1}
+  #tabbar .railsearch .tl{display:block}
+  #tabbar .start{margin:6px 0}
+  #tabbar .startdot{width:46px;height:46px;margin-top:0}
+  #tabbar .start .tl{color:var(--dim)}
+  #tabbar .tab[data-tab="home"]{margin-top:auto}
+  #tabbar .tab[data-tab="me"]{margin-bottom:auto}
+  #navPill{border-radius:16px}
+  html.revamp .screen{padding-left:calc(var(--nav-rail) + 24px);padding-right:26px;
+    padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+  html.nav-immersive.revamp .screen{padding-left:20px;padding-right:20px}
+  html.revamp .wrap{max-width:960px}
+  html.revamp .navhead #navSearchProg,html.revamp .navhead #navSearchMe,
+  html.revamp .navhead #navSearchFriends,html.revamp .toprow #navSearch{display:none}
+}
+/* short landscape screens: the rail keeps all five items on screen */
+@media (min-width:600px) and (max-height:560px){
+  #tabbar{padding-top:calc(env(safe-area-inset-top) + 6px);padding-bottom:calc(env(safe-area-inset-bottom) + 6px)}
+  #tabbar .railsearch{margin-bottom:4px}
+  #tabbar .tab{min-height:42px;margin:0;padding:2px}
+  #tabbar .tab .ti{width:20px;height:20px}
+  #tabbar .start{margin:0}
+  #tabbar .startdot{width:40px;height:40px}
+}
+html.revamp body{overflow:hidden}
+
+/* tab title: large at rest, smaller once the screen is scrolled */
+html.revamp .navhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 8px;min-height:46px}
+html.revamp .navhead h1{margin:0;font-size:var(--ds-t6);font-weight:780;letter-spacing:-.03em;line-height:1.1}
+html.revamp .navhead + .pgsub{margin-top:2px}
+html.revamp .screen{transition:opacity .38s var(--ease),transform .45s var(--ease)}
+html.revamp .screen.scrolled .navhead h1,
+html.revamp #home.scrolled #hello{font-size:var(--ds-t5);transition:font-size .18s var(--ease)}
+html.revamp .metools{margin:2px 0 14px}
+
+/* the search button in each header: 44 px, icon only (the rail carries the label) */
+html.revamp .setbtn.navsearch{
+  width:44px;height:44px;flex:none;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;border:1px solid var(--ds-edge);color:var(--dim);
+}
+html.revamp .setbtn.navsearch span{display:none}
+html.revamp .setbtn.navsearch svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round;margin:0}
+
+/* live strip: one line above the bar when you leave a running workout */
+#liveStrip{
+  position:fixed;left:0;right:0;bottom:calc(var(--nav-h) + var(--nav-safe) + 12px);z-index:59;
+  display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;
+  background:color-mix(in oklab,var(--bg) 95%,transparent);
+  -webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);
+  border-top:1px solid var(--ds-edge);
+  font-size:13.5px;font-weight:600;color:var(--text);
+}
+#liveStrip[hidden]{display:none}
+#liveStrip .lsdot{width:8px;height:8px;border-radius:50%;background:var(--volt);flex:none}
+#liveStrip #lsText{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-variant-numeric:tabular-nums}
+#liveStrip #lsResume{flex:none;height:34px;padding:0 14px;border-radius:17px;
+  border:1px solid var(--ds-edge);background:transparent;color:var(--text);font-weight:650;font-size:13px}
+#liveStrip #lsResume:active{background:var(--card2)}
+@media (min-width:600px){#liveStrip{left:var(--nav-rail);bottom:0}}
+@media (prefers-reduced-motion:reduce){#tabbar,.tab,.startdot,#navPill{transition:none}
+  #tabbar .tab:active,.start:active .startdot{transform:none}}
+
+/* ---------- search sheet ---------- */
+#navSearchDlg{
+  position:fixed;inset:0;z-index:90;margin:0;padding:0;width:100%;max-width:none;height:100dvh;max-height:none;
+  border:0;border-radius:0;background:var(--bg);color:var(--text);
+  display:none;flex-direction:column;
+}
+#navSearchDlg[open]{display:flex}
+#navSearchDlg::backdrop{background:rgba(0,0,0,.58)}
+#navSearchDlg[open]{animation:navsheet .25s var(--ease) both}
+@keyframes navsheet{from{opacity:.4;transform:translateY(18px)}to{opacity:1;transform:none}}
+#navSearchDlg .nsh{
+  display:flex;align-items:center;gap:8px;flex:none;
+  padding:max(10px,env(safe-area-inset-top)) 14px 10px;
+  border-bottom:1px solid var(--ds-edge);
+}
+#navSearchDlg #navQ{
+  flex:1;min-width:0;height:46px;margin:0;padding:0 14px;border-radius:23px;
+  background:var(--card);border:1px solid var(--line);color:var(--text);
+  font-family:inherit;font-size:16px;font-weight:550;
+  -webkit-appearance:none;appearance:none;
+}
+#navSearchDlg #navQ:focus{outline:2px solid var(--volt);outline-offset:1px;border-color:transparent}
+#navSearchDlg #navQ::-webkit-search-cancel-button{-webkit-appearance:none}
+#navSearchDlg #navClose{
+  width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--ds-edge);
+  background:transparent;color:var(--dim);font-size:17px;line-height:1;
+  -webkit-appearance:none;appearance:none;
+}
+#navSearchDlg #navClose:active{background:var(--card2)}
+#navResults{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:4px 14px calc(22px + var(--nav-safe))}
+#navResults .nsect{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin:18px 4px 6px;font-size:12.5px;font-weight:650;color:var(--dim);letter-spacing:.01em;
+}
+#navResults .nsect i{font-style:normal;font-variant-numeric:tabular-nums;color:var(--dim2);font-weight:600}
+#navResults .nres{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 10px;
+  border-radius:14px;background:transparent;border:0;text-align:left;color:var(--text);
+  font-family:inherit;opacity:0;animation:navrow .22s var(--ease) both;
+}
+#navResults .nres:active{background:var(--card2)}
+#navResults .nri{
+  width:34px;height:34px;flex:none;border-radius:10px;background:var(--card);
+  display:flex;align-items:center;justify-content:center;color:var(--dim);
+}
+#navResults .nri svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#navResults .nrt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+#navResults .nrt b{font-size:15.5px;font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#navResults .nrt b b, #navResults .nrt b strong{color:var(--text);font-weight:800}
+#navResults .nrt small{font-size:12.5px;font-weight:500;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#navResults .nchev{flex:none;color:var(--dim2);font-size:18px;line-height:1}
+#navResults .nempty{margin:2px 4px 10px;font-size:14px;color:var(--dim)}
+@keyframes navrow{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (min-width:600px){
+  #navSearchDlg{inset:0;margin:auto;width:min(640px,calc(100% - 40px));height:fit-content;max-height:min(86dvh,780px);
+    border:1px solid var(--ds-edge);border-radius:22px;overflow:hidden}
+  #navSearchDlg .nsh{padding-top:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  #navSearchDlg[open]{animation:none}
+  #navResults .nres{animation:none;opacity:1}
+}
+
+/* small line icons inside the existing quiet shortcut rows (Wrap-up, Trophy wall) */
+html.revamp .pgopen .pgi{width:18px;height:18px;flex:none;margin-right:10px;fill:none;stroke:currentColor;
+  stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:var(--dim)}
+html.revamp .pgopen span{flex:1}
+
+/* Start sheet: routine rows reuse the app's quiet list look */
+.nstartlist{margin:4px 0 10px}
+.nstartlist .listrow{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 10px;margin-bottom:6px;
+  border-radius:14px;background:var(--card);border:1px solid var(--ds-edge);text-align:left;color:var(--text);
+  font-family:inherit;
+}
+.nstartlist .listrow:active{background:var(--card2)}
+.nstartlist .lri{
+  width:38px;height:38px;flex:none;border-radius:10px;background:var(--card2);
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:750;color:var(--dim);
+}
+.nstartlist .lrt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.nstartlist .lrt b{font-size:15.5px;font-weight:650}
+.nstartlist .lrt small{font-size:12.5px;color:var(--dim)}
+.nstartlist .lchev{color:var(--dim2)}
+
+/* Progress: Charts / Goals / Body */
+html.revamp .pgnav{
+  position:sticky;top:calc(env(safe-area-inset-top) + 2px);z-index:4;
+  margin:2px 0 12px;background:var(--bg);
+  box-shadow:0 1px 0 var(--ds-edge),0 8px 12px -14px rgba(0,0,0,.8);
+}
+html.revamp .pgnav button{min-height:36px}
+/* the body card only belongs to the Body section; charts never show it twice */
+#pgBody:not(.bodyonly) > .pgcard-bw{display:none}
+#pgBody.bodyonly > *{display:none !important}
+#pgBody.bodyonly > .pgcard-bw{display:block !important}
+#pgBody.bodyonly > .pgcard-bw{margin-top:2px}
+#pgGoals[hidden],#pgBody[hidden],#pgRange[hidden]{display:none}
+#pgGoals .twlrow{margin-bottom:8px}
+#pgGoals .twlrow:last-child{margin-bottom:0}
+#pgGoals .pgskel{height:70px}
+
+/* Settings -> Home cards: the two quiet cards can be switched off (show is the default) */
+html.hide-weekcard #weekQuests,html.hide-focuscard #focusCard{display:none}
+
+/* two columns where the content fits. Home pairs the body map with the insight tiles (both tall
+   stacks); everything else on Home is one primary column. */
+@media (min-width:1000px){
+  /* only when there are insight tiles to fill the right column; an empty card keeps Home single */
+  #home .wrap:has(#insights > *){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:18px;align-items:start}
+  #home .wrap:has(#insights > *) > *{grid-column:1 / -1}
+  #home .wrap:has(#insights > *) > #bodyCard{grid-column:1;margin-top:0}
+  #home .wrap:has(#insights > *) > #insights{grid-column:2;margin:22px 0 0;flex-wrap:wrap;align-content:flex-start}
+  #home .wrap:has(#insights > *) > #insights > *{flex:1 1 200px}
+  #home .wrap:has(#insights > *) > .labelrow:has(+ #bodyCard){margin-bottom:6px}
+}
+#prog .wrap,#me .wrap{container-type:inline-size}
+@media (min-width:800px){
+  #pgBody{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;align-items:start}
+  #pgBody > .pgtiles,#pgBody > .pgsub,#pgBody > #pgCmpNote,#pgBody > .pgopen,
+  #pgBody > .pgcard-cal{grid-column:1 / -1}
+  #pgBody > .pgcard{margin-bottom:0}
+  #pgGoals{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
+  #pgGoals > .pgcard:only-child{grid-column:1 / -1}
+
+  #me .wrap{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;align-items:start}
+  #me .navhead,#me .metools,#me #meHead,#me #meShareCard,#me #mePh{grid-column:1 / -1}
+  #me .pgcard{margin-bottom:0}
+  #me #meAchCard,#me #meTrophyCard,#me #dashSec,#me #devSec{grid-column:auto}
+  #me .pgcard:has(#mePh){grid-column:1 / -1}
+}
+@media (prefers-reduced-motion:reduce){
+  .screen.scrolled .navhead h1,#home.scrolled #hello{transition:none}
+}
+
+/* WebKit fallback (and any browser without View Transitions): the same cross-fade, 8 px in the
+   direction of travel. Chromium gets the platform transition below. */
+html.nav-anim .screen{transition:opacity .2s var(--ease),transform .24s var(--ease)}
+html.nav-anim .screen:not(.on){transform:translateX(8px) scale(.995)}
+html.nav-anim .screen.back{transform:translateX(-8px) scale(.995)}
+html.nav-anim.nav-left .screen:not(.on){transform:translateX(-8px) scale(.995)}
+html.nav-anim.nav-left .screen.back{transform:translateX(8px) scale(.995)}
+
+/* View Transitions: cross-fade + 8 px in the direction of travel */
+::view-transition-old(root){animation:navout .18s var(--ease) both}
+::view-transition-new(root){animation:navin .22s var(--ease) both}
+html.nav-right::view-transition-old(root){animation-name:navoutl}
+html.nav-right::view-transition-new(root){animation-name:navinr}
+html.nav-left::view-transition-old(root){animation-name:navoutr}
+html.nav-left::view-transition-new(root){animation-name:navinl}
+::view-transition-group(navact){animation-duration:.22s}
+@keyframes navin{from{opacity:0}to{opacity:1}}
+@keyframes navout{to{opacity:0}}
+@keyframes navinr{from{opacity:0;transform:translateX(8px)}}
+@keyframes navoutl{to{opacity:0;transform:translateX(-8px)}}
+@keyframes navinl{from{opacity:0;transform:translateX(-8px)}}
+@keyframes navoutr{to{opacity:0;transform:translateX(8px)}}
+@media (prefers-reduced-motion:reduce){
+  ::view-transition-old(root),::view-transition-new(root){animation:none}
+}
+
+/* a landed search target gets one quiet outline pulse, no glow */
+@keyframes navflash{0%,100%{box-shadow:0 0 0 1px transparent}25%{box-shadow:0 0 0 2px var(--volt)}}
+.navflash{animation:navflash 1.1s var(--ease)}
+@media (prefers-reduced-motion:reduce){.navflash{animation:none}}

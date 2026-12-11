@@ -309,6 +309,9 @@ object Store {
     }
 
     private fun adoptPlan(p: JSONObject) {
+        // an older generated stamp is a stale item, not a new plan (it would show LV 1 / Untrained)
+        val gen = p.optLong("generated", 0L)
+        if (gen > 0L && plan != null && gen < plan!!.optLong("generated", 0L)) return
         p.optJSONObject("progress")?.let { progress = it; prefs.edit().putString("progress", it.toString()).apply() }
         p.remove("progress")
         plan = p
@@ -362,6 +365,11 @@ object Store {
         if (synchronized(this) { queue.length() } > 0) return
         val v = st.optInt("version", -1)
         val next = if (st.isNull("session")) null else st.optJSONObject("session")
+        // The Data Layer keeps the last item, and a background page can read it before the phone has
+        // published this workout. Never let an older item (or a same-version "no workout") clear a live
+        // session: that was the watch dropping back to Home mid-workout. Only a NEWER null can clear it.
+        if (v >= 0 && v < version) return
+        if (next == null && session != null && !session!!.optBoolean("finished") && v <= version) return
         if (v == version && (session != null) == (next != null)) return
         version = v
         session = next

@@ -320,24 +320,24 @@ function tgOf(name, list) {
 const P1R = rampSets([[40, 12], [50, 10], [60, 8]], 8), P1 = rampWeek([[40, 12], [50, 10], [60, 8]], 8);
 eq(tgOf(BENCH_NAME, P1R), [[40.5, 12], [50.5, 10], [60.5, 8]], 'p1: ramp shifted as a whole, reps kept');
 eq(P1.ready_up.map(x => [x.from, x.to, x.reps, x.ramp]), [[60, 60.5, 8, true]], 'p1: ready ramp row');
-eq(P1.ready_up[0] && P1.ready_up[0].why, 'RPE 8 \u00b7 ramp \u00b7 add 0.5 kg to every set', 'p1: why names the ramp');
+eq(P1.ready_up[0] && P1.ready_up[0].why, 'Felt hard \u00b7 ramp \u00b7 add 0.5 kg to every set', 'p1: why names the ramp');
 
 /* p2: 50x10, 55x8, 60x6 at RPE 7 -> ready: a ramp's top set is judged against 6 reps */
 const P2 = rampWeek([[50, 10], [55, 8], [60, 6]], 7);
 eq(P2.ready_up.map(x => [x.from, x.to, x.reps, x.ramp]), [[60, 60.5, 6, true]], 'p2: 6 reps at the top is the ramp goal');
-eq(P2.ready_up[0] && P2.ready_up[0].why, 'RPE 7 \u00b7 ramp \u00b7 add 0.5 kg to every set', 'p2: why');
+eq(P2.ready_up[0] && P2.ready_up[0].why, 'Felt moderate \u00b7 ramp \u00b7 add 0.5 kg to every set', 'p2: why');
 
 /* p3: same ramp but the top set got 5 reps -> not ready, +2 reps on the top set only */
 const P3R = rampSets([[50, 10], [55, 8], [60, 5]], 7), P3 = rampWeek([[50, 10], [55, 8], [60, 5]], 7);
 eq(P3.ready_up, [], 'p3: below the ramp goal is not ready');
 eq(tgOf(BENCH_NAME, P3R), [[50, 10], [55, 8], [60, 7]], 'p3: +2 reps on the top set only');
-eq(G.target(BENCH_NAME, P3R, 0.5).why, 'RPE 7 \u00b7 ramp \u00b7 more in the tank \u00b7 +2 reps on the top set', 'p3: why');
+eq(G.target(BENCH_NAME, P3R, 0.5).why, 'Felt moderate \u00b7 ramp \u00b7 more in the tank \u00b7 +2 reps on the top set', 'p3: why');
 
 /* p4: the ramp at goal but RPE 9 -> not ready, the same ramp repeats */
 const P4R = rampSets([[50, 10], [55, 8], [60, 6]], 9), P4 = rampWeek([[50, 10], [55, 8], [60, 6]], 9);
 eq(P4.ready_up, [], 'p4: a tough ramp is not ready');
 eq(tgOf(BENCH_NAME, P4R), [[50, 10], [55, 8], [60, 6]], 'p4: the ramp repeats to own it');
-eq(G.target(BENCH_NAME, P4R, 0.5).why, 'RPE 9 \u00b7 ramp \u00b7 repeat it to own it', 'p4: why');
+eq(G.target(BENCH_NAME, P4R, 0.5).why, 'Felt very hard \u00b7 ramp \u00b7 repeat it to own it', 'p4: why');
 
 /* p5: straight 60x8,8,8 at RPE 7 is unchanged by this stage (regression) */
 const P5R = wsets([8, 8, 8], 7, 60), P5 = benchWeek([8, 8, 8], 7);
@@ -347,10 +347,10 @@ const flyS = [8, 8, 8].map(() => ({weight_kg: 10, reps: 15, set_type: 'normal', 
 eq(tgOf('Lateral Raise (Dumbbell)', flyS), [[10.5, 13], [10.5, 13], [10.5, 13]], 'repdrop: 5% jump gives back 2 reps');
 const db8 = [8, 8, 8].map(() => ({weight_kg: 8, reps: 15, set_type: 'normal', rpe: 7}));
 eq(tgOf('Lateral Raise (Dumbbell)', db8), [[8.5, 11], [8.5, 11], [8.5, 11]], 'repdrop: 6% jump gives back 4 reps');
-eq(G.target('Lateral Raise (Dumbbell)', db8, 0.5).why, 'RPE 7 \u00b7 add 0.5 kg', 'repdrop: why unchanged');
+eq(G.target('Lateral Raise (Dumbbell)', db8, 0.5).why, 'Felt moderate \u00b7 add 0.5 kg', 'repdrop: why unchanged');
 eq(G.target(BENCH_NAME, P5R, 0.5).ramp, false, 'p5: straight sets are not a ramp');
 eq(P5.ready_up.map(x => [x.from, x.to, x.ramp]), [[60, 60.5, false]], 'p5: card row says it is not a ramp');
-eq(P5.ready_up[0] && P5.ready_up[0].why, 'RPE 7 \u00b7 add 0.5 kg', 'p5: why unchanged');
+eq(P5.ready_up[0] && P5.ready_up[0].why, 'Felt moderate \u00b7 add 0.5 kg', 'p5: why unchanged');
 
 /* p6: drop sets (60, 55, 50) never count as a ramp: today's +2 reps on the heavy set */
 const P6R = rampSets([[60, 5], [55, 5], [50, 5]], 7), P6 = rampWeek([[60, 5], [55, 5], [50, 5]], 7);
@@ -361,12 +361,12 @@ eq(P6.ready_up, [], 'p6: nothing to bump for drop sets');
 /* p7: ramp felt easy (RPE 5) -> double step on every set */
 const P7R = rampSets([[40, 12], [50, 10], [60, 8]], 5);
 eq(tgOf(BENCH_NAME, P7R), [[41, 12], [51, 10], [61, 8]], 'p7: easy ramp shifts two steps');
-eq(G.target(BENCH_NAME, P7R, 0.5).why, 'RPE 5 \u00b7 felt easy \u00b7 ramp \u00b7 add 1 kg to every set', 'p7: why says felt easy');
+eq(G.target(BENCH_NAME, P7R, 0.5).why, 'Felt easy \u00b7 ramp \u00b7 add 1 kg to every set', 'p7: why says felt easy');
 
 /* p8: ramp top set very heavy (RPE 9.5, 4 reps) -> drop the top set ~10%, keep the lighter sets */
 const P8R = rampSets([[50, 10], [55, 8], [60, 4]], 9.5);
 eq(tgOf(BENCH_NAME, P8R), [[50, 10], [55, 8], [54, 6]], 'p8: only the top set drops');
-eq(G.target(BENCH_NAME, P8R, 0.5).why, 'RPE 9.5 \u00b7 ramp \u00b7 too heavy \u00b7 drop the top set to 54 kg for more reps', 'p8: why');
+eq(G.target(BENCH_NAME, P8R, 0.5).why, 'Felt very hard \u00b7 ramp \u00b7 too heavy \u00b7 drop the top set to 54 kg for more reps', 'p8: why');
 
 /* p9: the ramp rule applies to accessories too (goal 8 instead of 12) */
 const P9 = weekOf([session('2026-11-30', {
@@ -439,7 +439,7 @@ ok(texts > 20, 'w: scanned a decent number of insights (' + texts + ')');
 /* every string the "Ready to go up" card can show: static copy + the engine fields it prints */
 const CARD_COPY = ['Ready to go up', 'You hit your reps and it felt manageable. Try this next time.',
   'Not rated', '+N more lifts ready', 'Rate your sets (RPE) for sharper suggestions.',
-  'Nothing to bump yet. Hit your rep goal at RPE 8.5 or under and a lift shows up here.',
+  'Nothing to bump yet. Hit your rep goal with the effort at Hard or easier and a lift shows up here.',
   'Ramp \u00b7 top set', 'every set +0.5 kg'];
 let readyTexts = 0;
 CARD_COPY.forEach(function (s) { readyTexts++; ok(!BANNED.test(s), 'r: card copy clean: ' + s); });

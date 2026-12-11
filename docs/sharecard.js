@@ -140,15 +140,28 @@ function draw(canvas, card, opts) {
   var story = opts.shape !== 'post', W = 1080, H = story ? 1920 : 1350;
   canvas.width = W; canvas.height = H;
   var ctx = canvas.getContext('2d'), colour = card.colour || function () { return '#ff3b30'; };
-  return Promise.all([bodyImage(card.muscles || {}, colour), loadFont(), document.fonts && document.fonts.ready]).then(function (r) {
+  /* Phase Q: the scene chosen behind the character (Settings → Scene) also backs the picture.
+   * card.bg can name one explicitly; 'none' keeps the plain aurora background. */
+  var bg = card.bg === undefined ? (g.GymBg ? g.GymBg.current() : 'none') : card.bg;
+  return Promise.all([bodyImage(card.muscles || {}, colour), loadFont(), document.fonts && document.fonts.ready,
+    (g.GymBg && g.GymBg.paint && bg !== 'none' ? g.GymBg.paint(ctx, bg, W, H) : null)]).then(function (r) {
     var img = r[0], d = new Date(card.start || Date.now()), INK = '#ffffff', DIM = 'rgba(255,255,255,0.62)';
-    // aurora background
-    ctx.fillStyle = '#08070b'; ctx.fillRect(0, 0, W, H);
     var k = H / 1920;
-    glow(ctx, 160, 420 * k, 820, '229,38,56', 0.75);
-    glow(ctx, 980, 900 * k, 760, '255,122,26', 0.6);
-    glow(ctx, 260, 1560 * k, 720, '255,200,40', 0.42);
-    glow(ctx, 960, 1720 * k, 560, '160,40,120', 0.45);
+    if (r[3]) {
+      // the scene is drawn: dim it towards the top and bottom so the glass card, the header and the
+      // footer letters stay legible on every scene, while the middle keeps the picture
+      var sc = ctx.createLinearGradient(0, 0, 0, H);
+      sc.addColorStop(0, 'rgba(8,7,11,.66)'); sc.addColorStop(.16, 'rgba(8,7,11,.30)');
+      sc.addColorStop(.80, 'rgba(8,7,11,.34)'); sc.addColorStop(1, 'rgba(8,7,11,.70)');
+      ctx.fillStyle = sc; ctx.fillRect(0, 0, W, H);
+    } else {
+      // aurora background
+      ctx.fillStyle = '#08070b'; ctx.fillRect(0, 0, W, H);
+      glow(ctx, 160, 420 * k, 820, '229,38,56', 0.75);
+      glow(ctx, 980, 900 * k, 760, '255,122,26', 0.6);
+      glow(ctx, 260, 1560 * k, 720, '255,200,40', 0.42);
+      glow(ctx, 960, 1720 * k, 560, '160,40,120', 0.45);
+    }
     // top line + footer outside the card
     var top = story ? 100 : 78, foot = story ? H - 90 : H - 52;
     ctx.textBaseline = 'alphabetic';

@@ -14,6 +14,7 @@ import tempfile
 import http.server
 import json
 import os
+import re
 import sys
 import traceback
 import threading
@@ -76,6 +77,22 @@ def tap(page, sel: str) -> None:
     page.click(sel)
 
 
+def go(page, name: str) -> None:
+    """Switch tabs like a thumb would (the nav phase moved Progress / Me / Friends into tabs)."""
+    ids = {"Home": "#tabHome", "Progress": "#tabProgress", "Friends": "#tabFriends", "Me": "#tabMe"}
+    page.locator("#tabbar").wait_for(state="visible", timeout=10000)
+    page.click(ids[name])
+    page.wait_for_timeout(450)
+
+
+def open_settings(page) -> None:
+    """Settings replaced the Home gear: it now lives in Me, one tap from the bar."""
+    go(page, "Me")
+    page.locator("#settingsBtn").scroll_into_view_if_needed()
+    page.click("#settingsBtn")
+    page.wait_for_selector("#themeRow", state="visible", timeout=5000)
+
+
 def run(pw, engine: str, device: str, url: str) -> list[str]:
     problems: list[str] = []
     browser = getattr(pw, engine).launch()
@@ -103,11 +120,11 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.screenshot(path=SHOTS / f"{tag}-2-home.png")
 
     # Settings pill: visible, on screen, not overlapping the greeting
-    sb, hb, vw = page.locator("#settingsBtn").bounding_box(), page.locator("#hello").bounding_box(), page.viewport_size["width"]
+    sb, hb, vw = page.locator("#navSearch").bounding_box(), page.locator("#hello").bounding_box(), page.viewport_size["width"]
     if not sb or sb["x"] < 0 or sb["x"] + sb["width"] > vw or sb["height"] < 40:
-        problems.append(f"settings button off-screen or too small: {sb}")
+        problems.append(f"search button off-screen or too small: {sb}")
     elif hb and hb["x"] + hb["width"] > sb["x"] and hb["y"] < sb["y"] + sb["height"] and sb["y"] < hb["y"] + hb["height"]:
-        problems.append("settings button overlaps the greeting")
+        problems.append("search button overlaps the greeting")
     # ---- Header (1.19): logo + "Gym Companion", live date/time, "Hi <name>" (asked once), no time-of-day greeting
     brand = page.locator("#brand")
     if "Gym Companion" not in brand.inner_text() or not page.locator("#brand svg.logo").is_visible() \
@@ -129,14 +146,61 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
         problems.append("the name must be stored on the device (in backups)")
     page.screenshot(path=SHOTS / f"{tag}-2b-header.png")
     small = dict(page.viewport_size); page.set_viewport_size({"width": 320, "height": small["height"]}); page.wait_for_timeout(300)
-    bb, sb2 = page.locator("#brand").bounding_box(), page.locator("#settingsBtn").bounding_box()
+    bb, sb2 = page.locator("#brand").bounding_box(), page.locator("#navSearch").bounding_box()
     clipped = page.evaluate("['nowLine','hello','brand'].some(function (i) { var e = document.getElementById(i); return e.scrollWidth > e.clientWidth + 1; })")
     if not bb or not sb2 or bb["x"] + bb["width"] > sb2["x"] + 1 or sb2["x"] + sb2["width"] > 320 or clipped:
-        problems.append(f"header clips/overlaps at 320px wide: brand {bb} settings {sb2} clipped {clipped}")
+        problems.append(f"header clips/overlaps at 320px wide: brand {bb} search {sb2} clipped {clipped}")
     page.screenshot(path=SHOTS / f"{tag}-2b-header-320.png")
     page.set_viewport_size(small); page.wait_for_timeout(200)
 
+    # ---- Nav (nav phase): five tabs with labels and a raised Start in the middle, Home current.
+    bar = page.locator("#tabbar")
+    if bar.locator(".tab[data-tab]").count() != 4 or bar.locator("#tabStart").count() != 1:
+        problems.append("the tab bar should have Home, Progress, Start, Friends and Me")
+    for t in ("#tabHome", "#tabProgress", "#tabStart", "#tabFriends", "#tabMe"):
+        b = page.locator(t).bounding_box()
+        if not b or b["height"] < 44:
+            problems.append(f"{t} is missing or under 44 px: {b}")
+    if page.get_attribute("#tabHome", "aria-current") != "page":
+        problems.append("the active tab should carry aria-current=page")
+    if "Home" not in page.inner_text("#tabHome") or "Progress" not in page.inner_text("#tabProgress"):
+        problems.append("every tab should show its text label")
+    page.screenshot(path=SHOTS / f"{tag}-2d-tabs.png")
+
+    # ---- Feature search (nav phase): lands on Wrap-up, Settings and the theme row; Esc closes it.
+    page.click("#navSearch")
+    page.wait_for_selector("#navSearchDlg[open]", timeout=5000)
+    if not page.evaluate("document.getElementById('navQ') === document.activeElement"):
+        problems.append("the search field should be focused when the sheet opens")
+    page.fill("#navQ", "wrap")
+    page.wait_for_timeout(300)
+    if page.locator('#navResults .nres[data-nav-id="wrap"]').count() != 1:
+        problems.append(f"searching 'wrap' should list Wrap-up: {page.inner_text('#navResults')!r}")
+    page.screenshot(path=SHOTS / f"{tag}-2e-search.png")
+    page.click('#navResults .nres[data-nav-id="wrap"]')
+    page.wait_for_selector("#wrap.on", timeout=8000)
+    page.evaluate("GymBack()"); page.wait_for_timeout(500)
+    page.evaluate("Nav.openSearch()"); page.fill("#navQ", "backup"); page.wait_for_timeout(300)
+    page.click('#navResults .nres[data-nav-id="settings"]')
+    page.wait_for_selector("#sheet.on", timeout=5000)
+    if page.locator("#themeRow").count() != 1:
+        problems.append("searching 'backup' should land on Settings (the theme row must be there)")
+    page.evaluate("closeSheet()"); page.wait_for_timeout(300)
+    page.evaluate("Nav.openSearch()"); page.fill("#navQ", "theme"); page.wait_for_timeout(300)
+    page.click('#navResults .nres[data-nav-id="theme"]')
+    page.wait_for_selector("#themeRow", state="visible", timeout=5000)
+    if page.locator('#themeRow [data-theme="volt"]').count() != 1:
+        problems.append("searching 'theme' should open Settings at the theme picker")
+    page.evaluate("closeSheet()"); page.wait_for_timeout(300)
+    go(page, "Home")
+    page.wait_for_timeout(200)
+
     # Edit routine from the routine list: add a preset by search, save, check it stuck
+    if page.get_attribute("#fRoutines", "aria-expanded") != "false":
+        problems.append("All routines should start folded")
+    page.locator("#fRoutines").scroll_into_view_if_needed(); page.click("#fRoutines"); page.wait_for_timeout(450)
+    if page.get_attribute("#fRoutines", "aria-expanded") != "true" or not page.locator(".redit").first.is_visible():
+        problems.append("tapping All routines did not open the list")
     page.locator(".redit").first.scroll_into_view_if_needed()
     rname = page.locator(".rrow .rcard b").first.inner_text()
     page.locator(".redit").first.click()
@@ -176,11 +240,13 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.wait_for_timeout(800)
     page.screenshot(path=SHOTS / f"{tag}-3-workout.png")
     # Coach: rate the set on the rest screen -> tip + "Use" button sets the next set; the rating is stored
-    page.wait_for_selector("#restRate [data-v='5']", timeout=5000)
-    page.click("#restRate [data-v='5']"); page.wait_for_timeout(400)
+    if page.locator("#restRate [data-v]").count() != 5:
+        problems.append("effort picker should have 5 buttons")
+    page.wait_for_selector("#restRate [data-v='1']", timeout=5000)
+    page.click("#restRate [data-v='1']"); page.wait_for_timeout(400)
     tip = page.inner_text("#restRate .tip") if page.locator("#restRate .tip").count() else ""
     if "easy" not in tip.lower():
-        problems.append(f"RPE 5 on a full set gave tip {tip!r}")
+        problems.append(f"effort 1 (RPE 6) on a full set gave tip {tip!r}")
     page.screenshot(path=SHOTS / f"{tag}-3d-rate.png")
     if page.locator("#restRate [data-apply]").count():
         page.click("#restRate [data-apply]"); page.wait_for_timeout(200)
@@ -190,10 +256,10 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     if abs(float(page.inner_text("#wVal")) - float(w0) - 1.0) > 1e-9:
         problems.append(f"applying the tip set kg to {page.inner_text('#wVal')}, expected {w0}+1")
     rpe = page.evaluate("Store.live(-1).then(function (st) { return st.session.exercises[st.session.current].done[0].rpe; })")
-    if rpe != 5:
-        problems.append(f"stored RPE {rpe!r}, expected 5")
-    if "RPE 5" not in page.inner_text("#exSets"):
-        problems.append("logged set does not show its RPE")
+    if rpe != 6:
+        problems.append(f"stored RPE {rpe!r}, expected 6 (effort 1)")
+    if "Easy" not in page.inner_text("#exSets"):
+        problems.append("logged set does not show its effort")
     page.screenshot(path=SHOTS / f"{tag}-3e-tip-applied.png")
     tap(page, "#finishBtn")
     page.wait_for_selector("#fYes", state="visible", timeout=5000)
@@ -201,14 +267,128 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.wait_for_selector("#done.on", timeout=10000)
     page.wait_for_timeout(800)
     page.screenshot(path=SHOTS / f"{tag}-4-summary.png")
+    # Workout evaluation (phase W): a calm card with what went well / can improve / next time + goals
+    try:
+        page.wait_for_selector("#workoutEval .we-lead", timeout=8000)
+    except Exception:
+        problems.append("the done screen should show a workout evaluation")
+    else:
+        ev = page.inner_text("#workoutEval")
+        for label in ("How it went", "What went well", "What can improve", "Next session"):
+            if label not in ev:
+                problems.append(f"the workout evaluation is missing {label!r}")
+        if not page.inner_text("#workoutEval .we-lead").strip():
+            problems.append("the workout evaluation has no headline")
+        if page.locator("#workoutEval .we-item").count() < 2:
+            problems.append("the workout evaluation should list at least one went-well and one improve line")
+        fits = page.evaluate("(function(){var n=document.querySelector('#workoutEval .we');if(!n)return false;" +
+                             "var r=n.getBoundingClientRect();return r.left>=-1&&r.right<=window.innerWidth+1&&n.scrollWidth<=n.clientWidth+1;})()")
+        if not fits:
+            problems.append("the workout evaluation card overflows its width")
+        page.locator("#workoutEval").scroll_into_view_if_needed()
+        page.screenshot(path=SHOTS / f"{tag}-4e-evaluation.png")
+        page.wait_for_timeout(200)
+    # Next time (phase N): one row per logged lift, wording is one of the coach's four plain shapes
+    np_rows = page.locator("#nextPlan .nprow").count()
+    if np_rows < 1:
+        problems.append("the done screen should show a Next time plan for the logged lift")
+    else:
+        npv = [v.strip() for v in page.locator("#nextPlan .npv").all_inner_texts()]
+        shape = re.compile(r"^(\+\d+(\.\d+)? kg( on every set)?|same weight, \+\d+ reps?|drop to \d+(\.\d+)? kg|same again)$")
+        bad = [v for v in npv if not shape.match(v)]
+        if bad:
+            problems.append(f"next-time wording {bad!r} is not one of the plain shapes")
+        if not page.inner_text("#nextPlan .npn").strip():
+            problems.append("a Next time row has no exercise name")
+        fits = page.evaluate("(function(){var n=document.querySelector('#nextPlan .np');if(!n)return false;" +
+                             "var r=n.getBoundingClientRect();return r.left>=-1&&r.right<=window.innerWidth+1&&n.scrollWidth<=n.clientWidth+1;})()")
+        if not fits:
+            problems.append("the Next time card overflows its width")
+        page.locator("#nextPlan").scroll_into_view_if_needed()
+        page.screenshot(path=SHOTS / f"{tag}-4n-next-time.png")
+        page.wait_for_timeout(200)
+    # Session rating (phase R): five stars on the done screen, saved on this device, tap again to clear
+    if page.locator("#doneRate .rtsb").count() != 5:
+        problems.append("the done screen should offer five stars")
+    page.click('#doneRate [data-v="4"]'); page.wait_for_timeout(400)
+    if "4 out of 5" not in page.inner_text("#doneRate .rts-t"):
+        problems.append(f"tapping the fourth star should read '4 out of 5': {page.inner_text('#doneRate')!r}")
+    rt = page.evaluate("Store.get('workoutRatings')")
+    if len(rt or {}) != 1 or list((rt or {}).values())[0] != 4:
+        problems.append(f"the session rating should be saved for this workout: {rt!r}")
+    page.click('#doneRate [data-v="4"]'); page.wait_for_timeout(350)       # tap the same star again: clear
+    if "Not rated" not in page.inner_text("#doneRate .rts-t") or len(page.evaluate("Store.get('workoutRatings')") or {}):
+        problems.append("tapping the same star again should clear the rating")
+    page.click('#doneRate [data-v="5"]'); page.wait_for_timeout(400)
+    if not page.evaluate("(function(){var n=document.querySelector('#doneRate .rts');if(!n)return false;" +
+                         "var r=n.getBoundingClientRect();return r.left>=-1&&r.right<=window.innerWidth+1&&n.scrollWidth<=n.clientWidth+1;})()"):
+        problems.append("the rating card overflows its width")
+    page.locator("#doneRate").scroll_into_view_if_needed(); page.wait_for_timeout(200)
+    page.screenshot(path=SHOTS / f"{tag}-4r-rating.png")
     tap(page, "#homeBtn")
     page.wait_for_timeout(1500)
+    # This week (phase D): one Home card, three quests fixed for the week, one See all button
+    page.wait_for_selector("#weekQuests .tw", state="visible", timeout=10000)
+    tw = page.inner_text("#weekQuests")
+    if "This week" not in tw or not (1 <= page.locator("#weekQuests .twrow").count() <= 3):
+        problems.append(f"the 'This week' card should show three quiet rows (quests now, goals later): {tw!r}")
+    if page.locator("#weekQuests .twbtn").count() != 1:
+        problems.append("the 'This week' card needs exactly one See all button")
+    fits = page.evaluate("(function(){var n=document.querySelector('#weekQuests .tw');if(!n)return false;" +
+                         "var r=n.getBoundingClientRect();return r.left>=-1&&r.right<=window.innerWidth+1&&n.scrollWidth<=n.clientWidth+1;})()")
+    if not fits:
+        problems.append("the 'This week' card overflows its width")
+    page.locator("#weekQuests").scroll_into_view_if_needed()
+    page.screenshot(path=SHOTS / f"{tag}-4q-this-week.png")
+    # Settings -> Home cards (nav phase polish): each quiet card can be hidden, the choice persists,
+    # and turning it back on fills it again. Uses the real sheet + rows, then restores Show.
+    page.evaluate("settingsSheet()"); page.wait_for_selector("#weekcardRow [data-weekcard='hide']", state="visible", timeout=5000)
+    page.click("#weekcardRow [data-weekcard='hide']"); page.click("#focuscardRow [data-focuscard='hide']"); page.wait_for_timeout(250)
+    if page.evaluate("Store.get('weekcard')") != "hide" or page.evaluate("Store.get('focuscard')") != "hide":
+        problems.append("hiding a Home card should be remembered")
+    page.evaluate("closeSheet()"); page.wait_for_timeout(300)
+    if page.locator("#weekQuests").is_visible() or page.locator("#focusCard").is_visible():
+        problems.append("hidden Home cards should leave the page")
+    page.screenshot(path=SHOTS / f"{tag}-4q2-home-hidden.png")
+    page.evaluate("settingsSheet()"); page.wait_for_selector("#weekcardRow [data-weekcard='show']", state="visible", timeout=5000)
+    page.click("#weekcardRow [data-weekcard='show']"); page.click("#focuscardRow [data-focuscard='show']"); page.wait_for_timeout(500)
+    page.evaluate("closeSheet()"); page.wait_for_timeout(300)
+    if not page.locator("#weekQuests .tw").is_visible():
+        problems.append("showing the This week card again should bring it back")
+    # The Home level card must not look like a second level: a timeline replay is labelled and has a
+    # "Back to now", and leaving Home ends it (Me always shows the current level).
+    page.evaluate("tlShow(0)"); page.wait_for_timeout(300)
+    if not page.locator("#lvNow").is_visible() or "Replaying" not in page.inner_text("#lvNext"):
+        problems.append("a week replay should label the level card and offer Back to now")
+    page.click("#lvNow"); page.wait_for_timeout(400)
+    if page.locator("#lvNow").is_visible() or "Replaying" in page.inner_text("#lvNext"):
+        problems.append("Back to now should end the replay")
+    page.evaluate("tlShow(0)"); page.wait_for_timeout(300)
+    go(page, "Me"); go(page, "Home"); page.wait_for_timeout(500)
+    if page.locator("#lvNow").is_visible() or "Replaying" in page.inner_text("#lvNext"):
+        problems.append("leaving Home should end the replay (one level everywhere)")
+    # A long toast (the 'log a set first' message) must wrap instead of running off the screen.
+    page.evaluate("toast('Log a set of Bench Press (Close Grip) (Barbell) first — the table follows your best 1RM')")
+    page.wait_for_timeout(400)
+    tf = page.evaluate("""(function(){var t=document.getElementById('toast'),r=t.getBoundingClientRect();
+      return {fit:r.left>=-1&&r.right<=window.innerWidth+1&&t.scrollWidth<=t.clientWidth+1,h:r.height};})()""")
+    if not tf["fit"] or tf["h"] < 30:
+        problems.append(f"a long toast should wrap inside the screen: {tf}")
+    page.evaluate("document.getElementById('toast').classList.remove('on')")
     page.evaluate("applyTheme('violet')"); page.wait_for_timeout(300)
     page.screenshot(path=SHOTS / f"{tag}-4v-violet-home.png")
     page.evaluate("applyTheme('volt')")
 
+    # Search also finds saved workouts (phase V's engine, shown as the sheet's second section).
+    wtitle = page.evaluate("Store.workouts().then(function (l) { return l[0].title; })")
+    page.click("#navSearch"); page.fill("#navQ", wtitle); page.wait_for_timeout(600)
+    if page.locator("#navResults .nres-w").count() < 1:
+        problems.append(f"searching a workout title should list it in Workouts: {page.inner_text('#navResults')!r}")
+    page.screenshot(path=SHOTS / f"{tag}-2f-search-workouts.png")
+    page.evaluate("Nav.closeSearch()"); page.wait_for_timeout(250)
+
     # Progress & charts: opens offline, counts the workout, logs bodyweight, exercise detail, table view, Back
-    page.locator("#openProg").scroll_into_view_if_needed(); page.click("#openProg")
+    go(page, "Progress")
     page.wait_for_selector("#pg_train svg", timeout=10000)
     tiles = page.inner_text(".pgtiles")
     if "Workouts\n1" not in tiles:
@@ -219,28 +399,81 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     if "prev" in page.inner_text(".pgtiles") or "first" in page.inner_text(".pgtiles") or page.locator("#pgCmpNote").count():
         problems.append("All period must not compare with a previous period")
     page.click('#pgRange [data-r="3m"]'); page.wait_for_timeout(300)
+    page.click('#pgSeg [data-s="body"]'); page.wait_for_timeout(450)     # the weigh-in sits in the Body section
     page.fill("#pgBwIn", "81.5"); page.click("#pgBwGo"); page.wait_for_timeout(800)
     if "81.5" not in page.inner_text("#pgn_bw"):
         problems.append("bodyweight log not shown")
+    page.click('#pgSeg [data-s="charts"]'); page.wait_for_timeout(450)
+    # Session rating (phase R): the Best workouts card shows the period average and the rated row its stars
+    rate_txt = page.inner_text("#pg_bestRate")
+    if "Session rating" not in rate_txt or "5.0 / 5" not in rate_txt:
+        problems.append(f"Progress should show the session rating average: {rate_txt!r}")
+    if page.locator("#pg_best .pgrow span[role='img']").count() != 1:
+        problems.append("the rated workout row should carry its stars")
+    page.locator("#pg_best").scroll_into_view_if_needed(); page.wait_for_timeout(200)
+    page.screenshot(path=SHOTS / f"{tag}-4r-progress-rating.png")
+
+    # Body measurements (phase K) live in the Progress → Body segment now (nav phase).
+    page.click('#pgSeg [data-s="body"]'); page.wait_for_timeout(500)
+    page.click('#pgBodySeg [data-b="waist"]'); page.wait_for_timeout(350)
+    if page.locator("#pgBodyLog").count() != 1:
+        problems.append("the Waist view should offer Log measurements")
+    page.click("#pgBodyLog"); page.wait_for_selector('#sheetBody [data-k="waist"]', timeout=5000)
+    page.fill('#sheetBody [data-k="waist"]', "300")
+    page.click("#bmSave"); page.wait_for_timeout(300)
+    if page.evaluate("Store.get('bodyLog')"):
+        problems.append("an impossible waist (300 cm) must not be saved")
+    page.fill('#sheetBody [data-k="waist"]', "84.5")
+    page.fill('#sheetBody [data-k="chest"]', "104")
+    page.locator("#sheet").screenshot(path=SHOTS / f"{tag}-21-body-sheet.png")
+    page.click("#bmSave")
+    page.wait_for_function("!document.getElementById('sheet').classList.contains('on')", timeout=5000)
+    page.wait_for_timeout(600)
+    log = page.evaluate("Store.get('bodyLog')")
+    if not log or abs(float(log[-1].get("waist")) - 84.5) > 1e-9 or abs(float(log[-1].get("chest")) - 104) > 1e-9:
+        problems.append(f"the measurements should be saved for today: {log!r}")
+    if "84.5" not in page.inner_text("#pgn_bw"):
+        problems.append(f"the Waist note should show the latest value: {page.inner_text('#pgn_bw')!r}")
+    older = (dt.date.today() - dt.timedelta(days=21)).isoformat()      # a second point so the line draws
+    page.evaluate("Store.get('bodyLog').then(function (l) { l.push({date: %r, waist: 87.2, chest: 103}); return Store.set('bodyLog', l); })" % older)
+    page.evaluate("Progress.refreshBody()"); page.wait_for_timeout(700)
+    if page.locator("#pg_bw svg").count() != 1:
+        problems.append("the Waist chart should draw a line once there are two measurements")
+    page.click('[data-tab="bw"]'); page.wait_for_timeout(450)
+    rows = page.evaluate("document.querySelectorAll('#pg_bw table tr').length")
+    table = page.inner_text("#pg_bw")
+    if rows < 3 or "84.5" not in table or "87.2" not in table:
+        problems.append(f"the Body table should list both measurements: rows={rows} {table!r}")
+    page.locator("#pg_bw").scroll_into_view_if_needed(); page.wait_for_timeout(250)
+    page.screenshot(path=SHOTS / f"{tag}-21b-body-table.png")
+    page.click('[data-tab="bw"]'); page.wait_for_timeout(350)
+    bk = page.evaluate("Store.backupData()")
+    if not (bk.get("bodyLog") or []):
+        problems.append("a backup should carry the body measurements")
+    if not (bk.get("workoutRatings") or {}):
+        problems.append("a backup should carry the session ratings")
+    page.evaluate("Store.set('bodyLog', [])")
+    page.evaluate("Store.set('workoutRatings', {})")
+    page.evaluate("Store.restore(%s, 'merge')" % json.dumps(bk)); page.wait_for_timeout(600)
+    back = page.evaluate("Store.get('bodyLog')")
+    if not back or len(back) != 2 or abs(float(back[-1].get("waist")) - 84.5) > 1e-9:
+        problems.append(f"restoring a backup should bring the measurements back: {back!r}")
+    rtr = page.evaluate("Store.get('workoutRatings')") or {}
+    if len(rtr) != 1 or list(rtr.values())[0] != 5:
+        problems.append(f"restoring a backup should bring the session rating back: {rtr!r}")
+    page.evaluate("Progress.refreshBody()"); page.wait_for_timeout(450)
+    page.click('#pgBodySeg [data-b="chest"]'); page.wait_for_timeout(350)
+    if page.locator("#pgBodyLog").count() != 1 or "104" not in page.inner_text("#pgn_bw"):
+        problems.append(f"the Chest view should log and show measurements: {page.inner_text('#pgn_bw')!r}")
+    page.screenshot(path=SHOTS / f"{tag}-21c-body-chest.png")
+    page.click('#pgBodySeg [data-b="weight"]'); page.wait_for_timeout(350)
+    page.click('#pgSeg [data-s="charts"]'); page.wait_for_timeout(450)
+
     page.click('[data-tab="train"]'); page.wait_for_selector("#pg_train table", timeout=3000); page.click('[data-tab="train"]')
-    # Muscle-group trends: four small charts (Push/Pull/Legs/Core), one shared y-scale, a Table view
-    heads = page.locator("#pg_grp .pggh b").all_inner_texts()
-    if heads != ["Push", "Pull", "Legs", "Core"]:
-        problems.append("muscle-group trends should show Push/Pull/Legs/Core: %r" % heads)
-    tops = page.evaluate("""Array.from(document.querySelectorAll('#pg_grp svg')).map(function (s) {
-        var t = Array.from(s.querySelectorAll('text')).map(function (x) { return parseFloat(x.textContent); }).filter(isFinite);
-        return Math.max.apply(null, t); })""")
-    if not tops or len(set(tops)) != 1:
-        problems.append("muscle-group charts must share one y-scale: %r" % tops)
-    page.locator("#pg_grp").scroll_into_view_if_needed(); page.wait_for_timeout(200)
-    page.screenshot(path=SHOTS / f"{tag}-4e-groups.png")
-    page.click('[data-tab="grp"]'); page.wait_for_selector("#pg_grp table", timeout=3000)
-    ghead = page.locator("#pg_grp th").all_inner_texts()
-    grow = page.locator("#pg_grp td").all_inner_texts()
-    gsum = sum(float(x) for i, x in enumerate(grow) if i % 5)
-    if ghead[1:] != ["Push", "Pull", "Legs", "Core"] or gsum <= 0:
-        problems.append("muscle-group table wrong: %r %r" % (ghead, grow[:10]))
-    page.click('[data-tab="grp"]')
+    # Only meaningful charts: the noisy / duplicate ones were removed in 1.36
+    for gone in ("qual", "lvl", "grp"):
+        if page.locator("#pg_" + gone).count():
+            problems.append(f"removed Progress card #pg_{gone} is back")
     page.locator("#pg_ex .pgrow").first.scroll_into_view_if_needed(); page.locator("#pg_ex .pgrow").first.click()
     page.wait_for_selector("#exReps table", timeout=8000)
     page.screenshot(path=SHOTS / f"{tag}-4c-exercise.png")
@@ -252,6 +485,8 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.wait_for_timeout(600)
 
     # Edit the finished workout from Recent workouts: change reps, add a set, save
+    if page.get_attribute("#fWorkouts", "aria-expanded") != "true":
+        page.locator("#fWorkouts").scroll_into_view_if_needed(); page.click("#fWorkouts"); page.wait_for_timeout(450)
     page.locator("#workouts .wcard").first.scroll_into_view_if_needed()
     page.locator("#workouts .wcard").first.click()
     page.wait_for_selector("#wSave", state="visible", timeout=5000)
@@ -265,6 +500,33 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     if not any(x["r"] == 12 for x in first) or wk["total_sets"] < 2:
         problems.append(f"workout edit did not stick: {wk}")
 
+    # Set tags (phase B): the set-number cell cycles normal -> warm-up -> failure -> ... -> drop -> normal.
+    # A live-logged set starts as normal, so two taps make it a failure set, and the tag must survive the save.
+    page.evaluate("workoutEditor(%r)" % wk["id"]); page.wait_for_selector('#wBody [data-a="stag"]', timeout=5000)
+    cell = page.locator('#wBody [data-a="stag"]').first
+    if cell.inner_text().strip() != "1":
+        problems.append(f"the set-number cell should start as the set number, not {cell.inner_text()!r}")
+    cell.click(); cell.click()
+    if cell.inner_text().strip() != "F" or "failure" not in (cell.get_attribute("class") or ""):
+        problems.append(f"set tag did not cycle to failure: {cell.inner_text()!r} {cell.get_attribute('class')}")
+    page.locator("#wBody").screenshot(path=SHOTS / f"{tag}-8d-set-tags.png")
+    tap(page, "#wSave")
+    page.wait_for_function("!document.getElementById('sheet').classList.contains('on')", timeout=5000)
+    tagged = page.evaluate("Store.workout(%r).then(function (w) { return w.exercises[0].sets.map(function (x) { return x.type; }); })" % wk["id"])
+    if "failure" not in tagged:
+        problems.append(f"the failure tag did not survive the save: {tagged}")
+    page.evaluate("workoutEditor(%r)" % wk["id"]); page.wait_for_selector('#wBody [data-a="stag"]', timeout=5000)
+    cell = page.locator('#wBody [data-a="stag"]').first
+    for _ in range(4):                                   # failure -> rest-pause -> back-off -> drop -> normal
+        cell.click()
+    if cell.inner_text().strip() != "1" or "normal" not in (cell.get_attribute("class") or ""):
+        problems.append(f"the tag cycle did not return to the set number: {cell.inner_text()!r} {cell.get_attribute('class')}")
+    tap(page, "#wSave")
+    page.wait_for_function("!document.getElementById('sheet').classList.contains('on')", timeout=5000)
+    untagged = page.evaluate("Store.workout(%r).then(function (w) { return w.exercises[0].sets.map(function (x) { return x.type; }); })" % wk["id"])
+    if untagged[0] != "normal":
+        problems.append(f"the set did not go back to normal: {untagged}")
+
     # Preset library: the add-exercise picker must offer the common lifts with no custom setup
     n_ex = page.evaluate("Store.plan().then(function (p) { return p.exercises.length; })")
     if n_ex < 150:
@@ -273,7 +535,7 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     if hip != ["glutes"]:
         problems.append(f"preset muscles wrong for Hip Thrust: {hip}")
     # Skin tone: change it in Settings, it must redraw and survive a reload
-    page.click("#settingsBtn")
+    open_settings(page)
     page.wait_for_selector('#toneRow [data-tone="deep"]', state="visible", timeout=5000)
     page.click('#toneRow [data-tone="deep"]')
     page.wait_for_timeout(300)
@@ -331,7 +593,9 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
 
     # ---- Cardio: quick start, timer, sprint + jog intervals, persistence, finish + benefits, backup/CSV, editor
     page.goto(url); page.wait_for_function("window.Store && window.plan", timeout=15000); page.wait_for_timeout(800)
-    page.locator("#openCardio").scroll_into_view_if_needed(); page.click("#openCardio")
+    page.click("#tabStart")
+    page.wait_for_selector("#nsCardio", state="visible", timeout=5000)
+    page.click("#nsCardio")
     page.wait_for_selector("#cdPick .it", timeout=5000); page.locator("#cdPick .it").first.click()
     page.wait_for_selector("#cardioPanel #cdGo", state="visible", timeout=10000)
     page.click("#cdGo"); page.wait_for_timeout(2300); page.click("#cdGo"); page.wait_for_timeout(500)
@@ -400,7 +664,7 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
         problems.append(f"editing a cardio interval's minutes didn't save: {tm2}")
 
     # ---- Photo character: a framed full-body picture (no background removal), shown on home, in backups; crafted backups can't inject
-    page.click("#settingsBtn"); page.wait_for_selector("#charNew", timeout=5000); page.click("#charNew")
+    open_settings(page); page.wait_for_selector("#charNew", timeout=5000); page.click("#charNew")
     page.wait_for_selector("#phFile", state="attached", timeout=5000)
     page.set_input_files("#phFile", str(BODY_JPG))
     page.wait_for_function("!document.getElementById('phSave').disabled", timeout=10000)
@@ -423,7 +687,7 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     # ---- Compare with the previous period: 40 days later, the 1M tiles show the drop as text (arrow + %)
     page.evaluate("closeSheet && closeSheet()"); page.wait_for_timeout(300)
     page.clock.set_system_time(dt.datetime.now() + dt.timedelta(days=40))
-    page.locator("#openProg").scroll_into_view_if_needed(); page.click("#openProg")
+    go(page, "Progress")
     page.wait_for_selector("#pg_train svg", timeout=10000)
     page.click('#pgRange [data-r="1m"]'); page.wait_for_timeout(400)
     tiles = page.inner_text(".pgtiles")
@@ -472,8 +736,163 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.click("#exTab"); page.click('#exMetric [data-m="volume"]'); page.wait_for_timeout(200)
     if page.inner_text("#exStd") or page.inner_text("#exProj"):
         problems.append("standards/projection should only show on Est. 1RM")
+    # Strength per kg bodyweight (phase T): the same 1RM chart gets a kg / ÷ bodyweight toggle (no new
+    # chart). Each point sits over the nearest weigh-in within 14 days; today's weight is marked approx.
+    page.click('#exMetric [data-m="e1rm"]'); page.wait_for_timeout(250)
+    if page.locator('#exUnit [data-u="bw"]').count() != 1 or page.locator("#exUnit button.on").inner_text() != "kg":
+        problems.append("the 1RM chart should offer a kg / ÷ bodyweight toggle, starting on kg")
+    page.click('#exUnit [data-u="bw"]'); page.wait_for_timeout(400)
+    if page.locator("#exChart svg").count() != 1:
+        problems.append("the per-bodyweight chart should draw a line")
+    bwnote = page.inner_text("#exNote")
+    if "Estimated 1RM ÷ bodyweight" not in bwnote or "today’s weight" not in bwnote:
+        problems.append(f"the per-bodyweight note is wrong: {bwnote!r}")
+    if "× bodyweight" not in page.inner_text("#exStd"):
+        problems.append(f"the benchmarks should read as × bodyweight: {page.inner_text('#exStd')!r}")
+    if page.inner_text("#exProj"):
+        problems.append("the kg projection should hide on the per-bodyweight view")
+    page.locator("#exUnit").scroll_into_view_if_needed(); page.wait_for_timeout(200)
+    page.screenshot(path=SHOTS / f"{tag}-28-bw-chart.png")
+    page.click("#exTab"); page.wait_for_timeout(300)
+    if "1RM ÷ bodyweight" not in page.inner_text("#exChart table"):
+        problems.append("the per-bodyweight table should name its 1RM ÷ bodyweight column")
+    page.click("#exTab"); page.wait_for_timeout(200)
+    page.click('#exUnit [data-u="kg"]'); page.wait_for_timeout(300)
+    if "Estimated 1-rep max" not in page.inner_text("#exNote"):
+        problems.append("switching back to kg should bring the old note back")
     page.evaluate("closeSheet()"); page.wait_for_timeout(300)
     page.evaluate("GymBack()"); page.wait_for_timeout(300)
+
+    # Strength per kg bodyweight (phase T), the card line: reopening Progress refetches after the seeded
+    # Bench sessions, so a main lift is rated at the 81.5 kg logged above.
+    page.evaluate("Progress.open()"); page.wait_for_timeout(1400)
+    if page.locator("#pg_strBw").count() != 1:
+        problems.append("the Strength card should carry one strength-per-kg-bodyweight line")
+    else:
+        bw_txt = page.inner_text("#pg_strBw")
+        if "× bodyweight" not in bw_txt:
+            problems.append(f"the strength-per-bodyweight line is wrong: {bw_txt!r}")
+        page.locator("#pg_strBw").scroll_into_view_if_needed(); page.wait_for_timeout(300)
+        page.screenshot(path=SHOTS / f"{tag}-28b-bw-strength.png")
+    page.evaluate("GymBack()"); page.wait_for_timeout(300)
+
+    # ---- Lift goals (phase L): set one from the exercise card, then check the goal row on Home's
+    # "This week" card (the same card the quests use). The pace itself is unit-tested; here the point is
+    # that the button, the sheet, the store, the exercise card and the Home row are wired together.
+    page.evaluate("Progress.exercise('Bench Press (Barbell)')")
+    page.wait_for_selector("#exGoalSet", timeout=8000); page.wait_for_timeout(400)
+    if "Set goal" not in page.inner_text("#exGoal"):
+        problems.append(f"the exercise card should offer Set goal: {page.inner_text('#exGoal')!r}")
+    page.click("#exGoalSet")
+    page.wait_for_selector("#glKg", state="visible", timeout=5000); page.wait_for_timeout(350)
+    page.fill("#glKg", "95")
+    page.locator("#sheet").screenshot(path=SHOTS / f"{tag}-23-goal-sheet.png")
+    page.click("#glSave")
+    # the exercise sheet reopens with the new card straight away, so wait on the stored goal, not on the sheet
+    page.wait_for_function("Store.get('liftGoals').then(function (l) { return !!(l && l.length === 1 && l[0].kg === 95); })", timeout=8000)
+    page.wait_for_timeout(800)
+    goal = page.evaluate("Store.get('liftGoals')")
+    if not goal or goal[0].get("ex") != "Bench Press (Barbell)" or abs(goal[0].get("kg") - 95) > 1e-9 \
+            or not goal[0].get("by") or not goal[0].get("set"):
+        problems.append(f"the goal should be stored with its date: {goal!r}")
+    if page.locator("#exGoalSet").count() != 1 or "95" not in page.inner_text("#exGoal"):
+        problems.append(f"the exercise card should show the new goal: {page.inner_text('#exGoal')!r}")
+    page.evaluate("document.getElementById('exGoal').scrollIntoView({block:'center'})"); page.wait_for_timeout(350)
+    page.locator("#sheet").screenshot(path=SHOTS / f"{tag}-23b-exercise-goal.png")
+    # the sheet always dates a new goal today, so date it back to the first of the five Bench sessions:
+    # the bar then starts where that lift actually started and the pace line has sessions to read
+    page.evaluate("""Store.sessions().then(function (s) {
+      var h = GymCore.history('Bench Press (Barbell)', {sessions: s}).sessions.slice(-5);
+      var best = Math.max.apply(null, h.map(function (p) { return p.e1rm; }));
+      var kg = Math.round((best + 0.7) * 10) / 10;
+      return Store.set('liftGoals', [{ex: 'Bench Press (Barbell)', kg: kg, by: %s, set: h[0].date}]);
+    })""" % json.dumps((dt.date.today() + dt.timedelta(days=365)).isoformat()))
+    page.evaluate("closeSheet()"); page.wait_for_timeout(200)
+    page.evaluate("GymBack()"); page.wait_for_timeout(300)
+    page.evaluate("renderHome()")
+    page.wait_for_timeout(1200)
+    if page.locator("#weekQuests .glrow").count() != 1:
+        problems.append(f"the Home 'This week' card should show the goal: {page.inner_text('#weekQuests')!r}")
+    tw = page.inner_text("#weekQuests")
+    if "Bench Press" not in tw or "kg by" not in tw:
+        problems.append(f"the goal row should read '<start> → <target> kg by <date>': {tw!r}")
+    if not any(w in tw for w in ("On pace", "Behind", "Log 4 sessions to see your pace", "Done")):
+        problems.append(f"a goal row should say how the pace is going: {tw!r}")
+    if page.locator("#weekQuests .twrow").count() > 3:
+        problems.append("the 'This week' card must stay at three rows with goals on it")
+    fits = page.evaluate("(function(){var n=document.querySelector('#weekQuests .tw');if(!n)return false;" +
+                         "var r=n.getBoundingClientRect();return r.left>=-1&&r.right<=window.innerWidth+1&&n.scrollWidth<=n.clientWidth+1;})()")
+    if not fits:
+        problems.append("the 'This week' card overflows its width with a goal row")
+    page.locator("#weekQuests").scroll_into_view_if_needed(); page.wait_for_timeout(200)
+    page.screenshot(path=SHOTS / f"{tag}-23c-goal-home.png")
+    # the sheet behind See all lists the goal too, and a tap opens that exercise
+    page.evaluate("Achieve.openAll(Achieve.state())"); page.wait_for_selector("#sheet .glsr", timeout=5000); page.wait_for_timeout(300)
+    if page.locator("#sheet .glsr").count() != 1:
+        problems.append("the See all sheet should list the lift goal")
+    page.locator("#sheet").screenshot(path=SHOTS / f"{tag}-23d-goal-sheet-list.png")
+    page.click("#sheet .glsr"); page.wait_for_timeout(700)
+    if page.locator("#exGoalSet").count() != 1:
+        problems.append("tapping a goal in the sheet should open that exercise")
+    page.evaluate("closeSheet()"); page.wait_for_timeout(300)
+    # three rows is the most, so the goal is cleared again: the rest of the run must stay about the
+    # features it is checking (and a goal reached mid-run would open the celebration sheet)
+    page.evaluate("Store.set('liftGoals', []).then(function () { Goals.refresh(); return Achieve.refresh(); })")
+    page.wait_for_timeout(700)
+    if page.locator("#weekQuests .glrow").count():
+        problems.append("clearing the last goal should remove its Home row")
+
+    # ---- Solo challenges (phase P): make one from the sheet behind "This week" -> See all, check its
+    # ring row on Home and in the list, then remove it. The window is filled with the five seeded
+    # sessions (the clock is 40 days ahead by now, so "today" is not the day those were logged).
+    shifted = dt.date.today() + dt.timedelta(days=40)
+    sc_from, sc_to = (shifted - dt.timedelta(days=35)).isoformat(), shifted.isoformat()
+    page.evaluate("Achieve.openAll(Achieve.state())")
+    page.wait_for_selector("#scNew", timeout=8000); page.wait_for_timeout(300)
+    if "Solo challenges" not in page.inner_text("#sheet"):
+        problems.append("the See all sheet should have a Solo challenges group")
+    page.click("#scNew")
+    page.wait_for_selector("#scTpl-custom", state="visible", timeout=5000)
+    page.locator("#sheet").screenshot(path=SHOTS / f"{tag}-24-solo-templates.png")
+    page.click("#scTpl-custom")
+    page.wait_for_selector("#scSave", state="visible", timeout=5000); page.wait_for_timeout(250)
+    page.fill("#scTarget", "4")
+    page.fill("#scFrom", sc_from)
+    page.fill("#scTo", sc_to)
+    page.locator("#sheet").screenshot(path=SHOTS / f"{tag}-24b-solo-form.png")
+    page.click("#scSave")
+    page.wait_for_function("Store.get('soloChallenges').then(function (c) { return !!(c && c.length === 1 && c[0].kind === 'workouts' && c[0].target === 4); })", timeout=8000)
+    page.wait_for_timeout(900)
+    sc = page.evaluate("Store.get('soloChallenges')")
+    if not sc or sc[0].get("from") != sc_from or sc[0].get("to") != sc_to:
+        problems.append(f"the solo challenge should be stored with its window: {sc!r}")
+    if page.locator("#weekQuests .solrow").count() != 1:
+        problems.append(f"the Home 'This week' card should show the solo challenge: {page.inner_text('#weekQuests')!r}")
+    tw = page.inner_text("#weekQuests")
+    if "workouts" not in tw or "Done" not in tw:
+        problems.append(f"a finished solo challenge should read Done: {tw!r}")
+    if page.locator("#weekQuests .solrow .soringwrap svg").count() != 1:
+        problems.append("a solo challenge row needs its progress ring")
+    if page.locator("#weekQuests .twrow").count() > 3:
+        problems.append("the 'This week' card must stay at three rows with a challenge on it")
+    fits = page.evaluate("(function(){var n=document.querySelector('#weekQuests .tw');if(!n)return false;" +
+                         "var r=n.getBoundingClientRect();return r.left>=-1&&r.right<=window.innerWidth+1&&n.scrollWidth<=n.clientWidth+1;})()")
+    if not fits:
+        problems.append("the 'This week' card overflows its width with a challenge row")
+    page.locator("#weekQuests").scroll_into_view_if_needed(); page.wait_for_timeout(200)
+    page.screenshot(path=SHOTS / f"{tag}-24c-solo-home.png")
+    # the See all sheet lists it, and Remove takes it off Home again
+    page.evaluate("Achieve.openAll(Achieve.state())")
+    page.wait_for_selector("#sheet .solsr", timeout=5000); page.wait_for_timeout(300)
+    if page.locator("#sheet .solsr").count() != 1 or "workouts" not in page.inner_text("#sheet .solsr"):
+        problems.append(f"the See all sheet should list the solo challenge: {page.inner_text('#sheet')!r}")
+    page.locator("#sheet").screenshot(path=SHOTS / f"{tag}-24d-solo-sheet.png")
+    page.click("#sheet .scdel")
+    page.wait_for_function("Store.get('soloChallenges').then(function (c) { return !!(c && c.length === 0); })", timeout=8000)
+    page.wait_for_timeout(600)
+    page.evaluate("closeSheet()"); page.wait_for_timeout(300)
+    if page.locator("#weekQuests .solrow").count():
+        problems.append("removing the challenge should remove its Home row")
 
     # ---- Wrap-up: home tile (above Progress), Week/Month/Year tabs, ‹ › browsing, table view, Back.
     # Data is the five E2E Push sessions + the quick workout, spread over the last five weeks.
@@ -482,12 +901,13 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.wait_for_timeout(400)
     if not page.evaluate("!!(window.Store && Store.wrap)"):
         problems.append("Store.wrap is missing from the public build")
+    go(page, "Progress")
     if not page.locator("#openWrap").is_visible():
-        problems.append("the Wrap-up tile is not visible on home")
+        problems.append("the Wrap-up entry is not visible in Progress")
     else:
-        wt, pt = page.locator("#openWrap").bounding_box(), page.locator("#openProg").bounding_box()
-        if not wt or not pt or wt["y"] > pt["y"]:
-            problems.append(f"the Wrap-up tile should sit directly above Progress & charts: {wt} vs {pt}")
+        wt = page.locator("#openWrap").bounding_box()
+        if not wt or wt["x"] < 0 or wt["x"] + wt["width"] > page.viewport_size["width"] + 1:
+            problems.append(f"the Wrap-up entry is off-screen in Progress: {wt}")
         if "Wrap-up \u00b7 " not in page.inner_text("#openWrap"):
             problems.append(f"the Wrap-up tile should read 'Wrap-up · <week>': {page.inner_text('#openWrap')!r}")
         if not page.locator("#wrapNew").is_visible():
@@ -555,35 +975,16 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     if not page.evaluate("GymBack()") or page.evaluate("cur") != "home":
         problems.append("Back from Wrap-up did not return home")
     page.wait_for_timeout(600)
+    go(page, "Progress")
     if page.locator("#wrapNew").is_visible():
         problems.append("the 'New' dot should clear after opening the Week tab")
 
-    # ---- Workout quality: duration + density per timed workout, Table view, best-workouts ranking.
-    # The five 60-min E2E Push sessions above are timed; the quick test workout (<10 min) is left out.
+    # ---- Best workouts ranking (the five 60-min E2E Push sessions above are the longest).
     if page.evaluate("cur") == "prog":
         page.evaluate("GymBack()"); page.wait_for_timeout(300)
-    page.locator("#openProg").scroll_into_view_if_needed(); page.click("#openProg")
+    go(page, "Progress")
     page.wait_for_selector("#pg_train svg", timeout=10000)
     page.click('#pgRange [data-r="3m"]'); page.wait_for_timeout(400)
-    if page.locator("#pgQual button.on").inner_text() != "Duration" or not page.locator("#pg_qual svg").count():
-        problems.append("workout quality should open on a Duration chart")
-    qn = page.inner_text("#pgn_qual")
-    if "kg/min" not in qn or "Average" not in qn:
-        problems.append(f"workout quality note wrong: {qn!r}")
-    page.click('#pgQual [data-q="density"]'); page.wait_for_timeout(200)
-    if not page.locator("#pg_qual svg").count():
-        problems.append("density chart missing")
-    page.locator("#pg_qual").scroll_into_view_if_needed(); page.wait_for_timeout(200)
-    page.locator("#pg_qual").evaluate("n => n.closest('.pgcard').scrollIntoView({block:'start'})"); page.wait_for_timeout(200)
-    page.screenshot(path=SHOTS / f"{tag}-12-quality.png")
-    page.click('[data-tab="qual"]'); page.wait_for_selector("#pg_qual table", timeout=3000)
-    qrows = page.evaluate("Array.from(document.querySelectorAll('#pg_qual tr')).slice(1).map(function (r) {"
-                          " return Array.from(r.cells).map(function (c) { return c.textContent; }); })")
-    push = [r for r in qrows if r[1] == "E2E Push"]
-    # newest first: 80 kg x 5 x 2 = 800 kg in 60 min -> 13 kg/min
-    if len(push) != 5 or push[0][2] != "60" or push[0][4] != "13" or any(int(r[2]) < 10 for r in qrows):
-        problems.append(f"workout quality table wrong: {qrows}")
-    page.click('[data-tab="qual"]')
     page.click('#pgBest [data-b="minutes"]'); page.wait_for_timeout(200)
     best = page.locator("#pg_best .pgrow").all_inner_texts()
     if not best or "60" not in best[0] or "E2E Push" not in best[0] or len(best) > 5:
@@ -592,6 +993,15 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     vols = page.evaluate("Array.from(document.querySelectorAll('#pg_best .pgrow .v')).map(function (v) { return v.firstChild.textContent; })")
     if not vols or vols != sorted(vols, key=lambda v: float(v.rstrip('kM').replace(',', '')) * (1000 if v.endswith('k') else 1), reverse=True):
         problems.append(f"best workouts (volume) not sorted: {vols}")
+    # Long lists start short: 3 best workouts, then Show all expands to every row and Show less folds back.
+    vis = lambda: page.evaluate("document.querySelectorAll('#pg_best .pgrow:not(.pgcut)').length")
+    if page.locator("#pg_best .pgrow").count() > 4:
+        n0 = vis(); page.click("#pg_best_more"); page.wait_for_timeout(450); n1 = vis()
+        lab = page.inner_text("#pg_best_more"); page.click("#pg_best_more"); page.wait_for_timeout(450)
+        if n0 != 3 or n1 != page.locator("#pg_best .pgrow").count() or lab != "Show less" or vis() != 3:
+            problems.append(f"best workouts fold wrong: {n0} {n1} {lab!r} {vis()}")
+    else:
+        problems.append("best workouts: expected 5 rows to test the fold")
     page.locator("#pg_best").evaluate("n => n.closest('.pgcard').scrollIntoView({block:'start'})"); page.wait_for_timeout(200)
     page.screenshot(path=SHOTS / f"{tag}-12b-best.png")
 
@@ -627,7 +1037,56 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     # ---- Own profile (1.19): training calendar + back-dating a workout, progress photos timeline
     if page.evaluate("cur") == "prog":
         page.evaluate("GymBack()"); page.wait_for_timeout(300)
-    page.locator("#openMe").scroll_into_view_if_needed(); page.click("#openMe")
+    go(page, "Me")
+    # Achievements (phase D + the phase L goal achievement): the card in My profile, the badge and every row
+    page.wait_for_selector("#meAchCard .achrow", timeout=10000)
+    ach = page.inner_text("#meAchCard")
+    n_ach = page.locator("#meAch .achrow").count()
+    if ("of %d" % len(page.evaluate("Achieve.DEFS.map(function (d) { return d.id; })"))) not in ach or n_ach < 1:
+        problems.append(f"achievements card in My profile: {ach!r} ({n_ach} rows)")
+    if "\U0001F3C5" not in page.inner_text("#meBadge"):
+        problems.append("the profile head should carry the achievements badge (🏅 name)")
+    page.locator("#meAch .twbtn").scroll_into_view_if_needed(); page.click("#meAch .twbtn")
+    page.wait_for_selector("#sheetBody .achgrp", timeout=5000)
+    n_defs = len(page.evaluate("Achieve.DEFS.map(function (d) { return d.id; })"))
+    if page.locator("#sheetBody .achrow").count() != n_defs:
+        problems.append(f"the achievements sheet should list all {n_defs}, earned or not")
+    page.screenshot(path=SHOTS / f"{tag}-13b-achievements.png")
+    page.evaluate("closeSheet()"); page.wait_for_timeout(250)
+    # ---- Trophy wall (phase S): My profile's card, every all-time tile, a tap into the exercise the
+    # heaviest lift belongs to, a week sheet, and Back returning to the profile. The numbers themselves
+    # are unit-tested against the same engines; here the screen is wired together at 412 px.
+    page.wait_for_selector("#meTrophyCard", state="visible", timeout=10000)
+    page.locator("#meTrophy").scroll_into_view_if_needed(); page.click("#meTrophy")
+    page.wait_for_selector("#trophy.on .trwtile", timeout=10000)
+    tr = page.evaluate("""Trophy.load().then(function (d) {
+      var by = function (id) { return d.tiles.filter(function (t) { return t.id === id; })[0]; };
+      return {n: d.tiles.length, heaviest: by('heaviest'), week: by('week')}; })""")
+    if tr["n"] < 3 or not tr["heaviest"] or not tr["week"]:
+        problems.append(f"trophy wall tiles: {tr}")
+    drawn = page.locator("#trwBody .trwtile").count()
+    if drawn != tr["n"]:
+        problems.append(f"trophy wall drew {drawn} of {tr['n']} tiles")
+    if "Heaviest lift" not in page.inner_text("#trwBody") or "Longest workout" not in page.inner_text("#trwBody"):
+        problems.append("trophy wall should show the heaviest lift and the longest workout")
+    if not page.evaluate("(function(){var b=document.getElementById('trwBody');return b.scrollWidth<=b.clientWidth+1;})()"):
+        problems.append("the trophy wall grid overflows its width")
+    page.wait_for_timeout(600)                             # let the profile screen finish fading out
+    page.screenshot(path=SHOTS / f"{tag}-25-trophy.png")
+    page.locator("#trwBody .trwtile[data-tile='heaviest']").click()
+    page.wait_for_selector("#sheet.on", timeout=5000)
+    if tr["heaviest"]["ex"] not in page.inner_text("#sheetBody"):
+        problems.append(f"the heaviest tile should open its exercise ({tr['heaviest']['ex']!r})")
+    page.evaluate("closeSheet()"); page.wait_for_timeout(400)
+    wk_tile = page.locator("#trwBody .trwtile[data-tile='week']")
+    wk_tile.scroll_into_view_if_needed(); page.wait_for_timeout(500)
+    wk_tile.click()
+    page.wait_for_selector("#sheetBody .trwpr", timeout=8000)
+    page.screenshot(path=SHOTS / f"{tag}-25b-trophy-week.png")
+    page.click("#trwDone"); page.wait_for_timeout(250)
+    page.click("#trwBack"); page.wait_for_selector("#me.on", timeout=8000)
+    # The training calendar now lives in Progress → Charts (nav phase), still id #meCal.
+    go(page, "Progress")
     page.wait_for_selector("#meCal .gcd[data-d]", timeout=10000)
     today = page.evaluate("todayStr()")
     target = page.evaluate("(function(){var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)})()")  # Monday this week
@@ -685,18 +1144,43 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.click("#meCal [data-caltab]"); page.wait_for_selector("#meCal table", timeout=3000)
     if "Back-dated Legs" not in page.inner_text("#meCal"):
         problems.append("calendar table view should list the workout")
+    # Workout history search (phase V): the Table view's box matches an exercise name and a note, and
+    # says so when nothing matches (GymCore.search is the one rule for both places).
+    page.fill("#meCal [data-calfind]", "squat")
+    page.wait_for_timeout(300)
+    if "Back-dated Legs" not in page.inner_text("#meCal") or "match" not in page.inner_text("#meCal .cfindnote"):
+        problems.append(f"searching an exercise should find the back-dated workout: {page.inner_text('#meCal .cfindnote')!r}")
+    page.fill("#meCal [data-calfind]", "logged later")
+    page.wait_for_timeout(300)
+    if "Back-dated Legs" not in page.inner_text("#meCal"):
+        problems.append("searching a note should find the back-dated workout")
+    page.fill("#meCal [data-calfind]", "zzz-no-such-workout")
+    page.wait_for_timeout(300)
+    if "No workouts match" not in page.inner_text("#meCal .cfindnote"):
+        problems.append(f"an unmatched calendar search should say so: {page.inner_text('#meCal .cfindnote')!r}")
+    page.locator("#meCal .cfindbox").scroll_into_view_if_needed(); page.wait_for_timeout(200)
+    page.screenshot(path=SHOTS / f"{tag}-30-calendar-search.png")
+    page.fill("#meCal [data-calfind]", "")
+    page.wait_for_timeout(300)
     page.click("#meCal [data-caltab]"); page.wait_for_selector("#meCal .gcgrid", timeout=3000)
-    # edit + delete that day's workout from the calendar
+    # edit + delete that day's workout (the editor opens from its id; the calendar itself was checked above)
     goto_month(target)
-    page.click(f'#meCal .gcd[data-d="{target}"]'); page.wait_for_timeout(200)
-    page.click("#meCal .gcday button.gcw"); page.wait_for_selector("#wDel", timeout=5000)
+    page.evaluate("workoutEditor(%r)" % w["id"]); page.wait_for_selector("#wDel", timeout=5000)
+    # Session rating (phase R): a rating belongs to the workout, so deleting it drops the rating too
+    page.evaluate("Store.set('workoutRatings', %s)" % json.dumps(
+        dict(list((page.evaluate("Store.get('workoutRatings')") or {}).items()) + [(str(w["start"]), 3)])))
     page.once("dialog", lambda d: d.accept())
     page.click("#wDel")
     page.wait_for_function("!document.getElementById('sheet').classList.contains('on')", timeout=8000)
     page.wait_for_timeout(1000)
+    left = page.evaluate("Store.get('workoutRatings')") or {}
+    if str(w["start"]) in left or len(left) != 1:
+        problems.append(f"deleting a workout should drop its rating and keep the others: {left!r}")
     gone = cal_state()
     if gone["n"] != 0 or gone["total"] != before["total"] or page.locator(f'#meCal .gcd[data-d="{target}"]').get_attribute("data-n") != "0":
         problems.append(f"deleting the back-dated workout didn't clear the day: {gone}")
+    # progress photos live in Me
+    go(page, "Me")
     # progress photos: private by default, timeline order toggle, tap to enlarge, in the backup with the flag
     page.set_input_files("#mePhIn", str(BODY_JPG))
     page.wait_for_selector('#mePh .tlrow[data-kind="progress"]', timeout=8000)
@@ -721,6 +1205,480 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.locator("#mePh").evaluate("n => n.closest('.pgcard').scrollIntoView({block:'start'})"); page.wait_for_timeout(200)
     page.screenshot(path=SHOTS / f"{tag}-17-photos.png")
     page.evaluate("GymBack()"); page.wait_for_timeout(300)
+
+    # ---- Progress photo compare (phase J): Character / Progress, Slider / Side by side, weight under each photo
+    page.set_input_files("#mePhIn", str(BODY_JPG))
+    page.wait_for_function("document.querySelectorAll('#mePh .tlrow[data-kind=\"progress\"]').length === 2", timeout=8000)
+    page.evaluate("""(function () {
+      return GymPhoto.data().then(function (d) {
+        var img = d.progress[0].img;
+        return GymPhoto.savePhoto(img, {date: '2026-10-10', lv: 12})
+          .then(function () { return GymPhoto.savePhoto(img, {date: '2026-12-01', lv: 18}); });
+      });
+    })()""")
+    page.evaluate("GymBack()"); page.wait_for_timeout(300)
+    page.evaluate("Store.logBodyweight('81.5')")   # today, after the clock jump: the photo captions look for it
+    go(page, "Progress")
+    page.wait_for_selector("#pg_evo .evo", timeout=8000)
+    evo = page.inner_text("#pg_evo")
+    if "Character" not in evo or "Progress" not in evo:
+        problems.append("photo compare needs a Character / Progress switch")
+    if "Slider" not in evo or "Side by side" not in evo:
+        problems.append("photo compare needs a Slider / Side by side switch")
+    selbg = page.evaluate("getComputedStyle(document.getElementById('pcA')).backgroundColor")
+    if selbg in ("rgb(255, 255, 255)", "rgba(0, 0, 0, 0)"):
+        problems.append(f"the photo date selects must keep the card colour on every engine (got {selbg})")
+    page.click('#pcKind [data-k="character"]'); page.wait_for_timeout(400)
+    cap = page.inner_text("#pg_evo .pccap")
+    if "10 Oct 2026" not in cap or "1 Dec 2026" not in cap:
+        problems.append(f"the captions should date both character photos: {cap!r}")
+    page.locator("#pg_evo").evaluate("n => n.closest('.pgcard').scrollIntoView({block:'start'})"); page.wait_for_timeout(200)
+    page.screenshot(path=SHOTS / f"{tag}-18-photo-compare.png")
+    page.click('#pcMode [data-m="side"]'); page.wait_for_timeout(300)
+    if page.locator("#pg_evo .evo").count() or page.locator("#pg_evo .pcf").count() != 2:
+        problems.append("side by side should replace the slider with two photos")
+    page.screenshot(path=SHOTS / f"{tag}-18b-photo-side.png")
+    page.click('#pcMode [data-m="slider"]')
+    page.click('#pcKind [data-k="progress"]'); page.wait_for_timeout(400)
+    if not page.locator("#pg_evo .evo").count():
+        problems.append("switching to progress photos should keep the slider")
+    if "81.5 kg" not in page.inner_text("#pg_evo .pccap"):
+        problems.append(f"a progress photo taken today should show today's weigh-in: {page.inner_text('#pg_evo .pccap')!r}")
+    if page.locator('#pcKind [data-k="character"]').get_attribute("disabled") is not None:
+        problems.append("character photos are comparable, so that switch must stay enabled")
+    if not page.evaluate("(function(){var c=document.getElementById('pg_evo').closest('.pgcard');"
+                         "return c.scrollWidth <= c.clientWidth + 1;})()"):
+        problems.append("the photo compare card overflows its width")
+    page.evaluate("applyTheme('violet')"); page.wait_for_timeout(300)
+    page.screenshot(path=SHOTS / f"{tag}-18c-photo-violet.png")
+    page.evaluate("applyTheme('volt')")
+    page.evaluate("GymBack()"); page.wait_for_timeout(300)
+
+    # ---- % of max (phase I): a Working weights card on the exercise, then the same table in the live workout.
+    # The bench sessions above put the base inside the last 8 weeks; rows run 95% -> 50% and each round-trips
+    # through e1rm() within one 0.5 kg step.
+    page.evaluate("Progress.exercise('Bench Press (Barbell)')")
+    page.wait_for_selector("#exWw .wwrow", timeout=8000); page.wait_for_timeout(300)
+    wwr = page.evaluate("Array.prototype.map.call(document.querySelectorAll('#exWw .wwrow'), function (r) {"
+                        " return [+r.getAttribute('data-pct'), +r.getAttribute('data-kg'), +r.getAttribute('data-reps')]; })")
+    if [r[0] for r in wwr] != [95, 90, 85, 80, 75, 70, 65, 60, 55, 50]:
+        problems.append(f"working weights should run 95%..50%: {[r[0] for r in wwr]}")
+    wwbase = float(page.get_attribute("#exWw", "data-base") or 0)
+    if wwbase <= 0:
+        problems.append(f"working weights needs a base 1RM (got {wwbase})")
+    elif abs(wwr[0][1] - 0.95 * wwbase) > 0.02 * wwbase:
+        problems.append(f"the 95% row ({wwr[0][1]} kg) should sit near 95% of {wwbase} kg")
+    bad = [r for r in wwr if abs(r[1] * (1 + r[2] / 30.0) - wwbase) > 0.56]
+    if bad:
+        problems.append(f"rows that do not round-trip through e1rm(): {bad}")
+    if "last 8 weeks" not in page.inner_text("#exWwSub"):
+        problems.append(f"the base should be labelled with its window/date: {page.inner_text('#exWwSub')!r}")
+    if page.locator("#exWw .wwrow:not(.pgcut)").count() != 5:
+        problems.append("working weights should start with 5 rows")
+    if "Show all" not in page.inner_text("#exWw_more"):
+        problems.append("working weights needs a Show all button")
+    if not page.evaluate("(function(){var c=document.getElementById('exWw').closest('.pgcard');return c.scrollWidth <= c.clientWidth + 1;})()"):
+        problems.append("the working weights card overflows its width")
+    page.locator("#exWw").evaluate("n => n.closest('.pgcard').scrollIntoView({block:'center'})"); page.wait_for_timeout(200)
+    page.screenshot(path=SHOTS / f"{tag}-19-working-weights.png")
+    tap(page, "#exWw_more"); page.wait_for_timeout(450)
+    if page.locator("#exWw .wwrow:not(.pgcut)").count() != 10:
+        problems.append("Show all should reveal every row")
+    page.screenshot(path=SHOTS / f"{tag}-19b-working-weights-all.png")
+    page.evaluate("applyTheme('violet')"); page.wait_for_timeout(250)
+    page.screenshot(path=SHOTS / f"{tag}-19c-working-weights-violet.png")
+    page.evaluate("applyTheme('volt')")
+    page.evaluate("closeSheet()"); page.evaluate("GymBack()"); page.wait_for_timeout(400)
+    # live workout: the target weight row opens the same table, and a row sets the next set's weight
+    tap(page, "#goSug")
+    page.wait_for_selector("#work.on", timeout=10000); page.wait_for_timeout(400)
+    lv_name = page.inner_text("#exName")
+    page.evaluate("(function () { var d = new Date(); d.setDate(d.getDate() - 3);"
+                  " return Store.addWorkout({date: d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2),"
+                  " exercises: [{name: %s, sets: [{w: 102.5, r: 5}]}]}); })()" % json.dumps(lv_name))
+    page.wait_for_timeout(600)
+    tap(page, "#exSets .set.cur"); page.wait_for_selector("#wwPick .wwrow", timeout=8000); page.wait_for_timeout(300)
+    if page.locator("#wwPick .wwrow").count() != 10:
+        problems.append("the live sheet should list every percentage")
+    page.screenshot(path=SHOTS / f"{tag}-19d-live-percent.png")
+    pick = page.evaluate("+document.querySelectorAll('#wwPick .wwrow')[2].getAttribute('data-kg')")
+    tap(page, "#wwPick .wwrow >> nth=2"); page.wait_for_timeout(400)
+    if abs(float(page.inner_text("#wVal")) - pick) > 1e-9:
+        problems.append(f"picking {pick} kg in the % sheet gave {page.inner_text('#wVal')} kg")
+    page.locator("#wVal").scroll_into_view_if_needed(); page.wait_for_timeout(250)   # show the stepper that changed
+    page.screenshot(path=SHOTS / f"{tag}-19e-live-picked.png")
+    page.click("#discardBtn"); page.wait_for_selector("#dYes", state="visible", timeout=5000)
+    tap(page, "#dYes"); page.wait_for_timeout(600)
+
+    # ---- Injury / sore flag (phase H): mark chest sore from the body map, check the hatch, the Home
+    # line and a backup round trip; then start an upper-body workout: the quiet sore chip shows and
+    # Swap puts the options that avoid the chest first.
+    page.evaluate("renderBody()"); page.wait_for_timeout(300)
+    if page.locator('#bodyMap path.mreg[data-m="chest"]').count() < 1:
+        problems.append("the body map should still draw every muscle")
+    page.evaluate("document.querySelector('#bodyMap path.mreg[data-m=\\'chest\\']').dispatchEvent(new MouseEvent('click', {bubbles: true}))")
+    page.wait_for_timeout(250)
+    if page.locator('#bodyInfo [data-inj="chest"]').count() != 1:
+        problems.append(f"a tapped muscle should offer 'Mark sore or injured': {page.inner_text('#bodyInfo')!r}")
+    page.click('#bodyInfo [data-inj="chest"]')
+    page.wait_for_selector('#sheetBody [data-lvl="sore"]', timeout=5000)
+    page.wait_for_timeout(450)
+    page.locator("#sheet").screenshot(path=SHOTS / f"{tag}-20-injury-sheet.png")
+    page.click('#sheetBody [data-lvl="sore"]')
+    page.wait_for_function("!document.getElementById('sheet').classList.contains('on')", timeout=5000)
+    page.wait_for_timeout(500)
+    if page.locator("#bodyMap path.mhatch").count() < 1:
+        problems.append("a flagged muscle should get a hatched overlay on the body map")
+    line = page.inner_text("#injuryLine")
+    if "Chest" not in line or "sore" not in line.lower():
+        problems.append(f"the Home line should name the sore muscle: {line!r}")
+    if not page.evaluate("(function(){var n=document.getElementById('injuryLine');return n.scrollWidth<=n.clientWidth+1;})()"):
+        problems.append("the Home injury line overflows at 412px")
+    inj = page.evaluate("Store.get('injuries')")
+    if not inj or inj[0].get("muscle") != "chest" or inj[0].get("level") != "sore":
+        problems.append(f"the sore flag should be stored: {inj!r}")
+    page.locator("#injuryLine").scroll_into_view_if_needed(); page.wait_for_timeout(200)
+    page.screenshot(path=SHOTS / f"{tag}-20b-injury-home.png")
+    bk = page.evaluate("Store.backupData()")
+    if not any((x or {}).get("muscle") == "chest" for x in (bk.get("injuries") or [])):
+        problems.append("a backup should carry the injury flags")
+    page.evaluate("Store.set('injuries', [])")
+    page.evaluate("Store.restore(%s, 'merge')" % json.dumps(bk))
+    page.wait_for_timeout(400)
+    back = page.evaluate("Store.get('injuries')")
+    if not back or back[0].get("muscle") != "chest":
+        problems.append(f"restoring a backup should bring the flag back: {back!r}")
+    page.evaluate("Injury.refresh()"); page.wait_for_timeout(400)
+    page.evaluate("start('Upper')")
+    page.wait_for_selector("#work.on", timeout=10000); page.wait_for_timeout(500)
+    ex_name = page.inner_text("#exName")
+    chip = page.locator("#exChips [data-sore]")
+    if chip.count() != 1 or "Sore" not in chip.inner_text() or "chest" not in chip.inner_text().lower():
+        problems.append(f"{ex_name} works the chest, so the sore chip should show: {page.inner_text('#exChips')!r}")
+    page.screenshot(path=SHOTS / f"{tag}-20c-sore-chip.png")
+    chip.click(); page.wait_for_selector("#swList .it", timeout=8000); page.wait_for_timeout(500)
+    alt_name = page.locator("#swList .it b").first.inner_text()
+    alt_prim = page.evaluate("(function (n) { var e = (plan.exercises || []).filter(function (x) { return x.name === n; })[0];"
+                             " return e ? ((e.muscles || {}).primary || []) : GymCore.musclesFor(n).primary; })", alt_name)
+    if "chest" in alt_prim:
+        problems.append(f"Swap should list a non-chest option first while chest is sore, got {alt_name!r} ({alt_prim})")
+    if page.locator("#swList .it small").first.inner_text().find("sore") >= 0:
+        problems.append("the first swap option should not still be marked sore")
+    page.screenshot(path=SHOTS / f"{tag}-20d-swap-ranked.png")
+    page.evaluate("closeSheet()"); page.wait_for_timeout(200)
+    page.click("#discardBtn"); page.wait_for_selector("#dYes", state="visible", timeout=5000)
+    tap(page, "#dYes"); page.wait_for_timeout(700)
+    page.evaluate("Injury.sheet('chest')")
+    page.wait_for_selector("#injClear", timeout=5000)
+    page.click("#injClear"); page.wait_for_timeout(600)
+    if page.locator("#bodyMap path.mhatch").count():
+        problems.append("clearing the flag should remove the body-map hatch")
+    if page.locator("#injuryLine .injrow").count():
+        problems.append("clearing the last flag should hide the Home line")
+
+    # ---- Supersets (phase G): link two exercises in the routine editor, start the routine, and check
+    # the hand-off order plus the group rest. The bracket is on the live card, the ids on the CSV.
+    tap(page, "#newRoutine")
+    page.wait_for_selector("#eSearch", state="visible", timeout=5000)
+    page.fill("#eName", "Supersets")
+    page.fill("#eSearch", "curl"); page.wait_for_timeout(250)
+    page.locator("#ePick .it").first.click(); page.wait_for_timeout(200)
+    page.fill("#eSearch", "row"); page.wait_for_timeout(250)
+    page.locator("#ePick .it").first.click(); page.wait_for_timeout(250)
+    if page.locator("#eList .erow").count() != 2 or page.locator("#eList .sslink").count() != 1:
+        problems.append("a two-exercise routine should show one Link with next toggle")
+    page.locator("#eList .sslink").click(); page.wait_for_timeout(250)
+    if page.locator("#eList .sslink.on").count() != 1 or "Superset A" not in page.inner_text("#eList .erow"):
+        problems.append(f"Link with next should label the group Superset A: {page.inner_text('#eList')!r}")
+    page.locator("#sheet").screenshot(path=SHOTS / f"{tag}-22-superset-routine.png")
+    page.click("#eSave")
+    page.wait_for_function("!document.getElementById('sheet').classList.contains('on')", timeout=5000)
+    page.wait_for_timeout(600)
+    ss = page.evaluate("Store.plan().then(function (p) { var r = p.routines.filter(function (x) { return x.name === 'Supersets'; })[0];"
+                       " return r ? r.exercises.map(function (e) { return e.ss || ''; }) : null; })")
+    if ss != ["A", "A"]:
+        problems.append(f"the saved routine should keep the group letter: {ss!r}")
+    page.evaluate("start('Supersets')")
+    page.wait_for_selector("#work.on", timeout=10000); page.wait_for_timeout(600)
+    if "Superset A" not in page.inner_text("#exGrp") or "1 of 2" not in page.inner_text("#exGrp"):
+        problems.append(f"the live card should say Superset A · 1 of 2: {page.inner_text('#exGrp')!r}")
+    page.locator("#exCard").screenshot(path=SHOTS / f"{tag}-22b-superset-live.png")
+    tap(page, "#logBtn"); page.wait_for_timeout(900)
+    if "2 of 2" not in page.inner_text("#exGrp"):
+        problems.append(f"after the first set the engine should be on station 2: {page.inner_text('#exGrp')!r}")
+    if page.locator("#rest.on").count():
+        problems.append("there should be no rest between the stations of a superset round")
+    tap(page, "#logBtn"); page.wait_for_timeout(900)
+    if not page.locator("#rest.on").count():
+        problems.append("the last station of the round should start a rest")
+    if "1 of 2" not in page.inner_text("#exGrp"):
+        problems.append(f"after the round the engine should be back on station 1: {page.inner_text('#exGrp')!r}")
+    rt = page.evaluate("Store.live(-1).then(function (st) { return st.session ? st.session.rest_total : null; })")
+    if not rt:
+        problems.append(f"the group rest should be stored, got {rt!r}")
+    page.screenshot(path=SHOTS / f"{tag}-22c-superset-rest.png")
+    tap(page, "#restSkip"); page.wait_for_timeout(400)
+    page.click("#discardBtn"); page.wait_for_selector("#dYes", state="visible", timeout=5000)
+    tap(page, "#dYes"); page.wait_for_timeout(700)
+
+    # ---- Year story cards (phase O): the Year tab's full-screen deck. A deck needs 10+ workouts in the
+    # year the wrap shows, so seed enough inside that year's own period first; then play it: dots,
+    # next/back, Android Back, the shared picture and no overflow at 360 px.
+    yw = page.evaluate("Store.wrap('year', 0)")
+    need = 10 - int((yw.get("totals") or {}).get("workouts", 0))
+    if need > 0:
+        page.evaluate("""Store.wrap('year', 0).then(function (y) {
+          return Store.backupData().then(function (b) {
+            var s0 = new Date(y.start + 'T12:00:00').getTime(), e0 = new Date(y.end + 'T12:00:00').getTime();
+            var step = Math.floor((e0 - s0) / %d), add = [];
+            for (var i = 0; i < %d; i++) {
+              var st = s0 + step * (i + 1);
+              add.push({id: 'e2e-story-' + i, start: st, end: st + 3300e3, title: 'E2E Story',
+                exercises: {'Squat (Barbell)': [{weight_kg: 60 + 5 * i, reps: 5}, {weight_kg: 60 + 5 * i, reps: 5}]}});
+            }
+            b.sessions = (b.sessions || []).concat(add);
+            return Store.restore(b, 'merge');
+          });
+        })""" % (need + 1, need))
+        page.wait_for_timeout(1000)
+    go(page, "Progress")
+    page.locator("#openWrap").scroll_into_view_if_needed(); page.click("#openWrap")
+    page.wait_for_selector("#wrap.on", timeout=5000)
+    page.click('#wrKind [data-k="year"]')
+    page.wait_for_function("document.body.innerText.indexOf('Your year') >= 0", timeout=15000)
+    page.wait_for_timeout(500)
+    if page.locator("#storyLaunch").count() != 1:
+        problems.append("the Year tab should offer Play your year when the year has 10+ workouts")
+    else:
+        page.locator("#storyLaunch").scroll_into_view_if_needed()
+        page.screenshot(path=SHOTS / f"{tag}-26-story-launch.png")
+        page.click("#storyLaunch")
+        page.wait_for_selector("#story.on", timeout=5000); page.wait_for_timeout(500)
+        n_cards = page.locator("#storyDots .stdot").count()
+        if n_cards < 6 or ("1 of %d" % n_cards) not in page.inner_text("#storyCount"):
+            problems.append(f"the deck should have 6-8 cards and say '1 of N': {n_cards} cards, "
+                            f"{page.inner_text('#storyCount')!r}")
+        if "Workouts" not in page.inner_text("#storyDeck") or not page.locator("#storyDeck .stcard").count():
+            problems.append(f"the first card should be the workouts card: {page.inner_text('#storyDeck')!r}")
+        page.locator("#story").screenshot(path=SHOTS / f"{tag}-26-story-1.png")
+        first = page.inner_text("#storyDeck")
+        page.click("#storyNext"); page.wait_for_timeout(450)
+        if page.inner_text("#storyDeck") == first or ("2 of %d" % n_cards) not in page.inner_text("#storyCount"):
+            problems.append("› should move to the second card")
+        page.locator("#story").screenshot(path=SHOTS / f"{tag}-26b-story-2.png")
+        page.locator("#storyDots .stdot").nth(n_cards - 1).click(); page.wait_for_timeout(400)
+        if ("%d of %d" % (n_cards, n_cards)) not in page.inner_text("#storyCount") \
+                or not page.locator("#storyNext").is_disabled():
+            problems.append("the last dot should open the last card and disable ›")
+        page.locator("#storyDots .stdot").first.click(); page.wait_for_timeout(400)
+        if not page.locator("#storyPrev").is_disabled():
+            problems.append("the first card should disable ‹")
+        # a left swipe on the deck turns to the next card. Only where a script may build a TouchEvent:
+        # this WebKit has the interface but refuses the constructor, so there the 40 px gesture maths is
+        # unit-tested (Story.swipeDelta) instead. An empty answer means "could not build the gesture".
+        swiped = page.evaluate("""(function () {
+          try {
+            var el = document.getElementById('storyDeck');
+            function ev(type, x, list) {
+              var t = new Touch({identifier: 1, target: el, clientX: x, clientY: 300});
+              el.dispatchEvent(new TouchEvent(type, {touches: list ? [t] : [], changedTouches: [t], bubbles: true, cancelable: true}));
+            }
+            ev('touchstart', 240, true); ev('touchend', 140, false);
+            return document.getElementById('storyCount').textContent;
+          } catch (e) { return ''; }
+        })()""")
+        if swiped:
+            if not swiped.startswith("2 of"):
+                problems.append(f"a left swipe should turn to the second card, got {swiped!r}")
+            page.locator("#storyDots .stdot").first.click(); page.wait_for_timeout(300)
+        page.locator("#storyDots .stdot").nth(min(4, n_cards - 1)).click(); page.wait_for_timeout(400)
+        page.locator("#story").screenshot(path=SHOTS / f"{tag}-26c-story-muscle.png")
+        page.locator("#storyDots .stdot").nth(min(5, n_cards - 1)).click(); page.wait_for_timeout(400)
+        page.locator("#story").screenshot(path=SHOTS / f"{tag}-26d-story-level.png")
+        page.locator("#storyDots .stdot").first.click(); page.wait_for_timeout(400)
+        size = page.evaluate("Story.canvas(Story.state().cards[0]).then(function (c) { return [c.width, c.height]; })")
+        if size != [1080, 1920]:
+            problems.append(f"a shared story card should be a 1080x1920 picture, got {size}")
+        if not page.locator("#storyShare").is_visible():
+            problems.append("every card needs a Share button")
+        small_view = dict(page.viewport_size)
+        page.set_viewport_size({"width": 360, "height": small_view["height"]}); page.wait_for_timeout(400)
+        over = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+        offd = page.evaluate("""Array.from(document.querySelectorAll('#story .stcard, #story .stnav, #story .stdots')).filter(function (n) {
+            var r = n.getBoundingClientRect(); return r.right > window.innerWidth + 1 || r.left < -1; }).length""")
+        if over > 0 or offd:
+            problems.append(f"the story deck overflows at 360 px (scrollWidth +{over}, {offd} blocks off-screen)")
+        page.set_viewport_size(small_view); page.wait_for_timeout(200)
+        if not page.evaluate("GymBack()") or page.evaluate("cur") != "wrap":
+            problems.append("Android Back should close the deck back to the wrap-up")
+
+    # ---- Gym backgrounds (phase Q): a scene behind the character. Stored as charBg, applied to the
+    # Home level card, picked in Settings next to Hair colour, drawn into the shared picture, and a
+    # locked scene never takes the choice.
+    page.evaluate("show('home')"); page.wait_for_timeout(400)   # the story deck left the wrap-up open
+    # the e2e has a photo character by now, and a photo fills the frame: show the cartoon so the scene is visible
+    page.evaluate("GymPhoto.useCartoon().then(function () { renderLifter(); })"); page.wait_for_timeout(400)
+    page.evaluate("Store.set('charBg', 'garage').then(function () { return GymBg.load(); })")
+    page.wait_for_function("String(document.getElementById('lifterFig').style.backgroundImage).indexOf('data:image/svg') >= 0",
+                           timeout=5000)
+    if "bgscene" not in (page.get_attribute("#lifterFig", "class") or ""):
+        problems.append("the level card should carry the scene class once a scene is chosen")
+    page.locator("#lifterFig").scroll_into_view_if_needed(); page.wait_for_timeout(250)
+    page.locator("#home .lcard").screenshot(path=SHOTS / f"{tag}-27-scene-home.png")
+
+    # my profile head wears the same scene, dimmed so the name stays readable
+    tap(page, "#tabMe")
+    page.wait_for_selector("#me.on", timeout=5000); page.wait_for_timeout(600)
+    if "bgscene" not in (page.get_attribute("#meHead .mehead", "class") or ""):
+        problems.append("My profile head should show the chosen scene")
+    page.locator("#meHead").screenshot(path=SHOTS / f"{tag}-27f-scene-profile.png")
+    page.evaluate("GymProfile.close()"); page.wait_for_timeout(500)
+
+    tap(page, "#tabMe")
+    page.wait_for_timeout(500)
+    tap(page, "#settingsBtn")
+    page.wait_for_selector("#bgRow", timeout=5000)
+    if page.locator("#bgRow button").count() != 8:
+        problems.append(f"the scene picker should list 8 choices, got {page.locator('#bgRow button').count()}")
+    if page.locator('#bgRow button[data-bg="garage"].on').count() != 1:
+        problems.append("the stored scene should show as the chosen one")
+    if not page.locator('#bgRow button[data-bg="arena"].lock').count():
+        problems.append("arena (level 40) should show as locked on a new account")
+    if "unlock this scene" not in (page.get_attribute('#bgRow button[data-bg="arena"]', "title") or ""):
+        problems.append("a locked scene should say what unlocks it")
+    page.locator("#bgRow").scroll_into_view_if_needed(); page.wait_for_timeout(200)
+    page.locator("#bgRow").screenshot(path=SHOTS / f"{tag}-27b-scene-picker.png")
+    page.locator('#bgRow button[data-bg="arena"]').click(); page.wait_for_timeout(400)
+    if page.evaluate("Store.get('charBg')") != "garage":
+        problems.append("tapping a locked scene must not change the choice")
+    if "Reach level" not in page.inner_text("#toast"):
+        problems.append(f"a locked scene should say what it needs: {page.inner_text('#toast')!r}")
+    # an unlocked pick sticks (and redraws Home without a reload)
+    page.locator('#bgRow button[data-bg="none"]').click(); page.wait_for_timeout(400)
+    if page.evaluate("Store.get('charBg')") not in ("", None):
+        problems.append("Plain should store an empty scene")
+    if page.evaluate("document.getElementById('lifterFig').style.backgroundImage") != "":
+        problems.append("Plain should remove the picture behind the character")
+    page.locator('#bgRow button[data-bg="garage"]').click(); page.wait_for_timeout(400)
+    if page.evaluate("Store.get('charBg')") != "garage":
+        problems.append("an unlocked scene should be stored")
+    page.evaluate("closeSheet()"); page.wait_for_timeout(300)
+
+    # the shared picture carries the scene: same card drawn with and without one must differ
+    diff = page.evaluate("""(function () {
+      function drawCard(bg) {
+        var cv = document.createElement('canvas');
+        return ShareCard.draw(cv, {title: 'Scene', start: Date.now(), exercises: ['Squat (Barbell)'],
+          muscles: {quads: 3}, highlight: {kind: 'done', text: 'Another session in the bank'}, bg: bg})
+          .then(function () { return cv; });
+      }
+      return drawCard('garage').then(function (a) {
+        return drawCard('none').then(function (b) {
+          var ca = a.getContext('2d').getImageData(0, 0, a.width, a.height).data;
+          var cb = b.getContext('2d').getImageData(0, 0, b.width, b.height).data;
+          var n = 0;
+          for (var i = 0; i < ca.length; i += 4 * 397) if (ca[i] !== cb[i] || ca[i + 1] !== cb[i + 1] || ca[i + 2] !== cb[i + 2]) n++;
+          var box = document.createElement('div'); box.id = 'e2eCardBox';
+          box.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;width:200px;background:#000';
+          a.style.width = '200px'; a.style.height = 'auto';
+          box.appendChild(a); document.body.appendChild(box);
+          return [a.width, a.height, n];
+        });
+      });
+    })()""")
+    if diff[:2] != [1080, 1920] or diff[2] < 200:
+        problems.append(f"the share picture should draw the scene over its whole 1080x1920 back (got {diff})")
+    page.locator("#e2eCardBox").screenshot(path=SHOTS / f"{tag}-27c-scene-share.png")
+    page.evaluate("document.getElementById('e2eCardBox').remove()")
+
+    # the scene is a device setting: it travels in a backup and comes back on merge
+    scene_bk = page.evaluate("Store.backupData()")
+    if (scene_bk.get("settings") or {}).get("charBg") != "garage":
+        problems.append("a backup should carry the chosen scene")
+    page.evaluate("Store.set('charBg', '').then(function () { return GymBg.load(); })")
+    page.evaluate("Store.restore(%s, 'merge')" % json.dumps(scene_bk)); page.wait_for_timeout(400)
+    if page.evaluate("Store.get('charBg')") != "garage":
+        problems.append("restoring a backup should bring the scene back")
+
+    # a reload boots the stored scene without the picker ever being opened
+    page.reload(wait_until="load")
+    try:
+        page.wait_for_function("document.getElementById('lifterFig') && "
+                                "document.getElementById('lifterFig').className.indexOf('bgscene') >= 0", timeout=15000)
+    except Exception:
+        problems.append("a reload should bring the chosen scene back at boot")
+    page.wait_for_timeout(500)
+
+    # 412 px in two themes: the scene behind the character, no horizontal overflow
+    big = dict(page.viewport_size)
+    page.set_viewport_size({"width": 412, "height": big["height"]}); page.wait_for_timeout(400)
+    for theme in ("volt", "midnight"):
+        page.evaluate("applyTheme('%s')" % theme); page.wait_for_timeout(400)
+        page.evaluate("GymBg.load()"); page.wait_for_timeout(300)
+        over = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+        if over > 0:
+            problems.append(f"Home overflows at 412px with a scene ({theme}: +{over})")
+        page.locator("#home .lcard").screenshot(path=SHOTS / f"{tag}-27d-scene-{theme}.png")
+    page.locator("#home").screenshot(path=SHOTS / f"{tag}-27e-scene-home-412.png")
+    page.evaluate("applyTheme('volt')")
+    page.set_viewport_size(big); page.wait_for_timeout(200)
+
+    # Effort trend per lift (phase U): a weight rated easier than it felt 4+ weeks earlier is one quiet
+    # "Feels easier" card on the exercise sheet (no new chart). Seeded last, so the two extra throwaway
+    # sessions cannot disturb the counts every check above depends on.
+    page.evaluate("""Store.backupData().then(function (b) {
+      var now = Date.now(), add = [];
+      [[42, 8.5], [7, 7]].forEach(function (x, i) {
+        var st = now - x[0] * 864e5;
+        add.push({id: 'e2e-effort-' + i, start: st, end: st + 3600e3, title: 'E2E Effort',
+          exercises: {'Lateral Raise (Dumbbell)': [{weight_kg: 14, reps: 12, set_type: 'normal', rpe: x[1]}]}});
+      });
+      b.sessions = add; return Store.restore(b, 'merge');
+    })""")
+    page.evaluate("Progress.exercise('Lateral Raise (Dumbbell)')")
+    page.wait_for_selector("#exSess", timeout=8000); page.wait_for_timeout(500)
+    if page.locator("#exEffort").count() != 1:
+        problems.append(f"the exercise sheet should show a Feels easier card: {page.inner_text('#sheet')[:200]!r}")
+    else:
+        eff = page.inner_text("#exEffort")
+        if "14 kg × 12" not in eff or "Hard in" not in eff or "Moderate now" not in eff:
+            problems.append(f"the Feels easier card is wrong: {eff!r}")
+        if page.locator("#exEffort .effrow").count() != 1:
+            problems.append("the Feels easier card should show one weight row")
+        page.locator("#exEffort").scroll_into_view_if_needed(); page.wait_for_timeout(250)
+        page.locator("#sheet").screenshot(path=SHOTS / f"{tag}-29-effort-trend.png")
+    page.evaluate("closeSheet()"); page.wait_for_timeout(300)
+
+    # Workout history search (phase V): the box at the top of Recent workouts -> See all matches a
+    # workout title and an exercise name, newest first, and says so when nothing matches.
+    page.evaluate("workoutsSheet()")
+    page.wait_for_selector("#wFind", timeout=8000); page.wait_for_timeout(500)
+    all_n = page.locator("#wAll .wcard").count()
+    if all_n < 5:
+        problems.append(f"All workouts should list the whole history, got {all_n}")
+    page.fill("#wFind", "bench")
+    page.wait_for_timeout(350)
+    hits = page.locator("#wAll .wcard").count()
+    if not 0 < hits < all_n:
+        problems.append(f"searching an exercise should narrow the history ({all_n} -> {hits})")
+    if "Matched: Bench Press" not in page.inner_text("#wAll"):
+        problems.append(f"a row matched by an exercise should say which: {page.inner_text('#wAll')[:180]!r}")
+    if "match" not in page.inner_text("#wFindNote"):
+        problems.append(f"the search should say how many workouts match: {page.inner_text('#wFindNote')!r}")
+    page.locator("#sheet").screenshot(path=SHOTS / f"{tag}-30-workout-search.png")
+    page.fill("#wFind", "e2e push")
+    page.wait_for_timeout(350)
+    if "E2E Push" not in page.inner_text("#wAll"):
+        problems.append("searching a workout title should find those workouts")
+    page.fill("#wFind", "zzz-no-such-workout")
+    page.wait_for_timeout(350)
+    if page.locator("#wAll .wcard").count() or "No workouts match" not in page.inner_text("#wFindNote"):
+        problems.append(f"an unmatched search should say No workouts match: {page.inner_text('#wFindNote')!r}")
+    page.fill("#wFind", "")
+    page.wait_for_timeout(350)
+    if page.locator("#wAll .wcard").count() != all_n:
+        problems.append("clearing the search should bring the whole history back")
+    page.evaluate("closeSheet()"); page.wait_for_timeout(300)
 
     print(f"{engine:9} {device:18} LV {lv} -> offline LV {lv_off}, workouts {len(sessions)}, "
           f"{n_ex} exercises, tone {page.evaluate('Lifter.tone()')}, problems {len(problems)}")
