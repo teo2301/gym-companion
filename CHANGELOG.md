@@ -3,6 +3,16 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.38 — 12 Dec 2026: remove, update and add progress photos from files
+
+- **Remove a progress photo.** Each photo has a proper **Remove** button. On Android, deleting now asks with a
+  normal dialog, so it goes through (before, the tap did nothing in the app).
+- **Update a photo.** **Update photo** swaps the picture and keeps its date and its Private/Public setting; a
+  Public photo is replaced on the friends server too.
+- **From files.** Add progress photos (and your character photo) from the phone's files, such as Downloads or
+  internal storage, not only from the photo picker or cloud photos.
+- Install over the existing app; your data is kept. The watch app is unchanged.
+
 ## 1.37 — 11 Dec 2026: incline walk and logging cardio after the fact
 
 - **Incline walk.** There is a new **Incline Walk (Treadmill)** cardio exercise, and the treadmill's pace row

@@ -1,6 +1,7 @@
 package io.github.teo2301.gymcompanion
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Intent
@@ -13,6 +14,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.JsResult
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.RenderProcessGoneDetail
@@ -54,6 +56,10 @@ class MainActivity : ComponentActivity() {
         fileCallback?.onReceiveValue(uri?.let { arrayOf(it) }); fileCallback = null
     }
     private val pickAnyLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        fileCallback?.onReceiveValue(uri?.let { arrayOf(it) }); fileCallback = null
+    }
+    /** "From files" in the photo card: the system file manager, filtered to pictures (not the photo picker). */
+    private val pickImageFilesLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         fileCallback?.onReceiveValue(uri?.let { arrayOf(it) }); fileCallback = null
     }
 
@@ -109,12 +115,37 @@ class MainActivity : ComponentActivity() {
         webView.addJavascriptInterface(GymBridge(), "GymBridge")
         webView.addJavascriptInterface(GymWatchNative(applicationContext), "GymWatchNative")   // watch link
         webView.webChromeClient = object : WebChromeClient() {
+            /** Deleting a photo (or a workout) asks with confirm(); answer it with a normal dialog so the
+             *  action can go through on every WebView version. */
+            override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
+                AlertDialog.Builder(this@MainActivity)
+                    .setMessage(message)
+                    .setPositiveButton("OK") { _, _ -> result.confirm() }
+                    .setNegativeButton("Cancel") { _, _ -> result.cancel() }
+                    .setOnCancelListener { result.cancel() }
+                    .show()
+                return true
+            }
+
+            override fun onJsAlert(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
+                AlertDialog.Builder(this@MainActivity)
+                    .setMessage(message)
+                    .setPositiveButton("OK") { _, _ -> result.confirm() }
+                    .setOnCancelListener { result.confirm() }
+                    .show()
+                return true
+            }
+
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>,
                                            params: FileChooserParams): Boolean {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
                 return try {
-                    if (params.acceptTypes.any { it.startsWith("image") })
+                    // The page marks its "From files" input with this type so we open the file manager
+                    // (images only) instead of the photo picker, which can be cloud-only on some phones.
+                    if (params.acceptTypes.any { it.equals(STORAGE_PICK, true) })
+                        pickImageFilesLauncher.launch(arrayOf("image/*"))
+                    else if (params.acceptTypes.any { it.startsWith("image") })
                         pickImageLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     else pickAnyLauncher.launch(arrayOf("*/*"))
                     true
@@ -245,6 +276,10 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun saveFile(fileName: String, text: String): Boolean = saveToDownloads(safeFileName(fileName), text)
 
+        /** The page can offer a "From files" picker (system file manager) for photos. */
+        @JavascriptInterface
+        fun filesSupported(): Boolean = true
+
         @JavascriptInterface
         fun pickFile() {
             // @JavascriptInterface methods run on a WebView binder thread; launch from the UI thread.
@@ -328,6 +363,7 @@ class MainActivity : ComponentActivity() {
   return false;
 })()"""
         const val ASSET_HOST = WebViewAssetLoader.DEFAULT_DOMAIN
+        private const val STORAGE_PICK = "application/x-gym-files"
         private const val MAX_IMAGE = 15 * 1024 * 1024
         const val START_URL = "https://$ASSET_HOST/assets/gym/index.html"
     }

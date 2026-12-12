@@ -2646,10 +2646,12 @@ function photoSheet() {
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">My photo</h2>' +
     '<p class="sub" style="margin-bottom:8px">A full-body picture works best. Drag to move, use + / − to zoom inside the frame.</p>' +
     '<input type="file" accept="image/*" id="phFile" hidden>' +
+    '<input type="file" id="phFileFiles" hidden>' +
     '<div class="char-crop" id="phCrop"><canvas id="phCanvas"></canvas><div class="ghost"></div></div>' +
     '<div class="char-row" style="margin:4px 0"><button class="ghost" id="phZoomOut">−</button><button class="ghost" id="phZoomIn">+</button></div>' +
     '<p class="sub" id="phMsg" style="min-height:18px">Choose a photo to start.</p>' +
     '<button class="log" id="phPick">Take / choose photo</button>' +
+    '<button class="ghost" id="phPickFiles">Choose from files</button>' +
     '<button class="finish" id="phSave" disabled>Save photo</button>' +
     '<button class="danger" id="phCancel">Cancel</button>');
   var view = {scale: 1, x: 0, y: 0}, file = null, bmp = null, saveEnabled = false;
@@ -2666,23 +2668,30 @@ function photoSheet() {
   }
   function zoom(mult) { view.scale = Math.max(1, Math.min(4, view.scale * mult)); draw(); }
   $('phPick').onclick = function () { $('phFile').click(); };
+  $('phPickFiles').onclick = function () { $('phFileFiles').click(); };
+  try {   // Android shell: "Choose from files" opens the system file manager (images only)
+    if (window.GymBridge && window.GymBridge.filesSupported && window.GymBridge.filesSupported())
+      $('phFileFiles').accept = 'image/*,application/x-gym-files';
+  } catch (e) {}
   $('phZoomIn').onclick = function () { zoom(1.2); };
   $('phZoomOut').onclick = function () { zoom(1 / 1.2); };
   $('phCancel').onclick = closeSheet;
-  $('phFile').onchange = function () {
-    file = $('phFile').files && $('phFile').files[0];
-    if (!file) return;
+  function pick(f) {
+    if (!f) return;
+    file = f;
     $('phMsg').textContent = 'Loading photo…';
     if (typeof createImageBitmap === 'function') {
-      createImageBitmap(file, {imageOrientation: 'from-image'}).then(function (b) { bmp = b; ready(); })
-        .catch(function () { createImageBitmap(file).then(function (b) { bmp = b; ready(); }).catch(failed); });
+      createImageBitmap(f, {imageOrientation: 'from-image'}).then(function (b) { bmp = b; ready(); })
+        .catch(function () { createImageBitmap(f).then(function (b) { bmp = b; ready(); }).catch(failed); });
     } else {
-      var url = URL.createObjectURL(file), img = new Image();
+      var url = URL.createObjectURL(f), img = new Image();
       img.onload = function () { bmp = img; URL.revokeObjectURL(url); ready(); };
       img.onerror = function () { URL.revokeObjectURL(url); failed(); };
       img.src = url;
     }
-  };
+  }
+  $('phFile').onchange = function () { pick(this.files && this.files[0]); this.value = ''; };
+  $('phFileFiles').onchange = function () { pick(this.files && this.files[0]); this.value = ''; };
   function failed() { $('phMsg').textContent = 'Could not read that image. Try another photo.'; }
   function ready() {
     draw(); saveEnabled = true; $('phSave').disabled = false;

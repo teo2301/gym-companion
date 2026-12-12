@@ -1198,6 +1198,13 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.wait_for_selector('#mePh .tlrow[data-kind="progress"]', timeout=8000)
     if "only on this phone" not in page.inner_text('#mePh .tlrow[data-kind="progress"]'):
         problems.append("a new progress photo must be private (on this phone only)")
+    # update a photo's picture in place (the Update button opens the file picker; the date and
+    # Private flag stay) and add from the file manager's "From files" input
+    page.click("#mePh [data-rep]")
+    page.set_input_files("#mePhRep", str(BODY_JPG))
+    page.wait_for_function("document.getElementById('toast').textContent.indexOf('Photo updated') >= 0", timeout=8000)
+    if page.locator('#mePh .tlrow[data-kind="progress"]').count() != 1:
+        problems.append("updating a photo must not add a second one")
     page.click('#mePh [data-order="old"]'); page.wait_for_timeout(200)
     days = page.evaluate("Array.from(document.querySelectorAll('#mePh [data-tlday]')).map(function (d) { return d.getAttribute('data-tlday'); })")
     if days != sorted(days):
@@ -1217,8 +1224,14 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.locator("#mePh").evaluate("n => n.closest('.pgcard').scrollIntoView({block:'start'})"); page.wait_for_timeout(200)
     page.screenshot(path=SHOTS / f"{tag}-17-photos.png")
     page.evaluate("GymBack()"); page.wait_for_timeout(300)
+    # remove a progress photo (confirm is accepted): the row goes away on this phone
+    go(page, "Me")
+    page.once("dialog", lambda d: d.accept())
+    page.click("#mePh [data-del]")
+    page.wait_for_function("document.querySelectorAll('#mePh .tlrow[data-kind=\"progress\"]').length === 0", timeout=8000)
 
     # ---- Progress photo compare (phase J): Character / Progress, Slider / Side by side, weight under each photo
+    page.set_input_files("#mePhFiles", str(BODY_JPG))
     page.set_input_files("#mePhIn", str(BODY_JPG))
     page.wait_for_function("document.querySelectorAll('#mePh .tlrow[data-kind=\"progress\"]').length === 2", timeout=8000)
     page.evaluate("""(function () {

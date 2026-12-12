@@ -210,6 +210,17 @@
   function removeProgress(id) {
     return data().then(function (d) { d.progress = d.progress.filter(function (p) { return p.id !== id; }); return save(d); });
   }
+  /** Swap the picture of a progress photo, keeping its date and Public/Private flag. */
+  function replaceProgress(id, file) {
+    return shrink(file, PROGRESS_PX).then(function (img) {
+      return data().then(function (d) {
+        var p = find(d, 'progress', id);
+        if (!p) throw new Error('Photo not found');
+        p.img = img;
+        return save(d).then(function () { return p; });
+      });
+    });
+  }
   function find(d, kind, id) {
     var list = kind === 'character' ? d.photos : d.progress;
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
@@ -242,7 +253,8 @@
     KEY: KEY, FRAME_W: FRAME_W, FRAME_H: FRAME_H,
     data: data, saveData: save, current: current, frame: frame, render: render,
     savePhoto: savePhoto, useCartoon: useCartoon, usePhoto: usePhoto, remove: remove,
-    addProgress: addProgress, removeProgress: removeProgress, setShare: setShare, timeline: timeline, blobOf: blobOf,
+    addProgress: addProgress, removeProgress: removeProgress, replaceProgress: replaceProgress,
+    setShare: setShare, timeline: timeline, blobOf: blobOf,
     norm: norm
   };
 })();

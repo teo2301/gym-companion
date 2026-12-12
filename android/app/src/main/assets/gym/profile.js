@@ -12,6 +12,7 @@
 (function () {
 'use strict';
 var ORDER_KEY = 'gymTlOrder';
+var repPhoto = null;                       // the progress photo an Update picker is replacing
 
 function q(id) { return document.getElementById(id); }
 function el(tag, cls, text, parent) {
@@ -24,6 +25,12 @@ function el(tag, cls, text, parent) {
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+/* The Android shell can open the system file manager for images. A browser's plain file input already
+ * offers Files/Downloads, so the marker type is only added when the shell says it understands it. */
+function filesPicker() {
+  try { return !!(window.GymBridge && typeof window.GymBridge.filesSupported === 'function' && window.GymBridge.filesSupported()); }
+  catch (e) { return false; }
+}
 function niceDate(ds) { return new Date(ds + 'T12:00:00').toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}); }
 
 function styles() {
@@ -38,6 +45,7 @@ function styles() {
     '.tladd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}',
     '.tladd label.pick{height:42px;padding:0 14px;border-radius:12px;background:var(--volt);color:#0c0e12;font-weight:800;display:flex;align-items:center;cursor:pointer}',
     '.tladd label.pick input{display:none}.tladd input[type=date]{margin:0;height:42px;flex:1;min-width:130px}',
+    '.tladd label.alt{background:var(--card2);color:var(--text)}',
     '.tlday{color:var(--dim);font-size:12.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;margin:12px 2px 6px}',
     '.tlrow{display:flex;gap:10px;align-items:center;background:var(--card2);border-radius:14px;padding:8px;margin-bottom:6px}',
     '.tlimg{width:72px;height:96px;border-radius:10px;object-fit:cover;flex:none;background:#05070a;padding:0;border:0;cursor:zoom-in}',
@@ -50,7 +58,10 @@ function styles() {
     '.tlvis button.on{background:var(--volt);color:#0c0e12}.tlvis button.on.priv{background:var(--line);color:var(--text)}',
     '.tlvis button:disabled{opacity:.5}',
     '.tlstate{font-size:12px;color:var(--dim)}',
-    '.tldel{color:var(--dim);font-size:12.5px;padding:4px 0}',
+    '.tlacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}',
+    '.tlacts button{min-height:44px;padding:0 14px;border-radius:12px;background:var(--bg2);color:var(--text);font-size:13px;font-weight:800}',
+    '.tlacts button:disabled{opacity:.5}',
+    '.tlacts button:active{transform:scale(.97)}',
     '#lbox{position:fixed;inset:0;z-index:200;background:rgba(5,7,10,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px}',
     '#lbox img{max-width:100%;max-height:82vh;border-radius:12px;object-fit:contain}',
     '#lbox p{color:var(--text);margin:12px 0 0;font-weight:700;text-align:center}#lbox button{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:22px;background:var(--card2);color:var(--text);font-size:20px}',
@@ -112,9 +123,17 @@ function timeline(box, items, opts) {
         bPub.onclick = function () { if (!p.pub && opts.onShare) opts.onShare(p, true, btns); };
         el('span', 'tlstate', p.pub ? 'Friends can see this' : 'Only on this phone', info);
       } else el('span', 'tlstate', '🔒 Private · only on this phone', info);
-      if (p.kind === 'progress' && opts.onDelete) {
-        var del = el('button', 'tldel', 'Delete', info); del.setAttribute('data-del', p.id);
-        del.onclick = function () { opts.onDelete(p); };
+      if (p.kind === 'progress' && (opts.onReplace || opts.onDelete)) {
+        var acts = el('div', 'tlacts', null, info);
+        if (opts.onReplace) {
+          var rep = el('button', null, 'Update photo', acts); rep.setAttribute('data-rep', p.id);
+          rep.setAttribute('aria-label', 'Replace this progress photo with another picture');
+          rep.onclick = function () { opts.onReplace(p); };
+        }
+        if (opts.onDelete) {
+          var del = el('button', null, 'Remove', acts); del.setAttribute('data-del', p.id);
+          del.onclick = function () { opts.onDelete(p); };
+        }
       }
     }
   });
@@ -149,18 +168,39 @@ function ensureScreen() {
     '<div id="devSec" style="display:none"><div class="labelrow"><div class="label">Other devices</div></div><div id="devBox"></div></div>' +
     '<div class="pgcard"><div class="pgch"><h3>Progress photos</h3></div><p class="pgsub" id="mePhSub"></p>' +
     '<div class="tladd"><label class="pick">＋ Add photo<input type="file" accept="image/*" id="mePhIn"></label>' +
+    '<label class="pick alt">From files<input type="file" id="mePhFiles"></label>' +
+    '<input type="file" id="mePhRep" hidden>' +
     '<input class="txt" type="date" id="mePhDate" aria-label="Photo date"></div><div id="mePh"></div></div>' +
     '<div class="pgcard" id="meShareCard"><div class="pgch"><h3>Sharing with friends</h3></div><div id="meShare"></div></div></div>';
   var home = q('home'); home.parentNode.insertBefore(sec, home.nextSibling);
   q('settingsBtn').onclick = function () { if (window.buzz) buzz(); window.settingsSheet(); };
   q('meHelp').onclick = function () { if (window.buzz) buzz(); window.helpSheet(); };
   q('mePhDate').max = today(); q('mePhDate').value = today();
-  q('mePhIn').onchange = function () {
-    var f = this.files && this.files[0], input = this; if (!f) return;
+  if (filesPicker()) {
+    q('mePhFiles').accept = 'image/*,application/x-gym-files';
+    q('mePhRep').accept = 'image/*,application/x-gym-files';
+  }
+  /* A picked photo is added for the date above. "From files" uses a plain file input (no accept) so the
+     phone's file manager/Downloads is offered too, not only the gallery/cloud photo picker. */
+  function addPhoto(f, input) {
+    if (!f) return;
     var d = q('mePhDate').value || today();
     if (d > today()) { toast('Pick a date that has happened'); input.value = ''; return; }
     GymPhoto.addProgress(f, d).then(function () { input.value = ''; toastOk('Photo added (private)'); drawPhotos(); })
       .catch(function () { input.value = ''; toast('Could not read that photo'); });
+  }
+  function pickedPhoto(input, then) {
+    var f = input.files && input.files[0];
+    if (!f) return;
+    if (f.type && f.type.indexOf('image/') !== 0) { input.value = ''; toast('Choose a photo file'); return; }
+    then(f);
+  }
+  q('mePhIn').onchange = function () { pickedPhoto(this, function (f) { addPhoto(f, q('mePhIn')); }); };
+  q('mePhFiles').onchange = function () { pickedPhoto(this, function (f) { addPhoto(f, q('mePhFiles')); }); };
+  q('mePhRep').onchange = function () {
+    var input = this, p = repPhoto; repPhoto = null;
+    pickedPhoto(input, function (f) { replaceProgress(p, f); });
+    input.value = '';
   };
 }
 function close() { window.show('home'); if (typeof window.render === 'function') window.render(); }
@@ -202,6 +242,17 @@ function renderCalendar(box) {
       onOpen: function (id) { window.workoutEditor(id); }});
   }).catch(function () { box.innerHTML = '<p class="cempty">Could not load your workouts.</p>'; });
 }
+/* Update (replace) a progress photo's picture from a file: keep its date and Public/Private state. If it is
+ * Public, take the old copy off the friends server before the swap and put the new one up after it. */
+function replaceProgress(p, f) {
+  if (!p || !f || !window.GymPhoto) return;
+  var wasPub = !!(p.pub && window.Social);
+  var step = wasPub ? Social.setPhotoPublic('progress', p.id, false) : Promise.resolve();
+  step.then(function () { return GymPhoto.replaceProgress(p.id, f); })
+    .then(function () { return wasPub ? Social.setPhotoPublic('progress', p.id, true) : null; })
+    .then(function () { toastOk(wasPub ? 'Photo updated — still Public' : 'Photo updated (private)'); drawPhotos(); })
+    .catch(function (err) { toast((err && err.message) || 'Could not update that photo'); drawPhotos(); });
+}
 function drawPhotos() {
   var box = q('mePh'); if (!box || !window.GymPhoto) return;
   var joined = !!(window.Social && Social.joined());
@@ -217,6 +268,13 @@ function drawPhotos() {
         Social.setPhotoPublic(p.kind, p.id, pub).then(function () {
           toastOk(pub ? 'Public: your friends can see this photo' : 'Private: removed from the friends server'); drawPhotos();
         }).catch(function (err) { btns.forEach(function (b) { b.disabled = false; }); toast(err.message || 'Could not change it'); });
+      },
+      onReplace: function (p) {
+        repPhoto = p;
+        var inp = q('mePhRep');
+        if (!inp) return;
+        inp.value = '';
+        inp.click();
       },
       onDelete: function (p) {
         if (!confirm('Delete this photo from this phone' + (p.pub ? ' and from your friends’ view' : '') + '?')) return;
