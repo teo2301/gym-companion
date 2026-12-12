@@ -123,9 +123,9 @@ function timeline(box, items, opts) {
         bPub.onclick = function () { if (!p.pub && opts.onShare) opts.onShare(p, true, btns); };
         el('span', 'tlstate', p.pub ? 'Friends can see this' : 'Only on this phone', info);
       } else el('span', 'tlstate', '🔒 Private · only on this phone', info);
-      if (p.kind === 'progress' && (opts.onReplace || opts.onDelete)) {
+      if (opts.onReplace || opts.onDelete) {
         var acts = el('div', 'tlacts', null, info);
-        if (opts.onReplace) {
+        if (opts.onReplace && p.kind === 'progress') {     // a character photo is re-framed in Settings → Character
           var rep = el('button', null, 'Update photo', acts); rep.setAttribute('data-rep', p.id);
           rep.setAttribute('aria-label', 'Replace this progress photo with another picture');
           rep.onclick = function () { opts.onReplace(p); };
@@ -278,8 +278,13 @@ function drawPhotos() {
       },
       onDelete: function (p) {
         if (!confirm('Delete this photo from this phone' + (p.pub ? ' and from your friends’ view' : '') + '?')) return;
-        (p.pub ? Social.setPhotoPublic(p.kind, p.id, false) : Promise.resolve()).then(function () { return GymPhoto.removeProgress(p.id); })
-          .then(function () { toastOk('Photo deleted'); drawPhotos(); }).catch(function (err) { toast(err.message || 'Could not delete'); });
+        (p.pub ? Social.setPhotoPublic(p.kind, p.id, false) : Promise.resolve())
+          .then(function () { return p.kind === 'character' ? GymPhoto.remove(p.id) : GymPhoto.removeProgress(p.id); })
+          .then(function () {
+            toastOk('Photo deleted'); drawPhotos();
+            if (p.kind === 'character' && typeof window.renderLifter === 'function') window.renderLifter();   // the card falls back to the next photo / cartoon
+            if (window.Progress && Progress.refreshEvolution) Progress.refreshEvolution();
+          }).catch(function (err) { toast(err.message || 'Could not delete'); });
       }});
   }).catch(function () { box.innerHTML = '<p class="cempty">Photos unavailable.</p>'; });
 }

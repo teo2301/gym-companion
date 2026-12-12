@@ -1278,6 +1278,17 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.screenshot(path=SHOTS / f"{tag}-18c-photo-violet.png")
     page.evaluate("applyTheme('volt')")
     page.evaluate("GymBack()"); page.wait_for_timeout(300)
+    # character photos in the Me timeline can be removed too (2 -> 1; the card keeps the other one)
+    go(page, "Me")
+    page.wait_for_function("document.querySelectorAll('#mePh .tlrow[data-kind=\"character\"]').length === 2", timeout=8000)
+    if page.locator('#mePh .tlrow[data-kind="character"] [data-rep]').count():
+        problems.append("character photos are re-framed in Settings, so they should have no Update button")
+    page.once("dialog", lambda d: d.accept())
+    page.click('#mePh .tlrow[data-kind="character"] [data-del]')
+    page.wait_for_function("document.querySelectorAll('#mePh .tlrow[data-kind=\"character\"]').length === 1", timeout=8000)
+    if page.evaluate("GymPhoto.data().then(function (d) { return d.mode + ':' + d.photos.length; })") != "photo:1":
+        problems.append("removing one of two character photos should keep the other as the character")
+    page.evaluate("GymBack()"); page.wait_for_timeout(300)
 
     # ---- % of max (phase I): a Working weights card on the exercise, then the same table in the live workout.
     # The bench sessions above put the base inside the last 8 weeks; rows run 95% -> 50% and each round-trips

@@ -3,6 +3,12 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.39 — 12 Dec 2026: remove character photos too
+
+- **Remove** now shows on every photo in *Me → Progress photos*, including character photos (from Settings →
+  Character). Removing one keeps your other character photo, or goes back to the cartoon when none is left.
+- Install over the existing app; your data is kept. The watch app is unchanged.
+
 ## 1.38 — 12 Dec 2026: remove, update and add progress photos from files
 
 - **Remove a progress photo.** Each photo has a proper **Remove** button. On Android, deleting now asks with a
