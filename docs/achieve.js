@@ -7,7 +7,7 @@
  * The only stored value is seenAchievements (the ids already shown), which is what stops the first
  * run on an existing account from firing one toast per achievement: it shows ONE sheet instead.
  * No XP is ever added, so levels keep their meaning; the reward is a profile badge and a few
- * character hairstyles are free to pick; achievements give badges, quests and scenes.
+ * character hairstyles are free to pick; achievements give badges, quests, scenes and a few clothes.
  *
  * Quests are fixed for the Monday week: a seed from the Monday date picks three, one of them from
  * the Focus card's top under-trained muscle, so closing and reopening the app never re-rolls them.
@@ -34,6 +34,17 @@ var BADGES = [[20, 'Seasoned'], [15, 'Well travelled'], [10, 'Strong'], [6, 'Con
 var BG_AT = {
   garage: {level: 5}, park: {level: 10}, beach: {level: 20}, rooftop: {level: 30}, arena: {level: 40},
   summit: {ach: 'streak_12'}, stage: {ach: 'tier_advanced'}
+};
+/* Clothes (phase S): which top / bottoms come with a lifter level and which with an achievement.
+ * Keys are 'top:<item id>' / 'bottom:<item id>' as listed by Lifter.tops() / Lifter.bottoms(); the
+ * gym kit, hoodie and joggers are free and so have no rule. Like the scenes, what is worn stays
+ * available: only picking a locked item is refused. */
+var OUTFIT_AT = {
+  'top:varsity': {level: 5}, 'bottom:cargo': {level: 10},
+  'top:tech': {level: 20}, 'bottom:techpants': {level: 20},
+  'top:stringer': {level: 30}, 'top:bomber': {level: 40},
+  'top:camo': {ach: 'streak_12'}, 'bottom:camo': {ach: 'streak_12'},
+  'top:goldtrim': {ach: 'tier_advanced'}, 'bottom:goldtrim': {ach: 'tier_advanced'}
 };
 var TARGETS = {muscle_sets: 6, workouts: 3, sets: 40, minutes: 120, volume: 8000};
 var GROUP_TITLES = {consistency: 'Consistency', strength: 'Strength', exploration: 'Exploration', level: 'Level'};
@@ -371,15 +382,15 @@ function hairLocks() { return {}; }
 /* Gym backgrounds (phase Q): {sceneId: {level: 5}} or {sceneId: {ach, title}}. Its own id, level and
  * earned list can be passed in (that is what tools/test_bg.js does); otherwise it reads the last
  * compute() and the live level the app is showing. */
-function bgLocks(level, earned) {
+function locksFor(rules, level, earned) {
   var n;
   if (level == null) {
     n = num(state.data && state.data.ctx ? state.data.ctx.lv : 0);
     if (!n && global.prog && global.prog.overall) n = num(global.prog.overall.lv);
   } else n = num(level);
   var have = earned == null ? (state.data ? asArray(state.data.earned) : []) : asArray(earned), out = {};
-  Object.keys(BG_AT).forEach(function (id) {
-    var r = BG_AT[id];
+  Object.keys(rules).forEach(function (id) {
+    var r = rules[id];
     if (r.level != null) { if (n < r.level) out[id] = {level: r.level}; return; }
     if (r.ach && have.indexOf(r.ach) < 0) {
       var d = byId(r.ach);
@@ -388,6 +399,9 @@ function bgLocks(level, earned) {
   });
   return out;
 }
+function bgLocks(level, earned) { return locksFor(BG_AT, level, earned); }
+/* Clothes (phase S): the same rules for the tops and bottoms picker. */
+function outfitLocks(level, earned) { return locksFor(OUTFIT_AT, level, earned); }
 
 /* ---------- app data (public on-phone store only; owner/server mode has no Store.sessions) ---------- */
 
@@ -671,7 +685,7 @@ function summary() {
 global.Achieve = {
   MOUNT: MOUNT, GROUPS: GROUPS, DEFS: DEFS, TARGETS: TARGETS,
   compute: compute, quests: function (sessions, opts) { var d = compute(sessions, opts); return d ? d.quests : []; },
-  changes: changes, badge: badge, hairLocks: hairLocks, bgLocks: bgLocks, byId: byId, titles: titles, top: topIds,
+  changes: changes, badge: badge, hairLocks: hairLocks, bgLocks: bgLocks, outfitLocks: outfitLocks, byId: byId, titles: titles, top: topIds,
   renderCard: renderCard, renderProfile: renderProfile, openAll: openAll,
   start: start, refresh: refresh, summary: summary, load: load,
   state: function () { return state.data; }

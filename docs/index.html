@@ -782,6 +782,110 @@ function wireBgRow() {
     }).catch(function () { toast('Could not change the scene'); });
   };
 }
+/* Clothes (phase S): a top and a pair of bottoms, each with its own colour. The items themselves are
+ * data in character.js (Lifter.tops / bottoms); what unlocks each one is data in achieve.js next to
+ * the scene locks. A locked item is dimmed and says what it needs; what is already worn stays. The
+ * colour row belongs to the selected item only: eight swatches + picker for free colours, the item's
+ * own colourways for an unlockable, nothing for the gym kit. */
+function outfitLockText(lock) {
+  if (!lock) return '';
+  return lock.level != null ? 'Reach level ' + lock.level : 'Earn ' + (lock.title || lock.ach);
+}
+function clothesItems(slot) { return slot === 'top' ? Lifter.tops() : Lifter.bottoms(); }
+/* An unlocked item whose art is not cut yet shows as "Coming soon" and can't be picked (it would draw nothing). */
+function clothesReady(it) { return !!it && (it.id === 'kit' || !!it.art); }
+function clothesItem(slot, id) { var l = clothesItems(slot); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+function clothesWorn(slot) { return slot === 'top' ? Lifter.top() : Lifter.bottom(); }
+function clothesRow(slot) {
+  var locks = window.Achieve && Achieve.outfitLocks ? Achieve.outfitLocks() : {};
+  var cur = clothesWorn(slot).id;
+  return '<div class="char-row clothes" id="' + slot + 'Row">' + clothesItems(slot).map(function (it) {
+    var lock = locks[slot + ':' + it.id], soon = !lock && !clothesReady(it), cls = (it.id === cur ? 'on' : '') + (lock || soon ? ' lock' : ''),
+      why = soon ? 'Coming soon' : outfitLockText(lock);
+    return '<button data-' + slot + '="' + it.id + '"' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') +
+      ' title="' + esc(it.name + (why ? ' \u00b7 ' + why : '')) + '" aria-label="' + esc(it.name + (why ? ' \u00b7 ' + why : '')) + '">' +
+      esc(it.name) + (lock ? ' \uD83D\uDD12' : '') + '</button>';
+  }).join('') + '</div>';
+}
+function clothesColourRow(slot) {
+  var w = clothesWorn(slot), item = null, i, list = clothesItems(slot);
+  for (i = 0; i < list.length; i++) if (list[i].id === w.id) item = list[i];
+  if (!item || !w.colour) return '';
+  if (item.colourways && item.colourways.length) {   // an unlockable: its own colours only
+    return '<div class="tones hc gc" id="' + slot + 'ColourRow">' + item.colourways.map(function (c) {
+      return '<button data-slot="' + slot + '" data-colour="' + c.colour + '"' + (c.colour === w.colour ? ' class="on"' : '') +
+        ' aria-label="' + esc(item.name + ' in ' + c.name) + '" title="' + esc(c.name) + '" style="background:' + c.colour + '"></button>';
+    }).join('') + '</div>';
+  }
+  var preset = false;
+  var sw = Lifter.garmentColors().map(function (c) {
+    var on = c.colour === w.colour; if (on) preset = true;
+    return '<button data-slot="' + slot + '" data-colour="' + c.colour + '"' + (on ? ' class="on"' : '') +
+      ' aria-label="' + esc(item.name + ' in ' + c.name) + '" title="' + esc(c.name) + '" style="background:' + c.colour + '"></button>';
+  }).join('');
+  var custom = !preset;
+  return '<div class="tones hc gc" id="' + slot + 'ColourRow">' + sw +
+    '<label class="hc-pick' + (custom ? ' custom on' : '') + '" title="Any colour"' + (custom ? ' style="--hc:' + w.colour + '"' : '') + '>' +
+    '<input type="color" id="' + slot + 'ColourPick" data-slot="' + slot + '" aria-label="' + esc('Pick any colour for the ' + item.name.toLowerCase()) +
+    '" value="' + w.colour + '"></label></div>';
+}
+function clothesBlock() {
+  return '<div class="label" style="margin:10px 0 0">Clothes</div><div id="clothesBox">' +
+    '<div class="label" style="margin:2px 0 0">Top</div>' + clothesRow('top') + clothesColourRow('top') +
+    '<div class="label" style="margin:6px 0 0">Bottoms</div>' + clothesRow('bottom') + clothesColourRow('bottom') + '</div>';
+}
+function refreshClothes() {
+  var box = $('clothesBox'); if (!box) return;
+  box.innerHTML = '<div class="label" style="margin:2px 0 0">Top</div>' + clothesRow('top') + clothesColourRow('top') +
+    '<div class="label" style="margin:6px 0 0">Bottoms</div>' + clothesRow('bottom') + clothesColourRow('bottom');
+}
+function chooseClothes(slot, id) {
+  if (id === clothesWorn(slot).id) return;                  // already wearing it: nothing to do
+  var locks = window.Achieve && Achieve.outfitLocks ? Achieve.outfitLocks() : {};
+  if (locks[slot + ':' + id]) { toast(outfitLockText(locks[slot + ':' + id])); return; }
+  if (!clothesReady(clothesItem(slot, id))) { toast('Coming soon'); return; }
+  buzz();
+  var w = slot === 'top' ? Lifter.setTop(id) : Lifter.setBottom(id);
+  Store.set(slot === 'top' ? 'charTop' : 'charBottom', w.id);
+  Store.set(slot === 'top' ? 'charTopColor' : 'charBottomColor', w.colour || '');
+  refreshClothes();
+  if (prog) renderLifter();
+}
+function setClothesColour(slot, colour) {
+  var w = slot === 'top' ? Lifter.setTop(Lifter.top().id, colour) : Lifter.setBottom(Lifter.bottom().id, colour);
+  Store.set(slot === 'top' ? 'charTopColor' : 'charBottomColor', w.colour || '');
+  var row = $(slot + 'ColourRow'); if (!row) return;
+  var preset = false;
+  Array.prototype.forEach.call(row.querySelectorAll('button'), function (b) {
+    var on = b.getAttribute('data-colour') === w.colour; if (on) preset = true; b.classList.toggle('on', on);
+  });
+  var pk = row.querySelector('.hc-pick'), custom = !preset;
+  if (pk) {
+    pk.classList.toggle('custom', custom); pk.classList.toggle('on', custom);
+    if (custom) pk.style.setProperty('--hc', w.colour);
+  }
+  if (prog) renderLifter();
+}
+function wireClothes() {
+  var box = $('clothesBox'); if (!box) return;
+  var t = null;
+  box.onclick = function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button') : null; if (!b) return;
+    var top = b.getAttribute('data-top'), bot = b.getAttribute('data-bottom'), col = b.getAttribute('data-colour');
+    if (top) { chooseClothes('top', top); return; }
+    if (bot) { chooseClothes('bottom', bot); return; }
+    if (col) { buzz(); setClothesColour(b.getAttribute('data-slot') || 'top', col); }
+  };
+  box.oninput = function (e) {   // dragging in the colour picker: repaint once it settles
+    var i = e.target; if (!i || i.type !== 'color') return;
+    var v = i.value, slot = i.getAttribute('data-slot') || 'top';
+    clearTimeout(t); t = setTimeout(function () { setClothesColour(slot, v); }, 120);
+  };
+  box.onchange = function (e) {
+    var i = e.target; if (!i || i.type !== 'color') return;
+    clearTimeout(t); setClothesColour(i.getAttribute('data-slot') || 'top', i.value);
+  };
+}
 function toneRow() {
   return '<div class="label" style="margin:2px 0 0">Your character</div>' +
     '<div class="char-row" id="bodyRow">' + BODIES.map(function (b) {
@@ -825,10 +929,12 @@ function refreshHairRow() {   // the hairstyle list depends on the body, so redr
   };
 }
 function applyTone() {
-  return Promise.all([Store.get('skinTone'), Store.get('charBody'), Store.get('sex'), Store.get('charHair'), Store.get('charHairColor')]).then(function (v) {
-    var before = Lifter.tone() + Lifter.body() + Lifter.hair() + Lifter.hairColor();
+  return Promise.all([Store.get('skinTone'), Store.get('charBody'), Store.get('sex'), Store.get('charHair'), Store.get('charHairColor'),
+    Store.get('charTop'), Store.get('charTopColor'), Store.get('charBottom'), Store.get('charBottomColor')]).then(function (v) {
+    var before = Lifter.tone() + Lifter.body() + Lifter.hair() + Lifter.hairColor() + Lifter.top().id + Lifter.bottom().id;
     Lifter.setSex(v[2]); Lifter.setBody(v[1]); Lifter.setHair(v[3]); Lifter.setHairColor(v[4]);
-    if (Lifter.setTone(v[0]) + Lifter.body() + Lifter.hair() + Lifter.hairColor() !== before && prog) renderLifter();
+    Lifter.setTop(v[5], v[6]); Lifter.setBottom(v[7], v[8]);   // unknown ids / colours fall back inside Lifter
+    if (Lifter.setTone(v[0]) + Lifter.body() + Lifter.hair() + Lifter.hairColor() + Lifter.top().id + Lifter.bottom().id !== before && prog) renderLifter();
   }).catch(function () {});
 }
 /* ---------- profile: physiology and goals. Benchmarks are estimates, not prescriptions. */
@@ -1009,6 +1115,7 @@ var HELP_TOPICS = [
     '<li><b>Goal</b> adds a matching routine (Muscle &amp; tone adds Glutes &amp; core; Core &amp; mobility adds Core &amp; mobility). It never removes your own routines.</li>' +
     '<li><b>Cycle (optional)</b> appears only if you chose Female. It is a collapsible section, stays on your phone and is only in a backup if you tick the box.</li>' +
     '<li><b>Phone alert when rest ends</b> (Android app only): the rest timer shows on your lock screen and buzzes when it is over. Choose <b>Off with watch</b> if your watch already does it.</li>' +
+    '<li><b>Clothes:</b> pick a top and bottoms under your character, then their colour. Some arrive as you level up, two sets come with achievements, and whatever you are wearing stays.</li>' +
     '<li><b>Scene behind your character:</b> a picture behind the cartoon on Home, your profile and shared workout pictures. Each scene says what unlocks it; the one you are wearing stays even if you later take a break.</li></ul>'],
   ['Privacy',
     '<ul><li>No analytics and no ads. Workouts, photos and settings stay on your device.</li>' +
@@ -2742,7 +2849,7 @@ function settingsSheet() {
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">Settings & backup</h2>' +
     '<p class="sub" style="margin-bottom:12px">' + (IS_PUBLIC ? 'All data stays on this phone. Back up before changing device.' : 'Your data lives on your private server. Download a copy anytime.') + '</p>' +
     '<button class="finish" id="setHelp" style="margin:0 0 10px">\u2753 How to use the app</button>' +
-    toneRow() + bgRow() + charRow() + themeRow() + colorRow() +
+    toneRow() + clothesBlock() + bgRow() + charRow() + themeRow() + colorRow() +
     choiceRow('weekcard', 'This week card on Home', SHOW_HIDE, null) +
     choiceRow('focuscard', 'Focus card on Home', SHOW_HIDE, null) +
     (IS_PUBLIC ? choiceRow('sex', 'How should we calibrate estimates?', SEXES, null) +
@@ -2764,7 +2871,7 @@ function settingsSheet() {
     '<p class="sub" style="margin:14px 0 0;font-size:12.5px">Backups contain health data — store the file securely.</p>' +
     (IS_PUBLIC ? '<p class="sub" id="setAbout" style="margin:10px 0 0;font-size:13px"><a href="https://teo2301.github.io/gym-companion/download.html" target="_blank" rel="noopener" style="color:var(--accent-text)">About, what\u2019s new &amp; download</a>' +
       ' \u00b7 <a href="https://teo2301.github.io/gym-companion/privacy.html" target="_blank" rel="noopener" style="color:var(--accent-text)">Privacy</a></p>' : ''));
-  wireToneRow(); wireBgRow(); wireCharRow(); wireThemeRow(); wireColorRow(); wireCycleRow();
+  wireToneRow(); wireClothes(); wireBgRow(); wireCharRow(); wireThemeRow(); wireColorRow(); wireCycleRow();
   ['weekcard', 'focuscard'].forEach(function (kind) {
     var box = {value: null};
     Store.get(kind).then(function (v) { markChoice(kind, v === 'hide' ? 'hide' : 'show'); });

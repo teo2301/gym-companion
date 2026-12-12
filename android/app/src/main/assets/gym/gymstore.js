@@ -6,12 +6,14 @@
 'use strict';
 
 var DB_NAME = 'gym-companion';
-var KEYS = ['bodyweight', 'lastLv', 'lastBackupAt', 'onboarded', 'seedBests', 'routines', 'notes', 'custom', 'snapshot', 'skinTone', 'charBody', 'charHair', 'charHairColor', 'charBg', 'socialToken', 'socialMe', 'bwLog', 'bodyLog', 'userName', 'namePrompted', 'deletedWorkouts', 'sex', 'goal', 'height', 'favLift', 'shareBody', 'recoveryKey', 'seenAchievements', 'injuries', 'liftGoals', 'soloChallenges', 'workoutRatings'];
+var KEYS = ['bodyweight', 'lastLv', 'lastBackupAt', 'onboarded', 'seedBests', 'routines', 'notes', 'custom', 'snapshot', 'skinTone', 'charBody', 'charHair', 'charHairColor', 'charTop', 'charTopColor', 'charBottom', 'charBottomColor', 'charBg', 'socialToken', 'socialMe', 'bwLog', 'bodyLog', 'userName', 'namePrompted', 'deletedWorkouts', 'sex', 'goal', 'height', 'favLift', 'shareBody', 'recoveryKey', 'seenAchievements', 'injuries', 'liftGoals', 'soloChallenges', 'workoutRatings'];
 var LS_KEYS = {
   bodyweight: 'gymBodyweight', lastLv: 'gymLv', lastBackupAt: 'gymLastBackupAt',
   onboarded: 'gymOnboarded', seedBests: 'gymSeedBests', routines: 'gymRoutines',
   notes: 'gymNotes', custom: 'gymCustom', snapshot: 'gymSnapshot', lastBackupNudge: 'gymBackupNudge',
-  skinTone: 'gymSkinTone', charBody: 'gymCharBody', charHair: 'gymCharHair', charHairColor: 'gymCharHairColor', charBg: 'gymCharBg', socialToken: 'gymSocialToken', socialMe: 'gymSocialMe', bwLog: 'gymBwLog',
+  skinTone: 'gymSkinTone', charBody: 'gymCharBody', charHair: 'gymCharHair', charHairColor: 'gymCharHairColor', charBg: 'gymCharBg',
+  charTop: 'gymCharTop', charTopColor: 'gymCharTopColor', charBottom: 'gymCharBottom', charBottomColor: 'gymCharBottomColor',
+  socialToken: 'gymSocialToken', socialMe: 'gymSocialMe', bwLog: 'gymBwLog',
   userName: 'gymUserName', namePrompted: 'gymNamePrompted', deletedWorkouts: 'gymDeletedWorkouts',
   sex: 'gymSex', goal: 'gymGoal', cycle: 'gymCycle', height: 'gymHeight', favLift: 'gymFavLift', shareBody: 'gymShareBody',
   recoveryKey: 'gymRecoveryKey', injuries: 'gymInjuries', bodyLog: 'gymBodyLog',
@@ -27,6 +29,19 @@ function core() { return global.GymCore; }
 function num(x, d) { var v = parseFloat(x); return isFinite(v) ? v : (d || 0); }
 function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
 function asArray(v) { return Array.isArray(v) ? v : []; }
+/* Clothes (phase S): a restored top / bottom id and colour are checked here too, because a backup can
+ * come from another device, an older build or a hand-edited file. Lifter owns the item lists; without
+ * it (a bare store in a unit test) the values are kept as they are. An unknown id or a colour that is
+ * not #rrggbb is dropped, so the character simply wears the gym kit / the item's own default. */
+function wearPick(slot, id, colour) {
+  var L = global.Lifter;
+  if (!L || !L.tops) return {id: id || null, colour: colour || null};
+  if (!id) return {id: null, colour: null};
+  var list = slot === 'top' ? L.tops() : L.bottoms(), known = false, i;
+  for (i = 0; i < list.length; i++) if (list[i].id === id) known = true;
+  if (!known) return {id: null, colour: null};
+  return {id: id, colour: typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour) ? colour.toLowerCase() : null};
+}
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function lsGet(k) {
   try { var v = global.localStorage.getItem(k); return decode(v); } catch (e) { return null; }
@@ -699,6 +714,11 @@ function makePublic(c) {
         next.lastLv = pick('lastLv', 0);
         next.skinTone = pick('skinTone', null);
         next.charBody = pick('charBody', null); next.charHair = pick('charHair', null); next.charHairColor = pick('charHairColor', null);
+        // phase S: the clothes, checked against Lifter's item lists (ids / colours)
+        var wt = wearPick('top', pick('charTop', null), pick('charTopColor', null));
+        next.charTop = wt.id; next.charTopColor = wt.colour;
+        var wb = wearPick('bottom', pick('charBottom', null), pick('charBottomColor', null));
+        next.charBottom = wb.id; next.charBottomColor = wb.colour;
         next.charBg = pick('charBg', null);       // phase Q: the scene behind the character
         next.socialToken = pick('socialToken', null); next.socialMe = pick('socialMe', null);   // friends login
         next.bwLog = asArray(pick('bwLog', []));
@@ -751,6 +771,11 @@ function makePublic(c) {
         var cb = pick('charBody', null); if (cb) next.charBody = cb;
         var ch = pick('charHair', null); if (ch) next.charHair = ch;
         var hcol = pick('charHairColor', null); if (hcol) next.charHairColor = hcol;
+        // phase S: merge only sets clothes the backup names and the character can wear
+        var wt = wearPick('top', pick('charTop', null), pick('charTopColor', null));
+        if (wt.id) { next.charTop = wt.id; if (wt.colour) next.charTopColor = wt.colour; }
+        var wb = wearPick('bottom', pick('charBottom', null), pick('charBottomColor', null));
+        if (wb.id) { next.charBottom = wb.id; if (wb.colour) next.charBottomColor = wb.colour; }
         var cbg = pick('charBg', null); if (cbg) next.charBg = cbg;              // phase Q: this phone's scene wins
         var bwm = {}; asArray(v[8]).concat(asArray(pick('bwLog', []))).forEach(function (x) { if (x && x.date) bwm[x.date] = x; });
         next.bwLog = Object.keys(bwm).sort().map(function (d) { return bwm[d]; });   // merge weigh-ins by day

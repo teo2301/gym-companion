@@ -771,6 +771,14 @@ button.trwtile:active{-webkit-transform:scale(.985);transform:scale(.985);border
   .bgs button{-webkit-transition:none;transition:none}
   .bgs button:active{transform:none}}
 
+/* Clothes (phase S): a Top row and a Bottoms row of chips under Skin tone, each with one colour row
+   for the item selected. The chips are smaller than the other option rows so eight items stay a calm
+   three or four per line; the colours themselves reuse the hair-colour swatches (.tones.hc). A locked
+   item keeps the shared .lock dimming and says what it needs in its title. */
+.char-row.clothes{margin:6px 0 8px}
+.char-row.clothes button{flex:1 1 28%;min-width:0;padding:10px 8px;overflow-wrap:anywhere}
+.tones.hc.gc{margin:4px 0 12px}
+
 /* Workout history search (phase V): one box over the workout history. It sits at the top of the
    "All workouts" sheet and of the calendar's Table view; the match line and the count line are quiet
    text, the results keep the existing row cards. */

@@ -3,6 +3,18 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.40 — 12 Dec 2026: clothes for your character
+
+- **Clothes.** In *Settings → Your character*, pick a **top** and **bottoms** for your lifter, each in its own colour:
+  eight presets (black, charcoal, grey marl, navy, olive, burgundy, sand, white) or any colour from the picker.
+  The **hoodie** (sleeves pushed up; cropped on the female figures) and **joggers** are free for everyone, at
+  every level and body type. The original gym kit is still there.
+- **More to unlock.** A varsity jacket, cargo pants, tech top and pants, stringer and bomber arrive with levels 5
+  to 40, and two full sets (camo, gold trim) come with achievements. They show as *Coming soon* until their art
+  is ready. Anything you are wearing stays yours.
+- Your outfit is kept in backups and restores, and the watch shows your character in it too.
+- Install over the existing app; your data is kept. The watch app is unchanged.
+
 ## 1.39 — 12 Dec 2026: remove character photos too
 
 - **Remove** now shows on every photo in *Me → Progress photos*, including character photos (from Settings →

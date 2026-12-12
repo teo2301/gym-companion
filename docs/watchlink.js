@@ -84,15 +84,20 @@ function publishPlan(s) {
   });
 }
 
-/* The character's five level pictures, re-sent only when body / hairstyle / hair colour / skin tone change. The saved choices are
-   read here (not taken from the page) so the invisible background page sends the right character too. */
+/* The character's five level pictures, re-sent only when body / hairstyle / hair colour / skin tone / clothes change. The saved
+   choices are read here (not taken from the page) so the invisible background page sends the right character too. */
 var AVATAR_PX = 200, AVATAR_KEY = 'gymWatchAvatar';
 function publishAvatar(s) {
   var L = g.Lifter;
   if (!N.publishAvatar || !L || !L.watchImages || !s.get) return Promise.resolve();
-  return Promise.all([s.get('skinTone'), s.get('charBody'), s.get('sex'), s.get('charHair'), s.get('charHairColor')]).then(function (v) {
+  return Promise.all([s.get('skinTone'), s.get('charBody'), s.get('sex'), s.get('charHair'), s.get('charHairColor'),
+    s.get('charTop'), s.get('charTopColor'), s.get('charBottom'), s.get('charBottomColor')]).then(function (v) {
     L.setSex(v[2]); L.setBody(v[1]); L.setHair(v[3]); L.setTone(v[0]); if (L.setHairColor) L.setHairColor(v[4]);
-    var key = L.body() + '|' + L.hair() + '|' + L.tone() + '|' + (L.hairColor ? L.hairColor() || '' : '') + '|' + AVATAR_PX;
+    if (L.setTop) L.setTop(v[5], v[6]);
+    if (L.setBottom) L.setBottom(v[7], v[8]);
+    var key = L.body() + '|' + L.hair() + '|' + L.tone() + '|' + (L.hairColor ? L.hairColor() || '' : '') + '|' +
+      (L.top ? L.top().id + '.' + (L.top().colour || '') : '') + '|' + (L.bottom ? L.bottom().id + '.' + (L.bottom().colour || '') : '') +
+      '|' + AVATAR_PX;
     var saved = null; try { saved = g.localStorage.getItem(AVATAR_KEY); } catch (e) {}
     if (key === lastAvatar || key === saved) { lastAvatar = key; return; }
     return L.watchImages(AVATAR_PX).then(function (a) {

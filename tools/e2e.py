@@ -98,8 +98,19 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     browser = getattr(pw, engine).launch()
     ctx = browser.new_context(**pw.devices[device], accept_downloads=True, service_workers="allow")
     page = ctx.new_page()
+
+    def console_error(m):
+        if m.type != "error" or m.text.startswith("INFO:"):   # MediaPipe logs INFO via console.error
+            return
+        # A clothes layer that has not been cut yet is requested once and skipped (phase S). Browsers
+        # log any 404 themselves, before the app sees it, so those one-off lines are expected; every
+        # other console error still fails the run.
+        url = (m.location or {}).get("url", "")
+        if re.search(r"/lifter/[mf]\d\.(top|bot)-[a-z]+\.webp$", url) and "Failed to load resource" in m.text:
+            return
+        problems.append(f"console: {m.text}")
     page.on("pageerror", lambda e: problems.append(f"pageerror: {e}"))
-    page.on("console", lambda m: m.type == "error" and not m.text.startswith("INFO:") and problems.append(f"console: {m.text}"))   # MediaPipe logs INFO via console.error
+    page.on("console", console_error)
     tag = engine
     page.goto(url)
 
@@ -1658,6 +1669,80 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.locator("#home").screenshot(path=SHOTS / f"{tag}-27e-scene-home-412.png")
     page.evaluate("applyTheme('volt')")
     page.set_viewport_size(big); page.wait_for_timeout(200)
+
+    # Clothes (phase S): a Top and a Bottoms row under the character in Settings. Picking saves the
+    # choice, redraws Home at once, travels in a backup, and a locked item never takes the choice.
+    tap(page, "#tabMe"); page.wait_for_timeout(500)
+    tap(page, "#settingsBtn")
+    page.wait_for_selector("#topRow", timeout=5000)
+    # Draw a level that has layer art cut (level 3 today), so the check sees the pixels themselves
+    # change, not just the cache key. Throwaway browser data; the real level comes back after.
+    real_look = page.evaluate("[prog.overall.score, prog.overall.lv]")
+    page.evaluate("prog.overall.score = 2.4; prog.overall.lv = 13; renderLifter()"); page.wait_for_timeout(1500)
+    before_fig = page.evaluate("(document.querySelector('#lifterFig image') || {getAttribute: function () { return ''; }}).getAttribute('href')")
+    if page.locator("#topRow button").count() != 8 or page.locator("#bottomRow button").count() != 6:
+        problems.append(f"the clothes rows should list 8 tops and 6 bottoms, got "
+                        f"{page.locator('#topRow button').count()} / {page.locator('#bottomRow button').count()}")
+    if not page.locator('#topRow button[data-top="bomber"].lock').count():
+        problems.append("the bomber (level 40) should show as locked on a new account")
+    if "Reach level 40" not in (page.get_attribute('#topRow button[data-top="bomber"]', "title") or ""):
+        problems.append("a locked top should say what unlocks it")
+    if page.locator("#topColourRow, #bottomColourRow").count():
+        problems.append("the gym kit should have no colour row")
+    page.locator('#topRow button[data-top="hoodie"]').click(); page.wait_for_timeout(300)
+    if page.locator("#topColourRow [data-colour]").count() != 8:
+        problems.append(f"the hoodie (a free colour) should offer the eight colours, got "
+                        f"{page.locator('#topColourRow [data-colour]').count()}")
+    page.locator('#topColourRow [data-colour="#1d2a44"]').click(); page.wait_for_timeout(300)
+    page.locator('#bottomRow button[data-bottom="joggers"]').click(); page.wait_for_timeout(300)
+    if page.evaluate("Store.get('charTop')") != "hoodie" or page.evaluate("Store.get('charTopColor')") != "#1d2a44":
+        problems.append(f"the hoodie in navy should be stored, got "
+                        f"{page.evaluate('Store.get(\"charTop\")')} / {page.evaluate('Store.get(\"charTopColor\")')}")
+    if page.evaluate("Store.get('charBottom')") != "joggers" or page.evaluate("Store.get('charBottomColor')") != "#3a3d44":
+        problems.append("the joggers should be stored in their default charcoal")
+    if page.evaluate("Lifter.top().id + Lifter.top().colour") != "hoodie#1d2a44":
+        problems.append("the lifter should be wearing the picked top")
+    page.locator("#clothesBox").scroll_into_view_if_needed(); page.wait_for_timeout(250)
+    page.locator("#clothesBox").screenshot(path=SHOTS / f"{tag}-28-clothes-picker.png")
+    page.locator('#topRow button[data-top="bomber"]').click(); page.wait_for_timeout(400)
+    if page.evaluate("Store.get('charTop')") != "hoodie":
+        problems.append("tapping a locked top must not change the choice")
+    if "Reach level 40" not in page.inner_text("#toast"):
+        problems.append(f"a locked top should say what it needs: {page.inner_text('#toast')!r}")
+    # an unlocked item whose art is not cut yet is "Coming soon": dimmed, and tapping it changes nothing
+    if "Coming soon" not in (page.get_attribute('#topRow button[data-top="varsity"]', "title") or ""):
+        problems.append("an unlocked top without art should say Coming soon")
+    page.locator('#topRow button[data-top="varsity"]').click(); page.wait_for_timeout(400)
+    if page.evaluate("Store.get('charTop')") != "hoodie" or "Coming soon" not in page.inner_text("#toast"):
+        problems.append("tapping a Coming soon top must not change the choice")
+    page.evaluate("closeSheet()"); page.wait_for_timeout(400)
+    page.evaluate("show('home')"); page.wait_for_timeout(300)
+    try:
+        page.wait_for_function("""(function () {
+          var h = (document.querySelector('#lifterFig image') || {getAttribute: function () { return ''; }}).getAttribute('href') || '';
+          return h.indexOf('data:') === 0 && h !== %s;
+        })()""" % json.dumps(before_fig), timeout=8000)
+    except Exception:
+        problems.append("wearing clothes should redraw the Home character")
+    page.wait_for_timeout(400)
+    page.locator("#home .lcard").screenshot(path=SHOTS / f"{tag}-28b-clothes-home.png")
+    clothes_bk = page.evaluate("Store.backupData()")
+    if (clothes_bk.get("settings") or {}).get("charTop") != "hoodie" or \
+            (clothes_bk.get("settings") or {}).get("charTopColor") != "#1d2a44":
+        problems.append("a backup should carry the chosen clothes")
+    # ... and it comes back on merge; an unknown id in an old file is dropped, not worn
+    page.evaluate("Store.set('charTop', '').then(function () { return Store.set('charTopColor', ''); })")
+    page.evaluate("Store.restore(%s, 'merge')" % json.dumps(clothes_bk)); page.wait_for_timeout(400)
+    if page.evaluate("Store.get('charTop')") != "hoodie" or page.evaluate("Store.get('charTopColor')") != "#1d2a44":
+        problems.append("restoring a backup should bring the clothes back")
+    junk = json.loads(json.dumps(clothes_bk))
+    junk.setdefault("settings", {})["charTop"] = "nonsense"
+    junk["settings"]["charTopColor"] = "red"
+    page.evaluate("Store.restore(%s, 'merge')" % json.dumps(junk)); page.wait_for_timeout(400)
+    if page.evaluate("Store.get('charTop')") == "nonsense":
+        problems.append("an unknown top in a backup should be ignored")
+    page.evaluate("prog.overall.score = %s; prog.overall.lv = %s; renderLifter()" % (json.dumps(real_look[0]), json.dumps(real_look[1])))
+    page.wait_for_timeout(600)   # back to the real level
 
     # Effort trend per lift (phase U): a weight rated easier than it felt 4+ weeks earlier is one quiet
     # "Feels easier" card on the exercise sheet (no new chart). Seeded last, so the two extra throwaway

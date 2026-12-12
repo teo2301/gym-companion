@@ -3,7 +3,7 @@
  * Strategy: serve from cache, refresh in the background; a new CACHE name drops old copies.
  * Bump CACHE whenever any shipped file changes (tools/build.sh does this from a content hash).
  */
-var CACHE = 'gym-public-571a5755ab10';
+var CACHE = 'gym-public-728ba876798e';
 var SHELL = ['./', 'index.html', 'config.js', 'body.js', 'character.js', 'gymcore.js', 'gymcache.js', 'gymstore.js',
   'backup.js', 'pwa.js', 'photo.js', 'social.js', 'challenges.js', 'charts.js', 'bodymeas.js', 'ratings.js', 'progress.js', 'photocmp.js', 'wrap.js', 'focus.js', 'injury.js', 'achieve.js', 'bg.js', 'cardio.js', 'watchlink.js', 'restalarm.js', 'nextplan.js', 'evaluate.js', 'goals.js', 'solo.js', 'trophy.js', 'story.js', 'sharecard.js', 'nav.js', 'fonts/inter-var.woff2', 'design.css', 'exercises.json',
   'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'revamp.css'].concat(
@@ -31,6 +31,8 @@ var SHELL = ['./', 'index.html', 'config.js', 'body.js', 'character.js', 'gymcor
   ]);
 // Hair colour masks: one next to every sprite (lifter/<stem>.hair.png).
 SHELL = SHELL.concat(SHELL.filter(function (f) { return /^lifter\/.*\.webp$/.test(f); }).map(function (f) { return f.replace(/\.webp$/, '.hair.png'); }));
+// Clothes layers (phase S) are deliberately not precached: they are few and small, so each one is
+// fetched the first time it is worn and the fetch handler below keeps it from then on.
 
 self.addEventListener('install', function (e) {
   // cache: 'reload' skips the browser's HTTP cache (GitHub Pages sets max-age=600), so a new version
