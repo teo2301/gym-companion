@@ -1,4 +1,4 @@
-/* Gym Companion — Progress photo compare (phase J).
+/* Sollevo — Progress photo compare (phase J).
  *
  * The Progress "Your evolution" card compares any two saved photos on the phone: character photos
  * (GymPhoto.data().photos) or progress photos (data().progress), as a before/after slider or side by side.

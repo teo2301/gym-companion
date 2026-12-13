@@ -1,4 +1,4 @@
-/* Gym Companion lifter avatar: illustrated male / female lifter, one sprite per level.
+/* Sollevo lifter avatar: illustrated male / female lifter, one sprite per level.
    Lifter.svg(score, opts) -> SVG markup. score = overall strength score (0..5). Level = tier + 1:
    Beginner 0-1 -> 1, Novice 1-2 -> 2, Intermediate 2-3 -> 3, Advanced 3-4 -> 4, Elite 4-5 -> 5;
    untrained (score < 0) shows level 1. Sprites live in lifter/{m,f}{1..5}.webp; each has a

@@ -1,4 +1,4 @@
-/* Gym Companion — encrypted cloud backup UI.
+/* Sollevo — encrypted cloud backup UI.
  *
  * Opt-in copy of the same JSON backup the app can export to a file, encrypted on this device
  * (GymCrypto: AES-GCM + PBKDF2) before it is uploaded to the friends account. The server only

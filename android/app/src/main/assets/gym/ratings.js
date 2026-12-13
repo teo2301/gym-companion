@@ -1,4 +1,4 @@
-/* Gym Companion "Session rating" (phase R): 1-5 stars for how a workout felt, plus the note.
+/* Sollevo "Session rating" (phase R): 1-5 stars for how a workout felt, plus the note.
  *
  * Ratings are one small map {<start_time>: 1-5} under the "workoutRatings" store key. They are
  * device-local: never in the Hevy CSV, never in the friends snapshot. An edited workout keeps its

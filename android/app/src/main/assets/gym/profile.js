@@ -1,4 +1,4 @@
-/* Gym Companion profiles (1.19): your own profile screen and the pieces friends' profiles share.
+/* Sollevo profiles (1.19): your own profile screen and the pieces friends' profiles share.
  *
  * GymProfile.open()             own profile screen (#me): training calendar (tap a day to see it, add a workout on
  *                               any past day, edit / delete that day's workouts), progress photos timeline (each photo

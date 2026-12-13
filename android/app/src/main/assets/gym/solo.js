@@ -1,4 +1,4 @@
-/* Gym Companion — solo challenges (phase P).
+/* Sollevo — solo challenges (phase P).
  *
  * One stored list, `soloChallenges`: challenges you set for yourself.
  *   {id, kind: 'reps'|'workouts'|'sets'|'volume', ex?, muscle?, target, from, to}

@@ -1,4 +1,4 @@
-/* Gym Companion — bottom tabs / tablet rail + feature search (nav phase).
+/* Sollevo — bottom tabs / tablet rail + feature search (nav phase).
  *
  * One nav for every screen: Home · Progress · (Start) · Friends · Me. Under 600 px it is a frosted
  * bottom bar with the Start button raised in the middle; from 600 px it is the same component as a

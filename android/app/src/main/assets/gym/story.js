@@ -1,4 +1,4 @@
-/* Gym Companion year story cards (phase O): the Year tab of the wrap-up can open your year as a
+/* Sollevo year story cards (phase O): the Year tab of the wrap-up can open your year as a
  * full-screen deck you swipe through and share, one card at a time.
  *
  * Every number comes from the wrap the screen already loaded: GymCore.wrap({kind:'year'}) through

@@ -1,4 +1,4 @@
-/* Gym Companion "Next time" (phase N): the coach's plan for each lift, on the workout-done screen.
+/* Sollevo "Next time" (phase N): the coach's plan for each lift, on the workout-done screen.
  *
  * It only reads the engine's decision: GymCore.plannedNext() runs the same target() rule book that
  * plans a session (and feeds the wrap-up's "Ready to go up"), so nothing is recomputed here. One row

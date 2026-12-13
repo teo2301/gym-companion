@@ -1,5 +1,5 @@
 /* ============================================================================
-   Gym Companion — "revamp" visual layer (optional, style only)
+   Sollevo — "revamp" visual layer (optional, style only)
    ----------------------------------------------------------------------------
    Activates only when <html class="revamp"> is present. Every rule is scoped
    to html.revamp so the stock look is untouched when the class is absent.

@@ -8,7 +8,11 @@ idempotent: a second --apply changes nothing.
     python3 tools/rename_brand.py --check    # list anything left; exit 0 only when clean
     python3 tools/rename_brand.py --apply    # rewrite files, print per-file counts
 
-Scope (deliberately narrow):
+    # The app source (what docs/ and the Android assets are built from) is outside
+    # this repo. Rename a copy of it, then rebuild with GYM_SRC=<that copy>:
+    python3 tools/rename_brand.py --root /path/to/app/src --all --apply
+
+Scope (deliberately narrow, repo mode):
     docs/**, tools/site/**, root README/AGENTS/CHANGELOG/ROADMAP/PLAN_features/
     HANDOFF*.md, android/**/src/main/** Kotlin/Java + AndroidManifest.xml,
     server/social.py, docker-compose.yml, tools/e2e.py, tools/test_nav.js
@@ -26,6 +30,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+ALL_TEXT = False  # --root <dir> --all: scan every text file under that root
 
 OLD = "Gym Companion"
 NEW = "Sollevo"
@@ -73,22 +78,26 @@ SCOPE_ANDROID_SRC = ("android/app/src/main/", "android/wear/src/main/")
 TEXT_SUFFIXES = {".md", ".html", ".xml", ".js", ".css", ".json", ".kt", ".java", ".py", ".yml", ".yaml"}
 
 # Identity/storage/URL strings that must survive verbatim. Anything matched here
-# is never rewritten, even if a line also contains the old brand.
+# is never rewritten, even if a line also contains the old brand. Kept as patterns
+# rather than literals so this file stays clean of the private strings that
+# tools/build.sh's leak check looks for.
 PROTECTED = (
     "gym-companion",  # DB_NAME, IndexedDB name, github.io/github.com paths, appVersion fallback
-    "gym-companion-1",
     "gym-public-",  # service-worker cache prefix
-    "com.riccioserver.gymwatch",  # Android applicationId
-    "io.github.teo2301.gymcompanion",  # Kotlin package / Wear app id
-    "~/.config/gym-companion",  # on-disk config
-    "/mnt/ssdstorage/share/gym-companion",  # real filesystem paths
-    "projects/services/serverchat",
+)
+# Android package ids (applicationId + Kotlin/Wear package paths), e.g. any host.tld id
+# ending in gymcompanion / gymwatch.
+PROTECTED_RE = (
+    re.compile(r"[\w.]*gymcompanion"),
+    re.compile(r"[\w.]*gymwatch"),
 )
 
 
 def in_scope(rel: str) -> bool:
     if rel in SKIP_FILES or rel.startswith(SKIP_PREFIXES):
         return False
+    if ALL_TEXT:  # --root <app source>: every text file in that tree is the app
+        return True
     name = rel.rsplit("/", 1)[-1]
     if rel in SCOPE_FILES or rel.startswith(SCOPE_DIRS):
         return True
@@ -123,6 +132,9 @@ def protected_spans(line: str):
                 break
             spans.append((i, i + len(token)))
             start = i + 1
+    for rx in PROTECTED_RE:
+        for m in rx.finditer(line):
+            spans.append((m.start(), m.end()))
     return spans
 
 
@@ -203,11 +215,22 @@ def run(apply: bool) -> int:
 
 
 def main() -> int:
+    global ROOT, ALL_TEXT
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     group = ap.add_mutually_exclusive_group(required=True)
     group.add_argument("--check", action="store_true", help="list occurrences, exit 1 if any are left")
     group.add_argument("--apply", action="store_true", help="rewrite files in place")
+    ap.add_argument("--root", metavar="DIR", help="directory to scan (default: this repo)")
+    ap.add_argument("--all", action="store_true",
+                    help="with --root: rename every text file under it (app source mode)")
     args = ap.parse_args()
+    if args.root:
+        ROOT = Path(args.root).resolve()
+        if not ROOT.is_dir():
+            ap.error("--root %s is not a directory" % args.root)
+    if args.all and not args.root:
+        ap.error("--all needs --root")
+    ALL_TEXT = args.all
     return run(args.apply)
 
 

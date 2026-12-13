@@ -1,4 +1,4 @@
-/* Gym Companion - shared data/engine layer (plain ES5, no dependencies).
+/* Sollevo - shared data/engine layer (plain ES5, no dependencies).
  * Port of gym_progress.py / gym_api.py / gym_muscles.py + coaching.py standards.
  * Works on a phone with no server: all inputs are plain objects/arrays.
  */
@@ -2368,7 +2368,7 @@ function csvRows(session) {
         .map(function (w) { return {d: e.warmup[w], kind: 'warmup'}; });
       k = 0;
       warm.concat(d.map(function (x) { return {d: x, kind: setTag(x.set_type)}; })).forEach(function (row) {
-        var out = {title: title, start_time: s0, end_time: s1, description: 'Gym Companion',
+        var out = {title: title, start_time: s0, end_time: s1, description: 'Sollevo',
           exercise_title: e.name, superset_id: gids[ssOf(e)] || '', exercise_notes: '', set_index: k++, set_type: row.kind,
           weight_kg: fmtKg(row.d.w), reps: num(row.d.r), distance_km: '', duration_seconds: '',
           rpe: row.kind !== 'warmup' && row.d.rpe != null && row.d.rpe !== '' ? fmtG(row.d.rpe) : ''};
@@ -2389,7 +2389,7 @@ function csvRows(session) {
       var name = names[i]; k = 0;
       asArray(session.exercises[name]).forEach(function (x) {
         var hold = isTimedSet(x);
-        rows.push({title: title, start_time: s0, end_time: s1, description: 'Gym Companion',
+        rows.push({title: title, start_time: s0, end_time: s1, description: 'Sollevo',
           exercise_title: name, superset_id: gids[supersetLetter(sup[name])] || '', exercise_notes: '', set_index: k++,
           set_type: setTag(x.set_type),
           weight_kg: hold ? '' : fmtKg(setW(x)), reps: hold ? '' : setR(x), distance_km: '',

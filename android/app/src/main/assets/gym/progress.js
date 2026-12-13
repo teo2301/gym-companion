@@ -1,4 +1,4 @@
-/* Gym Companion "Progress": charts and records for everything you've logged.
+/* Sollevo "Progress": charts and records for everything you've logged.
  * Data: Store.stats() (workouts, per-exercise records, PR events, bodyweight) + Store.progress() (level and
  * per-muscle sets per week, strength per muscle) + Store.history(name) for one exercise.
  * One period filter (top row) scopes every card. Charts come from charts.js; each card can show a table.

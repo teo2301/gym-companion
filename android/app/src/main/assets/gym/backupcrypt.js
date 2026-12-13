@@ -1,4 +1,4 @@
-/* Gym Companion — encrypted cloud backup.
+/* Sollevo — encrypted cloud backup.
  *
  * The app exports the same JSON backup it already writes to a file, then encrypts it here
  * (AES-GCM 256, key derived with PBKDF2-SHA-256) before uploading. The friends server only ever
@@ -52,7 +52,7 @@ function decrypt(envelope, passphrase) {
   var s = subtle();
   if (!s) return Promise.reject(new Error('This browser cannot open backups'));
   if (!envelope || envelope.v !== VERSION || !envelope.salt || !envelope.iv || !envelope.ct) {
-    return Promise.reject(new Error('Not a Gym Companion backup'));
+    return Promise.reject(new Error('Not a Sollevo backup'));
   }
   return derive(passphrase, unb64(envelope.salt), envelope.iter || ITER).then(function (key) {
     return s.decrypt({ name: 'AES-GCM', iv: unb64(envelope.iv) }, key, unb64(envelope.ct));
