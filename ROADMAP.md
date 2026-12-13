@@ -1,4 +1,4 @@
-# Gym Companion roadmap: Progress & charts (continuing after v1.6)
+# Sollevo roadmap: Progress & charts (continuing after v1.6)
 
 Goal: the best free progress tracking of any gym app. Each item ships on its own: built, tested
 (parity + e2e), released, installed. Tick the box when it is live. Work top to bottom.

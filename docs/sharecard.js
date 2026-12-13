@@ -165,7 +165,7 @@ function draw(canvas, card, opts) {
     // top line + footer outside the card
     var top = story ? 100 : 78, foot = story ? H - 90 : H - 52;
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = INK; ctx.font = '700 ' + (story ? 30 : 28) + 'px ' + INTER; ctx.textAlign = 'left'; ctx.fillText('Gym Companion', 76, top);
+    ctx.fillStyle = INK; ctx.font = '700 ' + (story ? 30 : 28) + 'px ' + INTER; ctx.textAlign = 'left'; ctx.fillText('Sollevo', 76, top);
     ctx.fillStyle = DIM; ctx.font = '500 ' + (story ? 28 : 26) + 'px ' + INTER; ctx.textAlign = 'right';
     ctx.fillText(pad(d.getHours()) + ':' + pad(d.getMinutes()), W - 76, top);
     ctx.fillText(CREDIT, W - 76, foot);

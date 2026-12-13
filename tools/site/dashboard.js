@@ -1,4 +1,4 @@
-/* Gym Companion — public read-only dashboard.
+/* Sollevo — public read-only dashboard.
  *
  * A desktop-first view of the stats a person already shares with friends from the app.
  * It uses the same gym-social accounts and the same /api/users/<id> snapshot the app's
@@ -245,7 +245,7 @@ function pickTheme(id) {
 function topBar() {
   var chips = [{ id: state.me.id, name: state.me.name, avatar: state.me.avatar, me: true }]
     .concat(state.friends.map(function (f) { return { id: f.id, name: f.name, avatar: f.avatar }; }));
-  return '<div class="top"><div class="wrap"><div class="brand"><span class="dot"></span>Gym Companion <small>Dashboard</small></div>' +
+  return '<div class="top"><div class="wrap"><div class="brand"><span class="dot"></span>Sollevo <small>Dashboard</small></div>' +
     '<div class="chips">' + chips.map(function (c) {
       var pj = state.cache[c.id], lv = pj && pj.profile && pj.profile.lv;
       return '<button class="chip' + (c.id === state.who ? ' on' : '') + '" data-who="' + esc(c.id) + '">' +
@@ -257,7 +257,7 @@ function avatarImg(u, cls) {
   return '<span class="' + cls + '">' + esc(initials(u && u.name)) + '</span>';
 }
 function footer() {
-  return '<div class="foot"><b>Read-only.</b> This page shows the stats each person chose to share from the Gym Companion app (' +
+  return '<div class="foot"><b>Read-only.</b> This page shows the stats each person chose to share from the Sollevo app (' +
     'Friends → <i>Share my stats</i>). Workouts, bodyweight history, sleep and heart-rate data are never sent here. ' +
     'Turn sharing off in the app and friends see only your name and level.</div>';
 }
@@ -265,7 +265,7 @@ function footer() {
 /* ---------------------------------------------------------------- render: sign in */
 function signinView() {
   return '<div class="center"><div class="signin">' +
-    '<h1>Gym Companion <span style="color:var(--volt)">Dashboard</span></h1>' +
+    '<h1>Sollevo <span style="color:var(--volt)">Dashboard</span></h1>' +
     '<p>Your training — and your friends’ — in one place. Read-only.</p>' +
     '<label for="siEmail">Email (optional)</label>' +
     '<input class="input" id="siEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">' +

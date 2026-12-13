@@ -1,4 +1,4 @@
-# Gym Companion
+# Sollevo
 
 A free gym logger with a character that levels up as you get stronger. Log your sets, get a target for
 next time, and see your progress. No ads, no tracking, and your workouts stay on your phone.

@@ -1,4 +1,4 @@
-/* Gym Companion — on-device photo character.
+/* Sollevo — on-device photo character.
  *
  * The full-body picture stays on the phone: it is cropped into the portrait frame on the device,
  * stored in a small on-device IndexedDB (never the private server or localStorage), and only included

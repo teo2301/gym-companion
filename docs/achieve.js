@@ -1,4 +1,4 @@
-/* Gym Companion achievements + weekly quests (phase D): the one "This week" Home card, the
+/* Sollevo achievements + weekly quests (phase D): the one "This week" Home card, the
  * achievements card in My profile and the sheet behind them.
  *
  * Achievements are DERIVED, never stored. Achieve.compute(sessions, opts) recomputes them from

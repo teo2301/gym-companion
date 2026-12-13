@@ -1,4 +1,4 @@
-/* Gym Companion - backup / export / restore UI glue.
+/* Sollevo - backup / export / restore UI glue.
  * Uses GymStore's saveFile/pickFile and, when present, the page's openSheet/closeSheet/toast.
  * Plain ES5, no dependencies.
  */
@@ -105,7 +105,7 @@ function restorePreview(text) {
   try { data = JSON.parse(String(text || '')); }
   catch (e) { say('That file is not valid JSON'); return Promise.resolve(false); }
   if (!data || data.schemaVersion !== 1 || (data.sessions && !Array.isArray(data.sessions))) {
-    say('Not a valid Gym Companion backup'); return Promise.resolve(false);
+    say('Not a valid Sollevo backup'); return Promise.resolve(false);
   }
   return previewSheet(data);
 }

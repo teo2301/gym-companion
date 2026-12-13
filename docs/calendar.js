@@ -1,4 +1,4 @@
-/* Gym Companion training calendar: a month grid of the days you trained, for your own profile and friends'.
+/* Sollevo training calendar: a month grid of the days you trained, for your own profile and friends'.
  *
  * GymCal.render(box, workouts, opts)
  *   workouts: [{date: 'YYYY-MM-DD', title, minutes, volume, sets, id?, editable?}] (any order, whole history)

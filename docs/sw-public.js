@@ -1,4 +1,4 @@
-/* Gym Companion public web app: offline cache. (The private server build uses sw.js, which caches
+/* Sollevo public web app: offline cache. (The private server build uses sw.js, which caches
  * nothing on purpose.) All data lives in IndexedDB, so the app shell is all that needs caching.
  * Strategy: serve from cache, refresh in the background; a new CACHE name drops old copies.
  * Bump CACHE whenever any shipped file changes (tools/build.sh does this from a content hash).

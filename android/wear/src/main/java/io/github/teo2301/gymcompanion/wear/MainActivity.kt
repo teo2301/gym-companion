@@ -38,7 +38,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Gym Companion for the Galaxy Watch.
+ * Sollevo for the Galaxy Watch.
  *   Home      -> suggested routine + all routines (bezel scrolls)
  *   Exercise  -> big weight × reps (bezel changes the highlighted one, tap to switch), ✓ logs the
  *                set; ≡ opens the exercise list (also on the rest screen)
@@ -257,7 +257,7 @@ class MainActivity : ComponentActivity() {
         }
         weekGlance()?.let { col.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 }) }
         if (plan == null) {
-            col.addView(tv("Open Gym Companion on your phone to load your routines", 12f, C.DIM).apply { setPadding(14, 30, 14, 0); gravity = Gravity.CENTER })
+            col.addView(tv("Open Sollevo on your phone to load your routines", 12f, C.DIM).apply { setPadding(14, 30, 14, 0); gravity = Gravity.CENTER })
             col.addView(pill("Retry", C.CARD2, Color.WHITE) { Store.refreshPlan() }.apply { setPadding(40, 18, 40, 18) },
                 LinearLayout.LayoutParams(-2, -2).apply { topMargin = 20 })
             return

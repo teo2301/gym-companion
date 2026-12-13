@@ -1,4 +1,4 @@
-/* Gym Companion injury / sore flags (phase H). Facts only: nothing here diagnoses anything, and the
+/* Sollevo injury / sore flags (phase H). Facts only: nothing here diagnoses anything, and the
  * routines are never changed — a flag only changes what the app suggests next.
  *
  * Stored (Store key `injuries`): [{muscle, level: 'sore'|'injured', since, note, asked}]

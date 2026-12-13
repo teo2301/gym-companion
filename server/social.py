@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gym Companion social API: profiles, friends, and friends-only workout posts with photos.
+"""Sollevo social API: profiles, friends, and friends-only workout posts with photos.
 
 Small and self-contained (stdlib + Pillow, SQLite). For friends & family on a home server for now;
 the app only talks to this one API, so it can move to a cloud host later by changing the base URL.
@@ -904,7 +904,7 @@ class Handler(BaseHTTPRequestHandler):
             u = con.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
             code = issue_code(con, email, u["id"] if u else None, "login" if u else "signup",
                               clean_text(b.get("name"), 30) or None)
-            sent = send_mail(email, "Your Gym Companion code",
+            sent = send_mail(email, "Your Sollevo code",
                              "Your sign-in code is %s\n\nIt expires in 10 minutes. "
                              "If you didn't ask for it, you can ignore this email.\n" % code)
             if not sent and not AUTH_DEBUG:
@@ -983,7 +983,7 @@ class Handler(BaseHTTPRequestHandler):
             if other:
                 raise ApiError(409, "that email is already used by another account")
             code = issue_code(con, email, uid, "link")
-            if not send_mail(email, "Confirm your Gym Companion email",
+            if not send_mail(email, "Confirm your Sollevo email",
                              "Your confirmation code is %s\n\nIt expires in 10 minutes.\n" % code) and not AUTH_DEBUG:
                 raise ApiError(502, "couldn't send the email — try again")
             out = {"ok": True, "sent": True}

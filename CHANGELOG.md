@@ -195,7 +195,7 @@ and the GitHub release notes are written from it. Newest first. Dates are releas
   location and camera details stripped, visible only to your friends. Back to Private deletes it from
   the server. A photo timeline on each profile (newest or oldest first, date labels, tap to enlarge;
   character pictures carry a badge).
-- **Home screen header:** the Gym Companion logo and name, *Hi <your name>* (your Friends name, or asked
+- **Home screen header:** the Sollevo logo and name, *Hi <your name>* (your Friends name, or asked
   once and kept on the phone and in backups) and the live date and time. No more "Morning / Evening".
 - New download page (what's new, everything the app can do, version history), linked from Settings
   together with the privacy policy, which now explains the new sharing.

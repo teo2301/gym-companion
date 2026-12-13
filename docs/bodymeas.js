@@ -1,4 +1,4 @@
-/* Gym Companion — body measurements (phase K).
+/* Sollevo — body measurements (phase K).
  *
  * One entry a day, all fields optional, in cm: {date, waist, chest, arm, thigh, hips}. It is the
  * same pattern as the weigh-in log (bwLog), but it has its own key because the notes, charts and

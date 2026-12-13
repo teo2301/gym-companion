@@ -1,4 +1,4 @@
-/* Gym Companion — workout evaluation (phase W).
+/* Sollevo — workout evaluation (phase W).
  *
  * The calm read of a finished session, on the done screen: what went well, what can improve, which
  * lifts earned more next time and which should stay, and how today's work moved the goals the person

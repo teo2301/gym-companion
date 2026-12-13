@@ -1,4 +1,4 @@
-# Gym Companion social API (friends + workout posts). Localhost only; published under the existing
+# Sollevo social API (friends + workout posts). Localhost only; published under the existing
 # Funnel :10000 at path /gs:   tailscale funnel --bg --https=10000 --set-path=/gs http://127.0.0.1:8196
 # Start/update:  docker compose up -d --build gym-social      (from this folder)
 services:

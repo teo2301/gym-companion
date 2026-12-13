@@ -1,4 +1,4 @@
-/* Gym Companion - storage + API facade. Public mode keeps everything on the phone
+/* Sollevo - storage + API facade. Public mode keeps everything on the phone
  * (IndexedDB 'gym-companion'), private mode delegates to the server API.
  * Plain ES5 + Promises, no dependencies.
  */

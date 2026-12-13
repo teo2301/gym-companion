@@ -1,4 +1,4 @@
-/* Gym Companion charts: tiny dependency-free SVG charts for the Progress screen (works offline).
+/* Sollevo charts: tiny dependency-free SVG charts for the Progress screen (works offline).
  * Rules (dataviz guide): one y-axis per chart, one series = one colour (no legend box, the card title
  * names it), 2px lines, <=24px bars with 4px rounded data-ends from the baseline, hairline recessive
  * grid, markers r>=4 with a 2px surface ring, tooltip on tap/drag (crosshair snaps to the nearest x;

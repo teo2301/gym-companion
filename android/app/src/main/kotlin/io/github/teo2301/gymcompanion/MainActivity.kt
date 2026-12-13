@@ -321,7 +321,7 @@ class MainActivity : ComponentActivity() {
             return true
         }
 
-        /** Workout share card into the gallery (Pictures/Gym Companion). Android 10+ only (no permission needed). */
+        /** Workout share card into the gallery (Pictures/Sollevo). Android 10+ only (no permission needed). */
         @JavascriptInterface
         fun saveImage(base64: String, fileName: String): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
@@ -331,7 +331,7 @@ class MainActivity : ComponentActivity() {
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, safeFileName(fileName))
                     put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Gym Companion")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Sollevo")
                 }
                 val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
                 val out = contentResolver.openOutputStream(uri) ?: run { contentResolver.delete(uri, null, null); return false }

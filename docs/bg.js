@@ -1,4 +1,4 @@
-/* Gym Companion gym backgrounds (phase Q): a scene behind the character.
+/* Sollevo gym backgrounds (phase Q): a scene behind the character.
  *
  * Five scenes arrive with your lifter level (garage gym 5, park 10, beach 20, rooftop 30, arena 40)
  * and two come with achievements (Summit with the 12-week streak, Big stage with the Advanced tier).

@@ -1,4 +1,4 @@
-/* Gym Companion — nav phase tests (dependency-free node).
+/* Sollevo — nav phase tests (dependency-free node).
  *
  * Checks the feature registry and the search rules the sheet uses: prefix before substring, title
  * before keywords, escaped + bolded matches, the six-result cap and an empty query matching nothing.

@@ -1,4 +1,4 @@
-/* Gym Companion - web-app glue for phones without the Android shell (iPhone above all).
+/* Sollevo - web-app glue for phones without the Android shell (iPhone above all).
  *  - keeps the screen awake while a workout is open (Screen Wake Lock API; all modes)
  *  - public web build only: offline cache (sw-public.js), persistent storage request, and a one-time
  *    "Add to Home Screen" tip in iOS Safari (Home Screen apps keep their data; Safari tabs can lose it
@@ -85,7 +85,7 @@ function homeScreenTip() {
   d.id = 'a2hsTip';
   d.setAttribute('style', 'background:#20252e;color:#eef0f3;border:1px solid #2a303a;border-radius:18px;padding:14px 16px;' +
     'margin:-8px 0 18px;font:15px/1.4 system-ui,-apple-system,sans-serif');
-  d.innerHTML = '<b style="font-size:16px">Install Gym Companion</b><br>' +
+  d.innerHTML = '<b style="font-size:16px">Install Sollevo</b><br>' +
     '<span style="color:#8d94a0">Tap <b style="color:#eef0f3">Share</b> then <b style="color:#eef0f3">Add to Home Screen</b>. ' +
     'It works offline and keeps your workouts safe (Safari tabs can clear data you haven\u2019t opened for a week).</span>' +
     '<button style="display:block;margin:10px 0 0 auto;border:0;border-radius:12px;padding:8px 16px;background:var(--volt);' +

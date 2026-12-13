@@ -1,4 +1,4 @@
-/* Gym Companion social: profiles, friends and a friends-only feed of workout posts with photos.
+/* Sollevo social: profiles, friends and a friends-only feed of workout posts with photos.
  * Talks to the gym-social API at window.GYM_SOCIAL_API (set in config.js; no API = feature hidden).
  * The login is a secret token kept via Store (so it is in backups and survives a phone change).
  * Uses the page's helpers (openSheet, closeSheet, esc, toast, toastOk, buzz, Store, prog, live, fmtW).
@@ -332,7 +332,7 @@ function showRecovery(key, existing) {
   };
   $('sKeyCopy').onclick = function () { copy(key); };
   $('sKeyFile').onclick = function () {
-    var txt = 'Gym Companion recovery key\n\n' + key + '\n\nKeep this private. It is the only way back into your account if you lose access to your email or phone.\n';
+    var txt = 'Sollevo recovery key\n\n' + key + '\n\nKeep this private. It is the only way back into your account if you lose access to your email or phone.\n';
     if (Store.saveFile) {
       Store.saveFile('gym-recovery-key.txt', txt).then(function (ok) {
         if (ok !== false) toastOk('Recovery key saved to a file');
@@ -415,8 +415,8 @@ function friendsSheet() {
     '<div class="label" style="margin:0 2px 8px">Your friends</div><div id="sList"><p class="sub">Loading…</p></div>');
   if (window.Challenges) Challenges.mount($('chCard'));       // the weekly challenge card (phase C), when there are friends
   $('sInvite').onclick = function () {
-    var txt = 'Add me on Gym Companion: ' + link;
-    if (navigator.share) navigator.share({title: 'Gym Companion', text: 'Add me on Gym Companion (code ' + me.code + ')', url: link}).catch(function () {});
+    var txt = 'Add me on Sollevo: ' + link;
+    if (navigator.share) navigator.share({title: 'Sollevo', text: 'Add me on Sollevo (code ' + me.code + ')', url: link}).catch(function () {});
     else copy(txt);
   };
   $('sCopy').onclick = function () { copy(me.code); };

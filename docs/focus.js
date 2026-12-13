@@ -1,4 +1,4 @@
-/* Gym Companion "Focus areas" (phase A): what to nudge next, from the last 5 weeks of training.
+/* Sollevo "Focus areas" (phase A): what to nudge next, from the last 5 weeks of training.
  * Pure maths:  Focus.compute(sessions, exDb, now) -> result   (no DOM, no Store)
  * Read-only:   Focus.fromSnapshot(friendProfile, now) -> result (friend profile: no exercise picks)
  * Draw:        Focus.render(el, result, {readOnly})

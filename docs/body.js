@@ -1,4 +1,4 @@
-/* Gym Companion body map: front + back figure, one SVG region per muscle (left half drawn,
+/* Sollevo body map: front + back figure, one SVG region per muscle (left half drawn,
    right half mirrored). Muscle ids match gym_muscles.py.  window.BodyMap.svg(fills, opts) */
 (function () {
   'use strict';

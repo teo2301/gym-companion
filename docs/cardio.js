@@ -1,4 +1,4 @@
-/* Gym Companion cardio: the in-workout cardio panel (timer, mode, speed/distance/incline/kcal, log interval) and a
+/* Sollevo cardio: the in-workout cardio panel (timer, mode, speed/distance/incline/kcal, log interval) and a
  * deterministic, offline "health benefits" analysis of a whole workout. No AI, no network.
  * Calories: MET x bodyweight (kg) x hours, METs from the Compendium of Physical Activities (approximate);
  * an incline uses the ACSM walking/running equations.

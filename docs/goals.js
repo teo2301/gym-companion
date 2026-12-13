@@ -1,4 +1,4 @@
-/* Gym Companion — lift goals (phase L).
+/* Sollevo — lift goals (phase L).
  *
  * One stored list, `liftGoals`: at most three active goals per lifter.
  *   {ex, kg, by, set, celebrated}

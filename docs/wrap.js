@@ -1,4 +1,4 @@
-/* Gym Companion "Wrap-up": the last complete week / month / year in one encouraging screen.
+/* Sollevo "Wrap-up": the last complete week / month / year in one encouraging screen.
  * Data: Store.wrap(kind, offset) -> GymCore.wrap() (numbers, PRs, muscle heat map, insights).
  * Cards: headline tiles with ▲/▼ vs the previous period, "What went well", "Focus for next ...",
  * the PR list, training per day/week/month, the muscle heat map; month/year add lifts that went up.

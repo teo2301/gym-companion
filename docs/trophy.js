@@ -1,4 +1,4 @@
-/* Gym Companion trophy wall (phase S): one screen of all-time bests, worked out from the engines
+/* Sollevo trophy wall (phase S): one screen of all-time bests, worked out from the engines
  * that already hold every number. Nothing is stored and nothing is recomputed from scratch: the
  * tiles read GymCore.stats (heaviest lift, best 1RM per main lift, longest workout), GymCore.progress's
  * weeks (biggest week, longest streak) and, for "most reps in a set", the same logged sets the live

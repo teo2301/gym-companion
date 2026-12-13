@@ -136,11 +136,11 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
         problems.append(f"search button off-screen or too small: {sb}")
     elif hb and hb["x"] + hb["width"] > sb["x"] and hb["y"] < sb["y"] + sb["height"] and sb["y"] < hb["y"] + hb["height"]:
         problems.append("search button overlaps the greeting")
-    # ---- Header (1.19): logo + "Gym Companion", live date/time, "Hi <name>" (asked once), no time-of-day greeting
+    # ---- Header (1.19): logo + "Sollevo", live date/time, "Hi <name>" (asked once), no time-of-day greeting
     brand = page.locator("#brand")
-    if "Gym Companion" not in brand.inner_text() or not page.locator("#brand svg.logo").is_visible() \
+    if "Sollevo" not in brand.inner_text() or not page.locator("#brand svg.logo").is_visible() \
             or (page.locator("#brand svg.logo").bounding_box() or {}).get("width", 0) < 20:
-        problems.append("header should show the Gym Companion logo + name")
+        problems.append("header should show the Sollevo logo + name")
     import re as _re
     now_line = page.inner_text("#nowLine")
     if not _re.fullmatch(r"[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2,3} · W\d{1,2} · \d{2}:\d{2}", now_line):

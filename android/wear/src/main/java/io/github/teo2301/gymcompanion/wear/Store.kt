@@ -17,7 +17,7 @@ import java.util.UUID
 
 /**
  * The live workout, shared with the paired phone over the Wear OS Data Layer (no server, no internet).
- * Protocol: see WATCH_LINK_SPEC.md in the Gym Companion repo.
+ * Protocol: see WATCH_LINK_SPEC.md in the Sollevo repo.
  *
  *   watch -> phone  /gym/op/<id>   one queued action (JSON in the "json" field), deleted once acknowledged
  *   phone -> watch  /gym/live      {version, session, summary, server_time}

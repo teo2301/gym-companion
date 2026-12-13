@@ -1,4 +1,4 @@
-/* Gym Companion shared engine cache (phase NAV polish).
+/* Sollevo shared engine cache (phase NAV polish).
  *
  * Achieve, Focus, Progress and Trophy all need the same expensive passes over the whole history.
  * GymCore.stats/progress/insights are pure, so this memoises them by a data signature instead of

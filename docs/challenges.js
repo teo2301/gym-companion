@@ -1,4 +1,4 @@
-/* Gym Companion weekly challenges (phase C): one quiet card in the Friends tab.
+/* Sollevo weekly challenges (phase C): one quiet card in the Friends tab.
  *
  * The numbers come from the server (GET /api/challenges?week=YYYY-MM-DD): me + my friends' latest
  * snapshots, ranked per metric (workouts, sets, streak kept, balance) with one shared group total.
