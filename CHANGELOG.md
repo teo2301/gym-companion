@@ -3,7 +3,7 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
-## Unreleased: the app is now Sollevo
+## 1.41 — 13 Dec 2026: Sollevo, with a new mark
 
 - **New name.** Gym Companion is now **Sollevo** (Italian, "I lift"). The launcher, the tab title, the
   install name, share cards, recovery keys and emails all say Sollevo.
