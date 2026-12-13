@@ -69,6 +69,9 @@ html.revamp .brand .logo{
   width:32px;height:32px;border-radius:10px;
   box-shadow:0 0 0 1px var(--line),0 10px 22px -14px var(--rv-glow)}
 html.revamp .brand .logo path{fill:var(--rv-accent)}
+html.revamp .brand .logo .ring{fill:none;stroke:var(--rv-accent)}
+html.revamp .brand .logo .rim{fill:none;stroke:#46515f}
+html.revamp .brand .logo .hub{fill:var(--dim)}
 html.revamp .setbtn{
   height:46px;margin-top:6px;padding:0 16px 0 13px;border-radius:23px;
   background-color:var(--card2);

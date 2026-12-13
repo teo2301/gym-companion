@@ -46,5 +46,4 @@ safe area for maskable/adaptive variants.
 
 ## Not done yet
 
-- The in-app header and download page still draw the old dumbbell mark; the launcher/PWA/Wear icons now use
-  the plate-in-ring set.
+- Nothing pending for the mark.

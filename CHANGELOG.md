@@ -8,7 +8,8 @@ and the GitHub release notes are written from it. Newest first. Dates are releas
 - **New name.** Gym Companion is now **Sollevo** (Italian, "I lift"). The launcher, the tab title, the
   install name, share cards, recovery keys and emails all say Sollevo.
 - **New icon.** The phone launcher, the installable web app and the Wear OS app now use the
-  plate-in-the-ring mark, with Android's themed (monochrome) icon and a maskable PWA icon.
+  plate-in-the-ring mark, with Android's themed (monochrome) icon and a maskable PWA icon. The app header and
+  download page use the same mark.
 - **Nothing moved.** Same app, same data: the on-device database, the Android package, the download
   links and the watch pairing are unchanged, so an update keeps every workout and no reinstall is needed.
 
