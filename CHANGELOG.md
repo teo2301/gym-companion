@@ -3,6 +3,13 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## Unreleased: the app is now Sollevo
+
+- **New name.** Gym Companion is now **Sollevo** (Italian, "I lift"). The launcher, the tab title, the
+  install name, share cards, recovery keys and emails all say Sollevo.
+- **Nothing moved.** Same app, same data: the on-device database, the Android package, the download
+  links and the watch pairing are unchanged, so an update keeps every workout and no reinstall is needed.
+
 ## 1.40 — 12 Dec 2026: clothes for your character
 
 - **Clothes.** In *Settings → Your character*, pick a **top** and **bottoms** for your lifter, each in its own colour:
