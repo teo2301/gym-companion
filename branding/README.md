@@ -10,7 +10,7 @@ stay consistent everywhere.
 | `sollevo-brand.jpg` | 2048×1000 | master image; edit this one, regenerate the rest |
 | `feature-1024x500.jpg` | 1024×500 | Google Play feature graphic (2.048:1, Play's required size) |
 | `github-1280x640.jpg` | 1280×640 | GitHub repo preview / social card |
-| `icon-512.png` | 512×512 | app icon, cropped to the plate inside its lime ring |
+| `icon-512.png` | 512×512 | app icon (plate inside the lime ring); master for the launcher/PWA sizes |
 
 Regenerate after a new master (needs Pillow):
 
@@ -22,12 +22,13 @@ src.resize((1024, 500), Image.LANCZOS).save('branding/feature-1024x500.jpg', qua
 gh = 640; w = round(src.width * gh / src.height); t = src.resize((w, gh), Image.LANCZOS)
 l = (w - 1280) // 2
 t.crop((l, 0, l + 1280, gh)).save('branding/github-1280x640.jpg', quality=92)
-src.crop((692, 300, 1352, 960)).resize((512, 512), Image.LANCZOS).save('branding/icon-512.png')
 PY
 ```
 
-The icon crop box is tuned to this master: it starts below the tagline (which sits at y≈230-260) and
-keeps the plate's glow. If the master changes, re-check the box visually.
+The icon is a flat mark drawn for the app, not a crop of the photographic master. `branding/icons/` holds the
+approved set (512, 192, 180, 48, adaptive foreground/background, preview), and `icon-512.png` is the same
+image at the top level. Launcher, PWA and Wear sizes are generated from it; keep the lime ring inside the
+safe area for maskable/adaptive variants.
 
 ## Rules
 
@@ -45,5 +46,5 @@ keeps the plate's glow. If the master changes, re-check the box visually.
 
 ## Not done yet
 
-- App icons (`docs/icon-180/192/512.png`, Android launcher and Wear icons) are still the old ones.
-  Switching them changes what installed users see, so it is a separate, deliberate step.
+- The in-app header and download page still draw the old dumbbell mark; the launcher/PWA/Wear icons now use
+  the plate-in-ring set.

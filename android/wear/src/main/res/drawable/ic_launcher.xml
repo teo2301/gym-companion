@@ -1,7 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sollevo watch icon: the weight plate inside the lime progress ring. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:fillColor="#0C0E12" android:pathData="M24,0a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z"/>
-    <path android:fillColor="#D7FF3E" android:pathData="M10,17.5a1.5,1.5 0,0 1,1.5 -1.5h2a1.5,1.5 0,0 1,1.5 1.5v13a1.5,1.5 0,0 1,-1.5 1.5h-2a1.5,1.5 0,0 1,-1.5 -1.5z"/>
-    <path android:fillColor="#D7FF3E" android:pathData="M33,17.5a1.5,1.5 0,0 1,1.5 -1.5h2a1.5,1.5 0,0 1,1.5 1.5v13a1.5,1.5 0,0 1,-1.5 1.5h-2a1.5,1.5 0,0 1,-1.5 -1.5z"/>
-    <path android:fillColor="#D7FF3E" android:pathData="M6.5,20h4v8h-4zM37.5,20h4v8h-4zM15,22.5h18v3h-18z"/>
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#0C0E12"
+        android:pathData="M24,0a24,24 0 1,1 0,48a24,24 0 1,1 0,-48z" />
+    <path
+        android:fillColor="#1C2129"
+        android:pathData="M24,7.6a16.4,16.4 0 1,0 0,32.8a16.4,16.4 0 1,0 0,-32.8z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#39424F"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M9.53,18.73A15.4,15.4 0 0,1 38.47,18.73" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#2A313C"
+        android:strokeWidth="1.1"
+        android:pathData="M24,12.2a11.8,11.8 0 1,0 0,23.6a11.8,11.8 0 1,0 0,-23.6z" />
+    <path
+        android:fillColor="#242C37"
+        android:pathData="M24,20.2a3.8,3.8 0 1,0 0,7.6a3.8,3.8 0 1,0 0,-7.6z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8D94A0"
+        android:strokeWidth="1.1"
+        android:pathData="M24,21.6a2.4,2.4 0 1,0 0,4.8a2.4,2.4 0 1,0 0,-4.8z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#D7FF3E"
+        android:strokeWidth="2.4"
+        android:pathData="M24,4.6a19.4,19.4 0 1,0 0,38.8a19.4,19.4 0 1,0 0,-38.8z" />
 </vector>
