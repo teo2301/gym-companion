@@ -6,7 +6,7 @@
 'use strict';
 
 var DB_NAME = 'gym-companion';
-var KEYS = ['bodyweight', 'lastLv', 'lastBackupAt', 'onboarded', 'seedBests', 'routines', 'notes', 'custom', 'snapshot', 'skinTone', 'charBody', 'charHair', 'charHairColor', 'charTop', 'charTopColor', 'charBottom', 'charBottomColor', 'charBg', 'socialToken', 'socialMe', 'bwLog', 'bodyLog', 'userName', 'namePrompted', 'deletedWorkouts', 'sex', 'goal', 'height', 'favLift', 'shareBody', 'recoveryKey', 'seenAchievements', 'injuries', 'liftGoals', 'soloChallenges', 'workoutRatings'];
+var KEYS = ['bodyweight', 'lastLv', 'lastBackupAt', 'onboarded', 'seedBests', 'routines', 'notes', 'custom', 'snapshot', 'skinTone', 'charBody', 'charHair', 'charHairColor', 'charTop', 'charTopColor', 'charBottom', 'charBottomColor', 'charBg', 'socialToken', 'socialMe', 'bwLog', 'bodyLog', 'userName', 'namePrompted', 'deletedWorkouts', 'sex', 'goal', 'height', 'favLift', 'shareBody', 'recoveryKey', 'seenAchievements', 'injuries', 'liftGoals', 'soloChallenges', 'workoutRatings', 'checkins'];
 var LS_KEYS = {
   bodyweight: 'gymBodyweight', lastLv: 'gymLv', lastBackupAt: 'gymLastBackupAt',
   onboarded: 'gymOnboarded', seedBests: 'gymSeedBests', routines: 'gymRoutines',
@@ -16,7 +16,7 @@ var LS_KEYS = {
   socialToken: 'gymSocialToken', socialMe: 'gymSocialMe', bwLog: 'gymBwLog',
   userName: 'gymUserName', namePrompted: 'gymNamePrompted', deletedWorkouts: 'gymDeletedWorkouts',
   sex: 'gymSex', goal: 'gymGoal', cycle: 'gymCycle', height: 'gymHeight', favLift: 'gymFavLift', shareBody: 'gymShareBody',
-  recoveryKey: 'gymRecoveryKey', injuries: 'gymInjuries', bodyLog: 'gymBodyLog',
+  recoveryKey: 'gymRecoveryKey', injuries: 'gymInjuries', bodyLog: 'gymBodyLog', checkins: 'gymCheckins',
   liftGoals: 'gymLiftGoals', soloChallenges: 'gymSoloChallenges', workoutRatings: 'gymWorkoutRatings',
   restAlert: 'gymRestAlert'
 };
@@ -235,6 +235,18 @@ function eValue(v) {
   return 0;
 }
 function has(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
+function cleanCheckins(v) {
+  var out = {};
+  if (!v || typeof v !== 'object') return out;
+  Object.keys(v).forEach(function (k) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !v[k]) return;
+    var row = {}, e = Math.round(Number(v[k].energy)), so = Math.round(Number(v[k].soreness));
+    if (e >= 1 && e <= 5) row.energy = e;
+    if (so >= 1 && so <= 5) row.soreness = so;
+    if (row.energy || row.soreness) out[k] = row;
+  });
+  return out;
+}
 function cfgObject(v) {
   if (v && typeof v === 'object' && !Array.isArray(v) && v.templates && typeof v.templates === 'object')
     return {templates: clone(v.templates), hidden: asArray(v.hidden).slice()};
@@ -317,7 +329,7 @@ function refreshCache(c) {
 }
 function planArgs(c) {
   return {sessions: c.sessions, routines: c.routines, notes: c.notes, custom: c.custom,
-    bodyweight: c.bodyweight, seedBests: c.seedBests, sex: c.sex, goal: c.goal};
+    bodyweight: c.bodyweight, seedBests: c.seedBests, sex: c.sex, goal: c.goal, now: Date.now()};
 }
 function ctxFor(c) {
   return {
@@ -673,7 +685,7 @@ function makePublic(c) {
   store.backupData = function (opts) {
     return Promise.all([kvGet('seedBests'), sessionsAll(), kvGet('routines'), kvGet('notes'),
       kvGet('custom'), kvGet('bodyweight'), kvGet('lastLv'), publicSettings(), kvGet('cycle'), kvGet('injuries'),
-      kvGet('bodyLog'), kvGet('liftGoals'), kvGet('soloChallenges'), kvGet('workoutRatings')]).then(function (v) {
+      kvGet('bodyLog'), kvGet('liftGoals'), kvGet('soloChallenges'), kvGet('workoutRatings'), kvGet('checkins')]).then(function (v) {
       var settings = v[7] || {}; settings.snapshot = null;  // don't nest snapshots inside snapshots
       settings.injuries = null;                            // carried at the top level, below (phase H)
       settings.workoutRatings = null;                      // carried at the top level too (phase R)
@@ -687,7 +699,8 @@ function makePublic(c) {
         bodyLog: asArray(v[10]),                          // measurements (phase K): restored, never shared
         liftGoals: asArray(v[11]),                        // lift goals (phase L): device-local, restored here
         soloChallenges: asArray(v[12]),                   // solo challenges (phase P): only the challenge itself
-        workoutRatings: core().cleanRatings(v[13])};      // session ratings (phase R): device-local
+        workoutRatings: core().cleanRatings(v[13]),      // session ratings (phase R): device-local
+        checkins: v[14] && typeof v[14] === 'object' ? v[14] : {}};   // daily check-ins (phase V): device-local, restored
     });
   };
   store.restore = function (data, strategy) {
@@ -697,7 +710,7 @@ function makePublic(c) {
     return Promise.all([sessionsAll(), kvGet('seedBests'), kvGet('routines'), kvGet('notes'),
       kvGet('custom'), kvGet('bodyweight'), kvGet('lastLv'), kvGet('socialToken'), kvGet('bwLog'),
       kvGet('seenAchievements'), kvGet('injuries'), kvGet('bodyLog'), kvGet('liftGoals'),
-      kvGet('soloChallenges'), kvGet('workoutRatings')]).then(function (v) {
+      kvGet('soloChallenges'), kvGet('workoutRatings'), kvGet('checkins')]).then(function (v) {
       var existing = asArray(v[0]), incoming = asArray(data.sessions), next = {}, tasks = [];
       counts.sessions = incoming.length;
       var pick = function (key, fallback) {
@@ -729,6 +742,7 @@ function makePublic(c) {
         next.liftGoals = asArray(pick('liftGoals', []));     // phase L: goals are device-local but restored
         next.soloChallenges = asArray(pick('soloChallenges', []));   // phase P: the challenge, never its progress
         next.workoutRatings = core().cleanRatings(pick('workoutRatings', {}));   // phase R: session ratings
+        next.checkins = cleanCheckins(pick('checkins', {})); // phase V: daily check-ins
         // achievements are derived; only the ids already shown travel with a backup (phase D)
         var seenRep = pick('seenAchievements', null);
         if (seenRep) next.seenAchievements = asArray(seenRep);
@@ -813,6 +827,10 @@ function makePublic(c) {
         var rtIn = core().cleanRatings(pick('workoutRatings', {}));
         Object.keys(rtIn).forEach(function (k) { if (rt[k] == null) rt[k] = rtIn[k]; });
         if (Object.keys(rt).length) next.workoutRatings = rt;
+        var ck = cleanCheckins(pick('checkins', {}));      // phase V: merge days; this phone's check-in wins
+        var prevCk = cleanCheckins(v[15]);
+        Object.keys(prevCk).forEach(function (k) { if (!ck[k]) ck[k] = prevCk[k]; });
+        if (Object.keys(ck).length) next.checkins = ck;
         var un = pick('userName', null);                 // merge: keep your name unless this phone has none
         if (un) tasks.push(kvGet('userName').then(function (cur) { if (!cur) return kvSet('userName', un); }));
         var cyc = pick('cycle', null);

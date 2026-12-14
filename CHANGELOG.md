@@ -3,6 +3,15 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.43 — 14 Dec 2026: load checks
+
+- **Lighter restart after a break.** Back after 6+ weeks off, the same sets and reps start about 10% lighter; after back-to-back days, about 15% lighter.
+- **Ease in to a new rep range.** Rate a high-rep set on a lift you usually do for low reps as near failure and the coach suggests keeping the rest of today's sets at 3 in reserve. High-rep deadlifts, RDLs and good mornings get the same caution.
+- **A line while you set up a set.** A weight more than 10% above your 8-week best on compound lifts (5% on isolation, at least 2.5 kg more), or going heavier after a short rest, shows a plain note under the steppers. It never blocks you.
+- **Daily check-in.** On Home, a quick Energy and Soreness question (1–5), compared with your own usual rather than combined into a score. On a below-usual day the coach keeps the weight steady and leaves more reps in reserve. Check-ins are kept in backups.
+- **Injured regions stay cautious.** While a muscle is marked injured, its exercises get the same keep-3-in-reserve advice from a hard set onward.
+- Install over the existing app; your data is kept. The watch app's live session follows the same phone-side tips.
+
 ## 1.42 — 14 Dec 2026: friends' sets and quick reactions
 
 - **See a friend's whole workout.** On a friend's profile, tap one of their recent workouts (*See all sets*) to see

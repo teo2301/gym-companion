@@ -188,6 +188,7 @@ var MUSCLE_GROUP_KEYWORDS = [
   ['Cardio', ['treadmill', 'cycling', 'bike', 'run']]
 ];
 var COMPOUND = /squat|deadlift|bench press|overhead press|shoulder press|row \(barbell\)|bent over row|pull ?up|chin ?up|\bdip|leg press|hip thrust|lunge/i;
+var HINGE = /deadlift|\brdl\b|romanian|good morning/i;
 var SKIP_TITLES = /cardio/i;
 var REST_COMPOUND = 120, REST_ACCESSORY = 90;
 var FIELDS = ['title', 'start_time', 'end_time', 'description', 'exercise_title', 'superset_id',
@@ -376,11 +377,26 @@ function rpeOf(sets) {
 // Returns the target array; `why` and `ramp` (set by set) are available as hidden properties.
 // A ramp walks up in weight across its work sets (40x12, 50x10, 60x8): its top set is meant to be
 // heavy, so it is judged against the bottom of the rep range and every set moves up together.
-function target(name, lastSets, stepSize) {
+function target(name, lastSets, stepSize, ctx) {
   var work = asArray(lastSets).filter(function (s) { return (s.set_type || 'normal') !== 'warmup'; });
   if (!work.length) work = asArray(lastSets);
   var out, why, ramp = false;
   function fin() {
+    // Load context (phase V): after 6+ weeks off, or training again the day after, start lighter with
+    // the same sets and reps. Only when the caller supplies ctx, so pure target() calls are unchanged.
+    if (ctx && out && out.length) {
+      var gap = num(ctx.gapDays, -1), f = 0, pre = '', s0 = num(stepSize) || 0.5;
+      if (gap >= 42) { f = 0.9; pre = 'after ' + Math.round(gap / 7) + ' weeks off · start about 10% lighter'; }
+      else if (ctx.backToBack || (gap >= 0 && gap <= 1)) { f = 0.85; pre = 'back to back · about 15% lighter today'; }
+      if (f > 0 && out.some(function (s) { return num(s.w) > 0; })) {
+        out = out.map(function (s) {
+          var z = {w: num(s.w) > 0 ? Math.max(s0, roundTo(num(s.w) * f, s0)) : s.w, r: s.r};
+          if (s.sec != null) z.sec = s.sec;
+          return z;
+        });
+        why = pre + (why ? ' · ' + why : '');
+      }
+    }
     Object.defineProperty(out, 'why', {value: why, writable: true, configurable: true});
     Object.defineProperty(out, 'ramp', {value: ramp, writable: true, configurable: true});
     Object.defineProperty(out, 'target', {value: out});
@@ -469,12 +485,37 @@ function dropTo(w, step) { var nw = roundTo(w * 0.9, step); return nw >= w ? r2(
 
 // In-session coach line after rating a set: what to do on the NEXT set of the same exercise.
 // Returns {text, short, w, r} (short = watch-sized; w/r = the suggested next set) or null when "same again" is right.
-function coachTip(ex, setIndex, rpe) {
+function coachTip(ex, setIndex, rpe, opts) {
   var d = asArray(ex && ex.done)[setIndex]; rpe = Number(rpe);
   if (!d || !isFinite(rpe) || isCardioSet(d)) return null;
+  opts = opts || {};
   var tg = asArray(ex.target), t = tg[Math.min(setIndex, tg.length - 1)] || {w: d.w, r: d.r};
   var step = num(ex.step) || 0.5, w = num(d.w), r = num(d.r), want = num(t.r) || r;
   var low = COMPOUND.test(String(ex.name || '')) ? 6 : 8, nw;
+  var nameS = String(ex.name || ''), more = setIndex + 1 < tg.length;
+  // Injured region (phase V): stricter build-up where an injured flag is still active on this exercise.
+  var prim = (ex.muscles && asArray(ex.muscles.primary)) || [], inj = asArray(opts.injuries);
+  var hurt = null, q;
+  for (q = 0; q < prim.length; q++) if (inj.indexOf(prim[q]) >= 0) { hurt = prim[q]; break; }
+  var cautious = !!opts.off || !!hurt;
+  if (more && w > 0 && hurt && rpe >= 8 && !isTimed(nameS))
+    return {text: 'Coming back on ' + hurt.replace(/_/g, ' ') + ' · keep the rest at 3 in reserve', short: 'Injured area · rest RIR 3', w: w, r: Math.max(1, r - 2)};
+  // Build-up rule (phase V): a high-rep set rated near failure where that rep range is new for the lift,
+  // and high-rep hinges in general, keep the rest of today's sets at 3 in reserve. A low-readiness day
+  // (or an injured region above) moves the line from very hard to hard.
+  if (more && w > 0 && rpe >= (cautious ? 8 : 9) && !isTimed(nameS)) {
+    var usual = usualReps(ex), nr = Math.max(1, r - (cautious ? 3 : 2)), hinge = HINGE.test(nameS);
+    var newRange = usual > 0 && r >= Math.max(6, usual * 1.6) && r >= usual + 3;
+    if (newRange || (hinge && r >= 8)) {
+      var hname = /rdl|romanian/i.test(nameS) ? 'RDL' : /good morning/i.test(nameS) ? 'good mornings' : 'deadlift';
+      return newRange
+        ? {text: 'New rep range · keep the rest at 3 in reserve', short: 'New range · keep 3 in reserve', w: w, r: nr}
+        : {text: 'Hard set of ' + r + ' on ' + hname + ' · keep the rest at 3 in reserve', short: 'Hard ' + r + ' · rest at 3 in reserve', w: w, r: nr};
+    }
+  }
+  // Low-readiness day: keep the plan steady and add one more rep in reserve.
+  if (opts.off && more && w > 0 && rpe >= 8 && !isTimed(nameS))
+    return {text: 'Feeling off today · keep ' + fmtKg(w) + ' kg next set', short: 'Off today · same weight', w: w, r: Math.max(1, r - 1)};
   // mid-ramp (the next planned set is heavier): follow the plan, only soften the jump when it got hard
   var nx = tg[setIndex + 1], nxW = nx ? num(nx.w) : 0;
   if (w > 0 && nxW > w) {
@@ -484,7 +525,7 @@ function coachTip(ex, setIndex, rpe) {
       return {text: 'Getting tough \u00b7 go to ' + fmtKg(nw) + ' kg, not ' + fmtKg(nxW), short: 'Tough \u00b7 ' + fmtKg(nw) + ' kg next', w: nw, r: num(nx.r) || r};
     return null;
   }
-  if (w > 0 && r >= want && rpe <= 6) return {text: 'Felt easy · try ' + fmtKg(r2(w + 2 * step)) + ' kg next set', short: 'Easy · try ' + fmtKg(r2(w + 2 * step)) + ' kg', w: r2(w + 2 * step), r: r};
+  if (w > 0 && r >= want && rpe <= 6 && !opts.off) return {text: 'Felt easy · try ' + fmtKg(r2(w + 2 * step)) + ' kg next set', short: 'Easy · try ' + fmtKg(r2(w + 2 * step)) + ' kg', w: r2(w + 2 * step), r: r};
   if (w > 0 && rpe >= 9.5 && r < Math.min(want, low) && dropTo(w, step) > 0) {
     nw = dropTo(w, step);
     return {text: 'Too heavy · drop to ' + fmtKg(nw) + ' kg and aim for ' + want + ' reps', short: 'Heavy · ' + fmtKg(nw) + ' kg × ' + want, w: nw, r: want};
@@ -492,6 +533,62 @@ function coachTip(ex, setIndex, rpe) {
   if (r < want && rpe <= 7) return {text: 'More in the tank · go for ' + want + ' reps', short: 'Go for ' + want + ' reps', w: w, r: want};
   if (rpe >= 9 && r >= want) return {text: 'Tough set · keep ' + fmtKg(w) + ' kg, a rep less is fine', short: 'Tough · keep ' + fmtKg(w) + ' kg', w: w, r: Math.max(1, r - 1)};
   return null;
+}
+
+// Median working reps of the lift's last session (0 when unknown): the "usual" rep range.
+function usualReps(ex) {
+  var ls = asArray(ex && ex.last).map(setR).filter(function (x) { return x > 0; }).sort(function (a, b) { return a - b; });
+  return ls.length >= 2 ? ls[Math.floor(ls.length / 2)] : 0;
+}
+function clockTxt(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }
+
+/* Pre-set check (phase V): one plain line shown while setting up the next set, never blocking.
+ *  - weight jump: the draft implies an e1RM more than 10% (compound) / 5% (isolation) above the
+ *    lift's 8-week best, and at least 2.5 kg above its top weight. Guidelines suggest 2-10% steps.
+ *  - short rest: under 2:00 on heavy compound sets (<=6 reps) or under 1:00 otherwise, and the draft
+ *    set is harder than the last one (heavier, +2 reps at the same weight, or last set rated 9-10).
+ * Returns {kind:'jump'|'rest', text} or null. Pure; supersets and timed/cardio sets are skipped. */
+function setCheck(ex, draft, now) {
+  if (!ex || !draft || isTimedSet(draft) || ex.cardio) return null;
+  var nameS = String(ex.name || ''), w = num(draft.w), r = num(draft.r);
+  if (!(w > 0) || !(r > 0)) return null;
+  var rec = ex.recent;
+  if (rec && num(rec.e1rm) > 0) {
+    var lim = COMPOUND.test(nameS) ? 0.10 : 0.05, imp = e1rm(w, r);
+    if (imp > num(rec.e1rm) * (1 + lim) && w - num(rec.top) >= 2.5) {
+      var pct = Math.round((imp / num(rec.e1rm) - 1) * 100);
+      return {kind: 'jump', text: '+' + pct + '% over your 8-week best on this · guidelines suggest steps of 2–10%'};
+    }
+  }
+  if (ex.ss || !(now > 0)) return null;
+  var done = asArray(ex.done), last = null;
+  for (var i = done.length - 1; i >= 0; i--) { if (num(done[i].t) > 0 && !isCardioSet(done[i])) { last = done[i]; break; } }
+  if (!last) return null;
+  var lw = setW(last), lr = setR(last), el = (num(now) - num(last.t)) / 1000;
+  if (el < 0 || el >= 3600) return null;
+  var need = (COMPOUND.test(nameS) && lr <= 6) ? 120 : 60, desc = '';
+  if (w > lw + 1e-9) desc = fmtKg(r2(w - lw)) + ' kg heavier than your last set';
+  else if (Math.abs(w - lw) < 1e-9 && r >= lr + 2) desc = '+' + (r - lr) + ' reps at the same weight';
+  else if (Number(last.rpe) >= 9 && (w > lw - 1e-9 && r >= lr)) desc = 'last set was rated ' + last.rpe;
+  if (!desc || el >= need) return null;
+  return {kind: 'rest', text: 'Only ' + clockTxt(el) + ' of ' + clockTxt(need) + ' rest · ' + desc};
+}
+
+/* Daily check-in (phase V): single questions compared with the person's own recent baseline, never
+ * one combined score. log: {"YYYY-MM-DD": {energy: 1-5, soreness: 1-5}}; items are 1 low .. 5 good.
+ * Needs at least 3 earlier days for a baseline; "off" when energy or soreness sits a full point or more
+ * under the median of the previous 14 days. Returns {off, energy, soreness, baseEnergy, baseSoreness}. */
+function checkinState(log, day) {
+  log = log && typeof log === 'object' ? log : {};
+  var today = has(log, day) ? log[day] : null;
+  var keys = Object.keys(log).filter(function (k) { return k < day && log[k]; }).sort().slice(-14);
+  function base(item) {
+    var v = keys.map(function (k) { return num(log[k][item]); }).filter(function (x) { return x > 0; }).sort(function (a, b) { return a - b; });
+    return v.length >= 3 ? v[Math.floor(v.length / 2)] : 0;
+  }
+  var e = today ? num(today.energy) : 0, s = today ? num(today.soreness) : 0, be = base('energy'), bs = base('soreness');
+  return {off: !!(today && ((e > 0 && be > 0 && e < be - 0.5) || (s > 0 && bs > 0 && s < bs - 0.5))),
+    energy: e, soreness: s, baseEnergy: be, baseSoreness: bs};
 }
 
 /* ---------- next-time plan (phase N) ---------- */
@@ -2002,7 +2099,26 @@ function buildPlan(opts) {
   var sessions = normalizeSessions(opts.sessions);
   var notes = opts.notes || {}, cfg = routineConfig(opts.routines);
   var custom = customNames(opts.custom), seed = opts.seedBests || {};
-  var lastBy = {}, bestBy = {}, weightsBy = {}, i, j, name, sets, work, x, e, b, tr, tg;
+  var lastBy = {}, bestBy = {}, weightsBy = {}, recentBy = {}, i, j, name, sets, work, x, e, b, tr, tg;
+  var nowMs = typeof opts.now === 'number' ? opts.now : (opts.now ? new Date(opts.now).getTime() : 0);
+  var refMs = nowMs, s0, k0;
+  for (i = 0; i < sessions.length; i++) refMs = Math.max(refMs, num(sessions[i].start));
+  // recent (8-week) best per lift: the baseline for the off-plan weight-jump line
+  for (i = 0; i < sessions.length; i++) {
+    s0 = num(sessions[i].start);
+    if (!(refMs > 0) || s0 < refMs - 56 * 86400000) continue;
+    for (name in sessions[i].exercises) {
+      if (!has(sessions[i].exercises, name)) continue;
+      work = workSets(sessions[i].exercises[name]);
+      if (!work.length) continue;
+      b = recentBy[name] || (recentBy[name] = {e1rm: 0, top: 0});
+      for (j = 0; j < work.length; j++) {
+        x = work[j]; k0 = e1rm(setW(x), setR(x));
+        if (k0 > b.e1rm) b.e1rm = k0;
+        if (setW(x) > b.top) b.top = setW(x);
+      }
+    }
+  }
   for (name in seed) {
     if (!has(seed, name)) continue;
     var v = bestEntry(seed[name]);
@@ -2035,8 +2151,12 @@ function buildPlan(opts) {
   }
   function exInfo(n) { var info = exInfo0(n); return isCardio(n) ? cardioInfo(info) : info; }
   function exInfo0(n) {
-    var last = lastBy[n] || {date: null, sets: []}, st = step(n);
-    tr = target(n, last.sets, st); tg = asArray(tr);
+    var last = lastBy[n] || {date: null, sets: []}, st = step(n), tctx;
+    if (nowMs && last.date) {
+      var ld = new Date(last.date + 'T00:00:00').getTime(), nd = new Date(dateStr(new Date(nowMs)) + 'T00:00:00').getTime();
+      if (ld > 0 && nd > 0) tctx = {gapDays: Math.round((nd - ld) / 86400000)};
+    }
+    tr = target(n, last.sets, st, tctx); tg = asArray(tr);
     var why = tr.why || '', timed = isTimed(n);
     if (!tg.length) { tg = timed ? [{w: 0, r: 0, sec: 30}, {w: 0, r: 0, sec: 30}, {w: 0, r: 0, sec: 30}] : [{w: 20, r: 10}, {w: 20, r: 10}, {w: 20, r: 10}]; why = 'new exercise'; }
     return {name: n, timed: timed,
@@ -2044,6 +2164,7 @@ function buildPlan(opts) {
       last_date: last.date, target: tg, why: why, step: st, warmup: timed ? [] : warmup(n, tg),
       rest: COMPOUND.test(n) ? REST_COMPOUND : REST_ACCESSORY,
       best: bestBy[n] || {e1rm: 0, w: 0, r: 0, max_w: 0, reps: {}},
+      recent: recentBy[n] || {e1rm: 0, top: 0},
       group: classify(n), muscles: musclesFor(n, custom), note: notes[n] || ''};
   }
   var byTitle = {}, titles = [], k;
@@ -2427,7 +2548,7 @@ global.GymCore = {
   STRENGTH_STANDARDS: STRENGTH_STANDARDS, BODYWEIGHT_LOADED: BODYWEIGHT_LOADED, FIELDS: FIELDS,
   UPPER: UPPER, LOWER: LOWER,
   FEMALE_ABS: FEMALE_ABS, standardsFor: standardsFor,
-  e1rm: e1rm, step: step, goalReps: goalReps, percentTable: percentTable, percentBase: percentBase, target: target, warmup: warmup, rpeOf: rpeOf, effortWord: effortWord, coachTip: coachTip,
+  e1rm: e1rm, step: step, goalReps: goalReps, percentTable: percentTable, percentBase: percentBase, target: target, warmup: warmup, rpeOf: rpeOf, effortWord: effortWord, coachTip: coachTip, setCheck: setCheck, usualReps: usualReps, checkinState: checkinState,
   projection: projection, e1rmFit: e1rmFit,
   planSet: planSet, plannedNext: plannedNext,
   musclesFor: musclesFor, alternatives: alternatives, classify: classify, setPresets: setPresets,

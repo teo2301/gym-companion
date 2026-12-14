@@ -197,6 +197,8 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
 .ex h2{font-size:24px;margin:4px 0 6px;letter-spacing:-.015em;line-height:1.2}
 .ex .last{color:var(--dim);font-size:13.5px}
 .why{display:inline-flex;align-items:center;margin-top:10px;font-size:12.5px;font-weight:650;color:var(--accent-text);background:rgba(var(--volt-rgb),.09);padding:5px 10px;border-radius:999px}
+.setwarn{display:none;margin:10px auto 4px;max-width:340px;font-size:13px;font-weight:650;line-height:1.35;text-align:center;color:var(--pr)}
+.ckbox{text-align:left;padding:12px 14px;margin-top:12px}.ckbox .q{font-size:13px;color:var(--dim);margin-bottom:6px}.ckrow{display:flex;align-items:center;gap:8px;margin:6px 0}.ckrow small{width:70px;color:var(--dim);font-size:12px;flex:none}.ckrow .ckb{flex:1;height:44px;border-radius:11px;background:var(--card2);font-weight:700;font-size:14px}.ckrow .ckb.on{background:var(--volt);color:#0c0e12}.ckbox .note{font-size:12px;color:var(--dim2);margin-top:6px}
 .sets{margin-top:16px}
 .set{display:flex;align-items:center;height:48px;border-radius:14px;padding:0 12px;margin-bottom:6px;font-size:16px;transition:background .3s,opacity .3s}
 .set .n{width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:750;background:var(--card2);color:var(--dim);margin-right:12px;transition:all .3s var(--spring)}
@@ -476,6 +478,7 @@ textarea.txt{min-height:96px;resize:none}
       <div class="xp"><i id="xpBar"></i></div><div class="lnext" id="lvNext"></div>
       <button type="button" class="lvnow" id="lvNow" hidden>Back to now</button></div></div>
   <div id="heroBox"><div class="skel" style="height:190px"></div></div>
+  <div id="checkinBox"></div>
   <div id="weekSec" style="display:none"><div class="labelrow"><div class="label">Your weeks</div></div><div class="wkcard" id="weekCard"></div></div>
   <div id="weekQuests"></div>
   <div class="labelrow"><div class="label">Your body</div>
@@ -518,6 +521,7 @@ textarea.txt{min-height:96px;resize:none}
       <div class="stp"><div class="cap">kg</div><div class="row"><button id="wMinus">−</button><span class="val num" id="wVal">0</span><button id="wPlus">+</button></div></div>
       <div class="stp"><div class="cap">reps</div><div class="row"><button id="rMinus">−</button><span class="val num" id="rVal">0</span><button id="rPlus">+</button></div></div>
     </div>
+    <div class="setwarn" id="setWarn" aria-live="polite"></div>
     <button class="log" id="logBtn">Log set</button>
   </div>
   <div class="label">Today's muscles</div>
@@ -1613,8 +1617,50 @@ function updateHello() {
   }).catch(function () {});
 }
 window.updateHello = updateHello;
+/* ---------- daily check-in (phase V): single questions vs your own baseline, never one combined score */
+var checkinData = {};
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+function coachCtx() {
+  var st = window.GymCore && GymCore.checkinState ? GymCore.checkinState(checkinData, todayStr()) : {off: false};
+  var raw = window.Injury ? Injury.raw() : [], im = [];
+  raw.forEach(function (x) { if (x && x.level === 'injured' && im.indexOf(x.muscle) < 0) im.push(x.muscle); });
+  return {off: !!st.off, injuries: im};
+}
+function renderCheckin() {
+  if (!window.Store || !$('checkinBox')) return;
+  Store.get('checkins').then(function (v) { checkinData = v && typeof v === 'object' ? v : {}; drawCheckin(); }, function () { drawCheckin(); });
+}
+function drawCheckin() {
+  var box = $('checkinBox'); if (!box || !window.GymCore || !GymCore.checkinState) return;
+  var day = todayStr(), cur = checkinData[day] || {}, st = GymCore.checkinState(checkinData, day);
+  if (cur.energy && cur.soreness) {
+    box.innerHTML = '<div class="bodycard ckbox"><div class="q">Today · energy <b>' + cur.energy + '</b> · soreness <b>' + cur.soreness + '</b>' +
+      (st.off ? ' · <span style="color:var(--pr)">feeling off, tips will stay cautious</span>' : '') +
+      '</div><button class="mini" id="ckEdit">Change</button></div>';
+    $('ckEdit').onclick = function () { buzz(); delete cur.energy; drawCheckin(); };
+    return;
+  }
+  function row(key, label) {
+    var h = '<div class="ckrow"><small>' + label + '</small>';
+    for (var n = 1; n <= 5; n++) h += '<button class="ckb num' + (cur[key] === n ? ' on' : '') + '" data-k="' + key + '" data-v="' + n + '" aria-label="' + label + ' ' + n + '">' + n + '</button>';
+    return h + '</div>';
+  }
+  box.innerHTML = '<div class="bodycard ckbox"><div class="q">Quick check-in</div>' + row('energy', 'Energy') + row('soreness', 'Soreness') +
+    '<div class="note">1 low · 5 good. Single questions are compared with your own usual, not added into one score.</div></div>';
+  box.onclick = function (e) {
+    var b = e.target.closest('button[data-k]'); if (!b) return;
+    buzz(8);
+    var d = checkinData[day] || (checkinData[day] = {});
+    d[b.getAttribute('data-k')] = +b.getAttribute('data-v');
+    Store.set('checkins', checkinData).then(drawCheckin, drawCheckin);
+  };
+}
 function renderHome() {
   updateHello();
+  renderCheckin();
   var sug = plan.routines.filter(function (r) { return r.name === plan.suggested; })[0] || plan.routines[0];
   $('hellosub').textContent = plan.routines.length + ' routines · built from your ' + (IS_PUBLIC ? 'lifts' : 'history');
   if (sug) {
@@ -1826,6 +1872,14 @@ function fitVal(el, text) {   // long weights like 102.5 shrink instead of being
 function showDraft() {
   bump($('wVal'), fmtW(draft.w)); bump($('rVal'), draft.r);
   fitVal($('wVal'), fmtW(draft.w)); fitVal($('rVal'), draft.r);
+  updateSetWarn();
+}
+function updateSetWarn() {                 // phase V: off-plan jump / short-rest line while setting up the next set
+  var el = $('setWarn'), e = curEx();
+  if (!el) return;
+  var w = e && window.GymCore && GymCore.setCheck ? GymCore.setCheck(e, draft, Date.now()) : null;
+  el.textContent = w ? w.text : '';
+  el.style.display = w ? 'block' : 'none';
 }
 function bump(el, v) {
   if (el.querySelector('input')) return;            // being typed into: leave it alone
@@ -1948,7 +2002,7 @@ function rateBlock(L, onRest) {
     (onRest ? '' : ' (' + esc(L.ex.name) + ')') + '?</div><div class="row r5">';
   for (var n = 1; n <= 5; n++) h += '<button class="num' + (e === n ? ' on' : '') + '" data-v="' + n + '" aria-label="' + n + ' ' + EFFORT[n] + '"><b>' + n + '</b><small>' + EFFORT[n] + '</small></button>';
   h += '</div>';
-  var tip = v != null && !isTimedEx(L.ex) && window.GymCore ? GymCore.coachTip(L.ex, L.di, v) : null;
+  var tip = v != null && !isTimedEx(L.ex) && window.GymCore ? GymCore.coachTip(L.ex, L.di, v, coachCtx()) : null;
   if (tip) {
     var can = moreSetsComing(L), k = L.ei + ':' + L.di + ':' + tip.w + ':' + tip.r;
     h += '<div class="tip"><span class="ic">↗</span><span>' + esc(tip.text) + '</span>' +
@@ -1959,7 +2013,7 @@ function rateBlock(L, onRest) {
   return h;
 }
 function rate(L, v) {
-  var tip = !isTimedEx(L.ex) && window.GymCore ? GymCore.coachTip(L.ex, L.di, v) : null;
+  var tip = !isTimedEx(L.ex) && window.GymCore ? GymCore.coachTip(L.ex, L.di, v, coachCtx()) : null;
   L.d.rpe = v;                                   // show it straight away; the op makes it stick
   op({op: 'rate', ex: L.ei, i: L.di, rpe: v, tip: tip && moreSetsComing(L) ? tip.short : ''}).catch(function () {});
 }
@@ -1971,7 +2025,7 @@ function wireRate(box, L, onRest) {
       buzz(8); rate(L, +b.getAttribute('data-v') + 5);   // effort 1-5 is saved as RPE 6-10
       box.innerHTML = rateBlock(L, onRest); if (onRest) restRateKey = '';
     } else if (b.hasAttribute('data-apply')) {
-      var tip = GymCore.coachTip(L.ex, L.di, L.d.rpe); if (!tip) return;
+      var tip = GymCore.coachTip(L.ex, L.di, L.d.rpe, coachCtx()); if (!tip) return;
       buzz(); draft.ex = L.ei; draft.n = L.ex.done.length; draft.w = tip.w; draft.r = tip.r; showDraft();
       tipApplied = L.ei + ':' + L.di + ':' + tip.w + ':' + tip.r; box.innerHTML = rateBlock(L, onRest);
       if ($('rest').classList.contains('on')) $('restNext').innerHTML = 'Next up<b>' + esc(L.ex.name) + ' · ' + (tip.w ? fmtW(tip.w) + ' kg × ' : '') + tip.r + '</b>';
@@ -2021,6 +2075,7 @@ function tickRest() {
   $('restTime').textContent = mmss(Math.ceil(left));
   $('ringFg').style.strokeDashoffset = (CIRC * (1 - Math.max(0, left) / tot)).toFixed(1);
   $('rest').classList.toggle('ending', left <= 10);
+  updateSetWarn();
   if (left <= 0) {
     if (!restBuzzed[live.rest_until]) { restBuzzed[live.rest_until] = 1; buzz([200, 100, 200, 100, 400]); beep(); }
     hideRest(); syncRestAlarm(); return;   // the in-page buzz just ran: no second alert from the phone
