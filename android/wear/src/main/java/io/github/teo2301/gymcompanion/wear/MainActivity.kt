@@ -226,12 +226,12 @@ class MainActivity : ComponentActivity() {
     private fun buildHome() {
         content.removeAllViews()
         val plan = Store.plan
-        if (ambient) { place(tv("Gym", 20f, Color.WHITE, true), .5f, .42f, .8f); return }
+        if (ambient) { place(tv("Sollevo", 20f, Color.WHITE, true), .5f, .42f, .8f); return }
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFocusableInTouchMode = true }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(W / 9, (W * 0.14f).toInt(), W / 9, (W * 0.25f).toInt()) }
         scroll.addView(col)
         content.addView(scroll, FrameLayout.LayoutParams(-1, -1))
-        col.addView(tv("GYM", 11f, C.VOLT, true).apply { letterSpacing = 0.2f })
+        col.addView(tv("SOLLEVO", 11f, C.VOLT, true).apply { letterSpacing = 0.2f })
         Store.lifter?.let { l ->
             val lv = l.optInt("lv")
             if (Store.lastLv == 0) Store.lastLv = lv

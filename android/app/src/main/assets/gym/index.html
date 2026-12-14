@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Gym">
+<meta name="apple-mobile-web-app-title" content="Sollevo">
 <meta name="format-detection" content="telephone=no">
 <title>Sollevo</title>
 <style>
@@ -652,6 +652,7 @@ function $(id) { return document.getElementById(id); }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function buzz(p) { if (navigator.vibrate) navigator.vibrate(p || 10); }
 function fmtW(w) { return (Math.round(w * 100) / 100).toString(); }
+function perDb(name) { return !!(window.GymCore && GymCore.perDumbbell && GymCore.perDumbbell(name)); }
 function mmss(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
 function daysAgo(d) {
@@ -1365,6 +1366,7 @@ function workoutEditor(id, opts) {
     openSheet('<h2 style="margin:0 0 2px;font-size:24px">' + (isNew ? 'Add workout' : ro ? 'Workout' : 'Edit workout') + '</h2>' +
       '<p class="sub" style="margin-bottom:12px" id="weWhen">' + esc(wDay(w)) + (!isNew && w.duration_min ? ' \u00b7 ' + w.duration_min + ' min' : '') + '</p>' +
       (isNew ? '' : '<div class="tools" style="margin:0 -4px 12px"><button id="weShare">\ud83d\udce4 Share workout</button></div>') +
+      (!isNew && window.Social && Social.receivedFor ? Social.receivedFor(w.start) : '') +
       (ro ? '<p class="wro">This workout comes from your server\u2019s imported history, so it\u2019s read-only here.</p>' + (w.note ? '<p class="wro">' + esc(w.note) + '</p>' : '')
           : '<input class="txt" id="weTitle" value="' + esc(w.title) + '" placeholder="Workout name (e.g. Push)" autocomplete="off">' +
             '<div class="wmeta">' + (isNew ? '<label>Start time<input class="txt num" id="weTime" type="time" value="' + t0 + '"></label>' : '') +
@@ -1734,7 +1736,8 @@ function render() {
     esc(mname(soreM).toLowerCase()) + ' \u00b7 Swap</button>';
   var soreBtn = $('exChips').querySelector('[data-sore]');
   if (soreBtn) soreBtn.onclick = function () { buzz(8); swapSheet(idx, ex.name); };
-  $('exNote').innerHTML = ex.note ? '<div class="note">' + esc(ex.note) + '</div>' : '';
+  $('exNote').innerHTML = (ex.note ? '<div class="note">' + esc(ex.note) + '</div>' : '') +
+    (window.Social && Social.nudge ? Social.nudge(ex.name) : '');     // a friend's "add more weight!" on my last one
   if (ex.cardio && window.Cardio) {                 // cardio: timer panel instead of kg/reps steppers
     stepRow.style.display = 'none'; Cardio.render(ex, idx);
   } else {
@@ -2200,8 +2203,8 @@ function renderBody() {
     drawMap($('bodyMap'), fills, $('bodyInfo'), function (m) {
       var x = P[m];
       if (!x) return '<b>' + esc(mname(m)) + '</b> <small>· no benchmark lift logged</small>' + injBtn(m);
-      return '<b>' + esc(mname(m)) + ': ' + x.level + '</b> <small>· ' + esc(x.lift) + ' ' + fmtW(x.w) + '×' + x.r + ' (e1RM ' + fmtW(x.e1rm) + ')' +
-        (x.next_level ? ' · ' + x.next_level + ' at +' + fmtW(x.kg_to_next) + ' kg' : ' · top tier') + (x.approx ? ' · approx standard' : '') + '</small>' + injBtn(m);
+      return '<b>' + esc(mname(m)) + ': ' + x.level + '</b> <small>· ' + esc(x.lift) + ' ' + fmtW(x.w) + '×' + x.r + ' (e1RM ' + fmtW(x.e1rm) + (perDb(x.lift) ? ', per dumbbell' : '') + ')' +
+        (x.next_level ? ' · ' + x.next_level + ' at +' + fmtW(x.kg_to_next) + ' kg' + (perDb(x.lift) ? ' per dumbbell' : '') : ' · top tier') + (x.approx ? ' · approx standard' : '') + '</small>' + injBtn(m);
     });
     $('bodyLegend').innerHTML = legend([[TIER_COL[0], 'Beginner'], [TIER_COL[1], 'Novice'], [TIER_COL[2], 'Intermediate'], [TIER_COL[3], 'Advanced'], [TIER_COL[4], 'Elite']]);
     $('bodyInfo').innerHTML = '<small>Best lift per muscle vs strength standards for ' + (prog ? prog.bodyweight : '–') + ' kg · tap a muscle</small>';
@@ -2570,7 +2573,7 @@ function renderLifter(score, lv, label) {
   if (label) { $('lvNext').innerHTML = label; return; }
   var nextTierLv = (ti + 1) * 10 + 1, w = prog.weakest && prog.muscles[prog.weakest];
   $('lvNext').innerHTML = (ti < 4 ? 'Next tier <b>' + prog.levels[ti + 1] + '</b> at Lv ' + nextTierLv : 'Max tier reached') +
-    (w ? '<br>Weakest link: <b>' + esc(mname(prog.weakest)) + '</b> · +' + fmtW(w.kg_to_next) + ' kg ' + esc(w.lift.replace(/ \(.*\)/, '')) + ' → ' + esc(w.next_level || '') : '');
+    (w ? '<br>Weakest link: <b>' + esc(mname(prog.weakest)) + '</b> · +' + fmtW(w.kg_to_next) + ' kg ' + (perDb(w.lift) ? 'per dumbbell, ' : '') + esc(w.lift.replace(/ \(.*\)/, '')) + ' → ' + esc(w.next_level || '') : '');
 }
 $('lifterFig').onclick = function () {
   buzz([20, 60, 20]); var f = $('lifterFig'); f.classList.remove('flex'); void f.offsetWidth; f.classList.add('flex');
@@ -2999,7 +3002,7 @@ GymStore.create({}).then(function (s) {
     }
   });
 }).catch(function (e) {
-  console.error('gym boot', e); setOnline(false); $('hellosub').textContent = "Couldn't start Gym";
+  console.error('gym boot', e); setOnline(false); $('hellosub').textContent = "Couldn't start Sollevo";
 });
 document.addEventListener('visibilitychange', function () { if (!document.hidden && !polling && Store) poll(); });
 if (!IS_PUBLIC && !window.GYM_PUBLIC && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});

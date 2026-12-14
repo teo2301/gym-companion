@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the public Gym Companion from the shared PWA source.
+# Build the public Sollevo app from the shared PWA source.
 #
 #   source  : $GYM_SRC (default ~/projects/services/serverchat/static/gym): the one copy of the app,
 #             which a private server build also serves directly with live APIs

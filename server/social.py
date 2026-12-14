@@ -57,6 +57,9 @@ Endpoints (all JSON unless noted; prefix /gs is accepted and stripped):
   DELETE /api/me/photos/<id>                              -> {ok}   (back to private: deleted from the server)
   POST   /api/me/photos/keep        {ids:[...]}           -> {ok, removed}   (drop public copies the phone no longer has)
   POST   /api/posts/<id>/like                             -> {liked, likes}   (toggle)
+  POST   /api/users/<id>/react      {k, ex, kind}         -> {on, reactions}   (toggle; friends only, on a workout card
+                                                                          in their current profile; kind weight|reps|clap)
+  GET    /api/me/reactions                                -> {reactions:[...]}   (friends' reactions to my workouts, 60 days)
   GET    /api/posts/<id>/comments                         -> {comments:[...]}
   POST   /api/posts/<id>/comments   {text}                -> {comment}
   DELETE /api/comments/<id>                               -> {ok}   (yours, or on your post)
@@ -200,6 +203,12 @@ def init_db():
     CREATE TABLE IF NOT EXISTS backups (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       blob TEXT NOT NULL, size INTEGER NOT NULL, updated INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS reactions (
+      to_user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      from_user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      wk TEXT NOT NULL, ex TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL, created INTEGER NOT NULL,
+      PRIMARY KEY (to_user, from_user, wk, ex, kind));
+    CREATE INDEX IF NOT EXISTS reactions_to ON reactions(to_user, created);
     """)
     if not con.execute("SELECT v FROM meta WHERE k='media_key'").fetchone():
         con.execute("INSERT INTO meta VALUES ('media_key', ?)", (secrets.token_hex(32),))
@@ -383,11 +392,60 @@ def clean_workout(w):
         if isinstance(x, dict) and x.get("name"):
             lifts.append({"name": clean_text(x["name"], 60), "w": round(num(x.get("w"), 0, 1000), 2),
                           "r": int(num(x.get("r"), 0, 1000)), "sets": int(num(x.get("sets"), 0, 100))})
-    return {"title": clean_text(w.get("title"), 60) or "Workout",
-            "date": clean_text(w.get("date"), 10), "minutes": int(num(w.get("minutes"), 0, 1000)),
-            "sets": int(num(w.get("sets"), 0, 2000)), "volume": int(num(w.get("volume"), 0, 10_000_000)),
-            "lv": int(num(w.get("lv"), 0, 50)), "tier": clean_text(w.get("tier"), 20),
-            "lifts": lifts, "prs": [clean_text(p, 80) for p in (w.get("prs") or [])[:8] if p]}
+    out = {"title": clean_text(w.get("title"), 60) or "Workout",
+           "date": clean_text(w.get("date"), 10), "minutes": int(num(w.get("minutes"), 0, 1000)),
+           "sets": int(num(w.get("sets"), 0, 2000)), "volume": int(num(w.get("volume"), 0, 10_000_000)),
+           "lv": int(num(w.get("lv"), 0, 50)), "tier": clean_text(w.get("tier"), 20),
+           "lifts": lifts, "prs": [clean_text(p, 80) for p in (w.get("prs") or [])[:8] if p]}
+    ex = clean_workout_detail(w.get("ex"))
+    if ex:
+        out["ex"] = ex
+    k = str(w.get("k") or "")
+    if re.fullmatch(r"\d{1,16}", k):
+        out["k"] = k                     # the workout's start time (ms): what friends' reactions attach to
+    return out
+
+
+REACTION_KINDS = ("weight", "reps", "clap")
+REACTION_DAYS = 60
+
+
+def reactions_on(con, owner, viewer, keys=None):
+    """Reactions on `owner`'s workouts, as `viewer` (a friend or the owner) may see them: who, which workout/exercise, what."""
+    since = now_ms() - REACTION_DAYS * 86400000
+    rows = con.execute("SELECT r.*, u.name FROM reactions r JOIN users u ON u.id=r.from_user "
+                       "WHERE r.to_user=? AND r.created>=? ORDER BY r.created", (owner, since)).fetchall()
+    return [{"k": r["wk"], "ex": r["ex"], "kind": r["kind"], "from": r["from_user"], "name": r["name"],
+             "mine": r["from_user"] == viewer, "at": r["created"]}
+            for r in rows if keys is None or r["wk"] in keys]
+
+
+SET_TAGS = {"warmup", "failure", "restpause", "backoff", "drop", "cardio"}
+
+
+def clean_workout_detail(ex):
+    """Every exercise and set of a shared workout (tap a friend's workout to see it). Optional: older apps don't send it.
+    Each set is [kg, reps] plus optional t (tag), sec (timed/cardio) and km (cardio); all clamped, at most 30 x 30."""
+    out = []
+    for x in (ex if isinstance(ex, list) else [])[:30]:
+        if not isinstance(x, dict) or not x.get("n"):
+            continue
+        sets = []
+        for s in (x.get("s") if isinstance(x.get("s"), list) else [])[:30]:
+            if not isinstance(s, dict):
+                continue
+            c = {"w": _num(s.get("w"), 0, 1000, 2), "r": _num(s.get("r"), 0, 1000)}
+            t = str(s.get("t") or "")
+            if t in SET_TAGS:
+                c["t"] = t
+            if s.get("sec"):
+                c["sec"] = _num(s.get("sec"), 0, 86400)
+            if s.get("km"):
+                c["km"] = _num(s.get("km"), 0, 1000, 2)
+            sets.append(c)
+        if sets:
+            out.append({"n": clean_text(x["n"], 60), "s": sets})
+    return out
 
 
 def _num(v, lo, hi, nd=None):
@@ -1146,9 +1204,36 @@ class Handler(BaseHTTPRequestHandler):
                 prof["days"] = [{"d": w["date"], "t": w.get("title") or "Workout", "m": w.get("minutes") or 0,
                                  "v": w.get("volume") or 0, "s": w.get("sets") or 0}
                                 for w in prof["workouts"] if w.get("date")]
+            keys = {w.get("k") for w in ((prof or {}).get("workouts") or []) if w.get("k")}
             return 200, {"ok": True, "user": user_json(u), "mine": u["id"] == uid, "posts": nposts,
                          "profile": prof, "updated": row["updated"] if row else None,
-                         "photos": photos}
+                         "photos": photos, "reactions": reactions_on(con, u["id"], uid, keys)}
+        m = re.fullmatch(r"/api/users/([0-9a-f]{16})/react", path)
+        if m and method == "POST":
+            to = m.group(1)
+            if to == uid:
+                raise ApiError(400, "you can't react to your own workout")
+            if not are_friends(con, uid, to):
+                raise ApiError(404, "profile not found")
+            b = self._json()
+            k, ex, kind = str(b.get("k") or ""), clean_text(b.get("ex"), 60), str(b.get("kind") or "")
+            if kind not in REACTION_KINDS:
+                raise ApiError(400, "unknown reaction")
+            row = con.execute("SELECT data FROM profiles WHERE user_id=?", (to,)).fetchone()
+            card = next((w for w in (json.loads(row["data"]).get("workouts") or []) if w.get("k") == k), None) if row and k else None
+            if not card:
+                raise ApiError(404, "workout not found")
+            if ex and ex not in {x.get("n") for x in (card.get("ex") or [])}:
+                raise ApiError(404, "exercise not found in that workout")
+            key = (to, uid, k, ex, kind)
+            if con.execute("SELECT 1 FROM reactions WHERE to_user=? AND from_user=? AND wk=? AND ex=? AND kind=?", key).fetchone():
+                con.execute("DELETE FROM reactions WHERE to_user=? AND from_user=? AND wk=? AND ex=? AND kind=?", key); on = False
+            else:
+                con.execute("INSERT INTO reactions VALUES (?,?,?,?,?,?)", key + (now_ms(),)); on = True
+            con.execute("DELETE FROM reactions WHERE to_user=? AND created<?", (to, now_ms() - REACTION_DAYS * 86400000))
+            return 200, {"ok": True, "on": on, "reactions": reactions_on(con, to, uid, {k})}
+        if method == "GET" and path == "/api/me/reactions":
+            return 200, {"ok": True, "reactions": [dict(r, mine=False) for r in reactions_on(con, uid, uid)]}
         if method == "POST" and path == "/api/me/code":
             con.execute("UPDATE users SET code=? WHERE id=?", (new_code(con), uid))
             return 200, {"ok": True, "me": reload_me()}
@@ -1176,6 +1261,7 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/friends/([0-9a-f]{16})", path)
         if m and method == "DELETE":
             con.execute("DELETE FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)", (uid, m.group(1), m.group(1), uid))
+            con.execute("DELETE FROM reactions WHERE (to_user=? AND from_user=?) OR (to_user=? AND from_user=?)", (uid, m.group(1), m.group(1), uid))
             return 200, {"ok": True}
 
         if method == "POST" and path == "/api/posts":

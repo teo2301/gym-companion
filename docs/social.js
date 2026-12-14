@@ -9,6 +9,7 @@ var BASE = String(window.GYM_SOCIAL_API || '').replace(/\/+$/, '');
 var ORIGIN = BASE.replace(/^(https?:\/\/[^\/]+).*$/, '$1');
 var INVITE_URL = 'https://teo2301.github.io/gym-companion/#friend=';
 var token = null, me = null, pendingInvite = null, feedCache = [], shareOn = true, lastSync = 0, lastSig = '', owner = null, lastOwnSig = '', lastOwnAt = 0, lastPhotoAt = 0;
+var received = [], receivedAt = 0, myCards = null;   // friends' reactions to my workouts; my recent cards (k + exercise names)
 var SNAP_MAX = 900 * 1024;            // the server takes up to 1 MB; trim history before that
 
 function $(id) { return document.getElementById(id); }
@@ -150,6 +151,14 @@ function styles() {
     '.pvm{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:13.5px}.pvm span{width:84px;flex:none;color:var(--dim)}',
     '.pvm div{flex:1;height:8px;border-radius:6px;background:var(--card2);overflow:hidden}.pvm small{width:78px;flex:none;text-align:right;color:var(--dim);font-size:12px}',
     '.pvwd{color:var(--dim);font-size:12.5px;margin:10px 4px -4px}',
+    '.pvwk{display:block;cursor:pointer;border-radius:14px;-webkit-tap-highlight-color:transparent}.pvwk .swk{transition:transform .12s}.pvwk:active .swk{transform:scale(.98)}',
+    '.pvmore{display:block;text-align:right;color:var(--dim);font-size:13px;font-weight:700;padding:8px 4px 0;min-height:28px}',
+    '.pvback{min-height:44px;padding:0 4px;color:var(--dim);font-weight:700;font-size:15px}.pvback:active{transform:scale(.97)}',
+    '.pwx{background:var(--card);border-radius:14px;padding:10px 12px;margin-top:10px}.pwx>b{display:block;font-size:15.5px;margin-bottom:2px}',
+    '.pws{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:6px 0;border-top:1px solid var(--line)}.pws span{color:var(--dim)}',
+    '.prr{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.prb{min-height:44px;padding:0 14px;border-radius:12px;background:var(--card2);color:var(--text);font-weight:700;font-size:14px}',
+    '.prb:active{transform:scale(.96)}.prb.on{color:var(--accent-text);box-shadow:inset 0 0 0 1px var(--line)}.prb small{opacity:.75;margin-left:2px}.prb:disabled{opacity:.6}',
+    '.prs{margin-top:8px;font-size:13.5px;color:var(--dim);line-height:1.45;overflow-wrap:anywhere}.prs b{color:var(--text);margin-right:4px}.prs small{color:var(--dim2)}',
     '.stog{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px;font-size:15px}.stog input{width:22px;height:22px;accent-color:var(--volt)}'
   ].join('\n');
   document.head.appendChild(s);
@@ -530,6 +539,19 @@ function cardFor(w, summary) {
     prs: ((summary && summary.prs) || []).filter(function (p) { return p.kind !== 'reps'; })
       .map(function (p) { return p.ex + ' ' + kg(p.w) + ' kg × ' + p.r; })};
 }
+/* Every exercise and set of one workout for the friend detail sheet (compact; the server caps it at 30 x 30). */
+function detailFor(w) {
+  return ((w && w.exercises) || []).slice(0, 30).map(function (x) {
+    var sets = (x.sets || []).slice(0, 30).map(function (t) {
+      var c = {w: Number(t.w) || 0, r: Number(t.r) || 0};
+      if (t.type && t.type !== 'normal') c.t = t.type;
+      if (t.sec > 0) c.sec = t.sec;
+      if (t.km > 0) c.km = t.km;
+      return c;
+    });
+    return sets.length ? {n: x.name, s: sets} : null;
+  }).filter(Boolean);
+}
 /* Optional "about me" shown on my profile: each of weight / height / favourite lift only if I ticked it (default off). */
 function bodyShare(sb, bw, ht, fav) {
   var out = {}; sb = sb || {};
@@ -562,8 +584,9 @@ function buildSnapshot() {
     while (weeks[k]) { streak++; k--; }
     var recent = list.filter(function (w) { return w.start > Date.now() - 84 * 86400000; }).length;
     var oldest = list.length ? list[list.length - 1].date_str : '';
-    return Promise.all(list.slice(0, 12).map(function (w) { return Store.workout(w.id).then(function (f) { return cardFor(f); }).catch(function () { return null; }); }))
+    return Promise.all(list.slice(0, 12).map(function (w) { return Store.workout(w.id).then(function (f) { var c = cardFor(f); c.ex = detailFor(f); if (f.start > 0) c.k = String(Math.round(f.start)); return c; }).catch(function () { return null; }); }))
       .then(function (cards) {
+        myCards = cards.filter(Boolean).map(function (c) { return {k: c.k, names: (c.ex || []).map(function (x) { return x.n; })}; });
         var mn = window.mname || function (x) { return x; };
         var snap = {lv: o.lv, tier: o.tier, score: o.score, xp: ((o.score * 10) % 1), shared: true,
           muscles: Object.keys(P.muscles || {}).map(function (m) { var x = P.muscles[m]; return {name: mn(m), level: x.level, score: x.score, lift: x.lift || ''}; })
@@ -593,7 +616,8 @@ function fit(snap) {
     function () { snap.days = snap.days.slice(0, 1500); },
     function () { snap.progress && (snap.progress.stats.workouts = snap.progress.stats.workouts.slice(-1000)); },
     function () { snap.progress && (snap.progress.prog.weeks = snap.progress.prog.weeks.slice(-104)); },
-    function () { snap.days = snap.days.slice(0, 600); snap.progress && (snap.progress.stats.workouts = snap.progress.stats.workouts.slice(-400)); }];
+    function () { snap.days = snap.days.slice(0, 600); snap.progress && (snap.progress.stats.workouts = snap.progress.stats.workouts.slice(-400)); },
+    function () { snap.workouts.forEach(function (w) { delete w.ex; }); }];
   for (var i = 0; JSON.stringify(snap).length > SNAP_MAX && i < cuts.length; i++) cuts[i]();
   return snap;
 }
@@ -613,6 +637,7 @@ function setSharing(on) {
 function sync(force) {
   if (token && enabled()) { ownerSync(force); syncPhotos(force); }
   if (!token || !enabled()) return Promise.resolve();
+  loadReceived(force);
   if (!force && Date.now() - lastSync < 5 * 60 * 1000) return Promise.resolve();
   return buildSnapshot().then(function (snap) {
     if (!snap) return;
@@ -727,8 +752,10 @@ function profileView(id) {
     if (p.achievements && p.achievements.count) h += '<div class="label" style="margin:14px 2px 6px">Achievements</div>' + achievementsLine(p.achievements);
     if (window.Focus) h += '<div class="label" style="margin:14px 2px 6px">Focus areas</div><div id="pvFocus"></div>';
     h += photosHtml;
-    h += '<div class="label" style="margin:14px 2px 6px">Recent workouts</div>' + (p.workouts.length ? p.workouts.map(function (w) {
-      return '<div class="pvwd">' + e(w.date) + '</div>' + workoutCard(w);
+    h += '<div class="label" style="margin:14px 2px 6px">Recent workouts</div>' + (p.workouts.length ? p.workouts.map(function (w, i) {
+      return '<div class="pvwd">' + e(w.date) + '</div>' + (w.ex && w.ex.length
+        ? '<div class="pvwk" role="button" tabindex="0" data-wi="' + i + '">' + workoutCard(w) + '<span class="pvmore">See all sets ›</span></div>'
+        : workoutCard(w));
     }).join('') : '<p class="sub">No workouts yet.</p>');
     $('pv').innerHTML = h;
     // phase Q: the scene behind the character (my own choice; a friend's only when the snapshot carries it)
@@ -746,8 +773,112 @@ function profileView(id) {
       buzz(); closeSheet();
       Trophy.openSnapshot(p.progress, {name: u.name, mine: j.mine, readOnly: true, back: function () { profileView(id); }});
     };
+    Array.prototype.forEach.call($('pv').querySelectorAll('[data-wi]'), function (c) {
+      function go() { buzz(); workoutDetail(p.workouts[+c.getAttribute('data-wi')], u, j.mine, id, j.reactions || []); }
+      c.onclick = go;
+      c.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } };
+    });
     drawPhotos();
   }).catch(function (err) { if ($('pv')) $('pv').innerHTML = '<p class="sub">' + e(err.message) + '</p>'; });
+}
+/* One of a friend's recent workouts, every set (read-only). Built from the whitelisted snapshot, all text escaped. */
+var SET_TAG = {failure: 'to failure', drop: 'drop set', restpause: 'rest-pause', backoff: 'back-off'};
+function setLine(x) {
+  if (x.t === 'cardio' || x.km > 0) {
+    var bits = [];
+    if (x.sec > 0) bits.push(Math.round(x.sec / 60) + ' min');
+    if (x.km > 0) bits.push(kg(x.km) + ' km');
+    return bits.join(' · ') || '–';
+  }
+  if (!(x.r > 0) && x.sec > 0) return (x.w > 0 ? kg(x.w) + ' kg · ' : '') + x.sec + ' s';
+  return (x.w > 0 ? kg(x.w) + ' kg × ' : '') + (x.r || 0) + (x.w > 0 ? '' : ' reps');
+}
+var REACT = {weight: {btn: 'Add weight', say: 'add more weight!'}, reps: {btn: 'More reps', say: 'add more reps!'}, clap: {btn: '👏', say: '👏'}};
+/* What a friend said, as one line: "Alice: add more weight! · Sara 👏" (names escaped). */
+function saidLine(list) {
+  return list.map(function (r) { return e(r.name) + (r.kind === 'clap' ? ' 👏' : ': ' + REACT[r.kind].say); }).join(' · ');
+}
+/* Buttons for one exercise (ex) or the whole workout (ex = ''): mine are pressed, others' counted. */
+function reactRow(rs, ex) {
+  var kinds = ex ? ['weight', 'reps', 'clap'] : ['clap'];
+  return '<div class="prr">' + kinds.map(function (k) {
+    var all = rs.filter(function (r) { return r.ex === ex && r.kind === k; }), on = all.some(function (r) { return r.mine; });
+    var lab = ex ? REACT[k].btn : '👏 Great session';
+    return '<button type="button" class="prb' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-rx="' + e(ex) + '" data-rk="' + k + '">' +
+      lab + (all.length ? ' <small class="num">' + all.length + '</small>' : '') + '</button>';
+  }).join('') + '</div>';
+}
+function workoutDetail(w, u, mine, id, reactions) {
+  if (!w) return;
+  var rs = (reactions || []).filter(function (r) { return w.k && r.k === w.k; });
+  var d = /^\d{4}-\d{2}-\d{2}$/.test(w.date || '') ? new Date(w.date + 'T12:00:00').toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}) : (w.date || '');
+  var bits = [d, w.minutes ? w.minutes + ' min' : '', w.sets ? w.sets + (w.sets === 1 ? ' set' : ' sets') : '', w.volume ? w.volume.toLocaleString() + ' kg' : ''].filter(Boolean);
+  var h = '<button type="button" class="pvback" id="pwBack">‹ ' + e(mine ? 'My profile' : u.name) + '</button>' +
+    '<h2 style="margin:8px 0 2px;font-size:24px">' + e(w.title) + '</h2><div class="sub" id="pwSub">' + e(bits.join(' · ')) + '</div>';
+  var canReact = !mine && !!w.k;
+  function said(ex) {
+    var l = rs.filter(function (r) { return r.ex === ex; });
+    return l.length ? '<div class="prs" data-said="' + e(ex) + '">' + saidLine(l) + '</div>' : '';
+  }
+  function body() {
+    var b = canReact ? reactRow(rs, '') : said('');
+    b += (w.ex || []).map(function (x) {
+      var n = 0;
+      return '<div class="pwx"><b>' + e(x.n) + '</b>' + x.s.map(function (s) {
+        var lab = s.t === 'warmup' ? 'Warm-up' : s.t === 'cardio' ? '' : 'Set ' + (++n);
+        return '<div class="pws"><span>' + e(lab + (SET_TAG[s.t] ? ' · ' + SET_TAG[s.t] : '')) + '</span><b class="num">' + e(setLine(s)) + '</b></div>';
+      }).join('') + (canReact ? reactRow(rs, x.n) : said(x.n)) + '</div>';
+    }).join('');
+    if ((w.prs || []).length) b += '<div class="sprs">' + w.prs.map(function (p) { return '<span>🏆 ' + e(p) + '</span>'; }).join('') + '</div>';
+    return b;
+  }
+  openSheet('<div id="pw">' + h + '<div id="pwBody">' + body() + '</div></div>');
+  $('pwBack').onclick = function () { buzz(); profileView(id); };
+  function wire() {
+    Array.prototype.forEach.call($('pwBody').querySelectorAll('[data-rk]'), function (btn) {
+      btn.onclick = function () {
+        buzz(8); btn.disabled = true;
+        api('POST', '/api/users/' + encodeURIComponent(id) + '/react', {k: w.k, ex: btn.getAttribute('data-rx'), kind: btn.getAttribute('data-rk')}).then(function (j) {
+          rs = j.reactions || [];
+          if (friendCache[id]) friendCache[id].reactions = (friendCache[id].reactions || []).filter(function (r) { return r.k !== w.k; }).concat(rs);
+          if ($('pwBody')) { $('pwBody').innerHTML = body(); wire(); }
+        }).catch(function (err) { btn.disabled = false; toast(err.message); });
+      };
+    });
+  }
+  if (canReact) wire();
+}
+/* ---------- friends' reactions to my workouts: on the workout, and as a nudge the next time I do that exercise */
+function loadReceived(force) {
+  if (!token || !enabled() || (!force && Date.now() - receivedAt < 2 * 60 * 1000)) return Promise.resolve(received);
+  receivedAt = Date.now();
+  return api('GET', '/api/me/reactions').then(function (j) {
+    var was = JSON.stringify(received); received = j.reactions || [];
+    // a nudge arrived mid-workout: show it on the live card now
+    if (JSON.stringify(received) !== was && window.live && !window.live.finished && typeof window.render === 'function') window.render();
+    return received;
+  }).catch(function () { return received; });
+}
+/* "Alice: add more weight!" for the live card: only what was said about my most recent workout with this exercise. */
+function nudgeFor(name) {
+  var l = received.filter(function (r) { return r.ex === name && r.kind !== 'clap'; });
+  if (!l.length) return '';
+  var newest = null;
+  (myCards || []).forEach(function (c) { if (c.k && c.names.indexOf(name) >= 0 && (!newest || +c.k > +newest)) newest = c.k; });
+  if (newest) l = l.filter(function (r) { return r.k === newest; });
+  else {                                                  // my cards aren't built yet: the latest workout reacted to, last 3 weeks
+    var top = Math.max.apply(null, l.map(function (r) { return +r.k; }));
+    l = l.filter(function (r) { return +r.k === top && top > Date.now() - 21 * 86400000; });
+  }
+  return l.length ? '<div class="note fnudge">💬 ' + saidLine(l) + '</div>' : '';
+}
+/* Everything friends said on one of my workouts (by its start time), for the workout editor. */
+function receivedFor(start) {
+  var k = String(Math.round(+start || 0)), l = received.filter(function (r) { return r.k === k; });
+  if (!l.length) return '';
+  return '<div class="prs" id="weReact"><b>Friends</b> ' + l.map(function (r) {
+    return e(r.name) + (r.kind === 'clap' ? ' 👏' : ': ' + REACT[r.kind].say) + (r.ex ? ' <small>(' + e(r.ex) + ')</small>' : '');
+  }).join(' · ') + '</div>';
 }
 
 /* ---------- feed */
@@ -875,5 +1006,5 @@ function init() {
 window.Social = {sync: sync, init: init, renderHome: renderHome, share: shareSheet, feed: feedSheet, friends: friendsSheet,
   joined: function () { return !!token; }, enabled: enabled, profile: profileView,
   sharing: function () { return shareOn; }, setSharing: setSharing, setPhotoPublic: setPhotoPublic, syncPhotos: syncPhotos,
-  api: api};
+  api: api, nudge: nudgeFor, receivedFor: receivedFor, loadReceived: loadReceived};
 })();

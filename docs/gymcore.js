@@ -603,6 +603,11 @@ function customMap(custom) {
 // keyword RULES, same order as gym_muscles.muscles_for.
 var PRESETS = {}, PRESET_NAMES = [], CARDIO = {}, TIMED = {};
 function isCardio(name) { return has(CARDIO, name); }
+/* Dumbbell lifts are logged per dumbbell (one hand), and their standards are per dumbbell too: display only. */
+function perDumbbell(name) {
+  var n = String(name || '');
+  return /\(dumbbell\)/i.test(n) || (has(PRESETS, n) && PRESETS[n].equipment === 'dumbbell');
+}
 // Timed holds (plank, side plank): logged in seconds, never as weight x reps.
 var TIMED_RE = /\bplank\b|wall ?sit|dead ?hang|hollow ?hold|isometric/i;
 function isTimed(name) { return has(TIMED, String(name || '')) || TIMED_RE.test(String(name || '')); }
@@ -2418,7 +2423,7 @@ function csv(sessions) {
 }
 
 global.GymCore = {
-  MUSCLES: MUSCLES, LEVELS: LEVELS, MUSCLE_LIFTS: MUSCLE_LIFTS, APPROX: APPROX, MAIN_LIFTS: MAIN_LIFTS,
+  MUSCLES: MUSCLES, LEVELS: LEVELS, MUSCLE_LIFTS: MUSCLE_LIFTS, APPROX: APPROX, MAIN_LIFTS: MAIN_LIFTS, perDumbbell: perDumbbell,
   STRENGTH_STANDARDS: STRENGTH_STANDARDS, BODYWEIGHT_LOADED: BODYWEIGHT_LOADED, FIELDS: FIELDS,
   UPPER: UPPER, LOWER: LOWER,
   FEMALE_ABS: FEMALE_ABS, standardsFor: standardsFor,

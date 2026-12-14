@@ -183,6 +183,17 @@ near(chinLine.ratio, Math.round(G.rateLift('Chin Up', chinLine.e1rm, 80, 'male')
 eq(G.bwStrength({}, FIX, WEST, {bodyweight: 80}), null, 'no rated muscles = no line');
 eq(G.bwStrength(prog.muscles, FIX, [], {bodyweight: 0}), null, 'no bodyweight anywhere = no line');
 
+/* ---------- 4b. dumbbell lifts are shown "per dumbbell" (display only, the ratio is unchanged) ---------- */
+ok(G.perDumbbell('Shoulder Press (Dumbbell)'), 'perDumbbell: (Dumbbell) in the name');
+ok(G.perDumbbell('bench press (dumbbell)'), 'perDumbbell: case-insensitive');
+ok(!G.perDumbbell('Overhead Press (Barbell)'), 'perDumbbell: barbell is not');
+ok(!G.perDumbbell('Shoulder Press (Machine)'), 'perDumbbell: machine is not');
+ok(!G.perDumbbell(''), 'perDumbbell: blank is not');
+G.setPresets([{name: 'Goblet Squat', equipment: 'dumbbell', primary: ['quads']}]);
+ok(G.perDumbbell('Goblet Squat'), 'perDumbbell: preset with dumbbell equipment');
+G.setPresets([]);
+eq(G.bwRatio('Shoulder Press (Dumbbell)', 28.8, 75), 28.8 / 75, 'per-dumbbell ratio: one dumbbell over bodyweight');
+
 /* ---------- 5. real data copy: the line and one chart, printed ---------- */
 const real = realSessions();
 if (real.error) {

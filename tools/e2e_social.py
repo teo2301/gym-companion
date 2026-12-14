@@ -227,6 +227,29 @@ def main():
         check(B.locator("#pv .swk").count() >= 1, "Alice's recent workouts are listed")
         B.screenshot(path=SHOTS / "social-5-bob-views-alice.png")
 
+        # Tap one of Alice's recent workouts: every set, read-only, then back to her profile
+        check(B.locator("#pv .pvwk[data-wi]").count() >= 1, "Alice's recent workout can be opened")
+        B.click("#pv .pvwk[data-wi='0']"); B.wait_for_selector("#pw .pwx", timeout=5000)
+        a_sets = A.evaluate("""Store.workouts().then(function (l) { return Store.workout(l[0].id); }).then(function (w) {
+          return w.exercises.reduce(function (t, x) { return t + x.sets.length; }, 0); })""")
+        check(B.locator("#pw .pws").count() == a_sets, "the workout sheet lists every set (%d)" % a_sets)
+        check(B.locator("#pw input, #pw [contenteditable]").count() == 0, "a friend's workout is read-only")
+        B.screenshot(path=SHOTS / "social-5b-bob-alice-workout-sets.png")
+        # Quick reactions: Bob nudges one exercise and applauds the session; Alice sees both
+        ex0 = B.get_attribute("#pw .pwx .prb[data-rk='weight']", "data-rx")
+        B.click("#pw .pwx .prb[data-rk='weight']"); B.wait_for_selector("#pw .pwx .prb.on[data-rk='weight']", timeout=5000)
+        B.click("#pw .prb[data-rx=''][data-rk='clap']"); B.wait_for_selector("#pw .prb.on[data-rx=''][data-rk='clap']", timeout=5000)
+        check(B.locator("#pw .prb.on").count() == 2, "Bob's two reactions show as pressed")
+        B.screenshot(path=SHOTS / "social-5c-bob-reacts.png")
+        nudge = A.evaluate("Social.loadReceived(true).then(function () { return Social.nudge(%r); })" % ex0)
+        check("add more weight" in nudge and "Bob" in nudge, "Alice gets the nudge for her next %s (%r)" % (ex0, nudge))
+        A.evaluate("Store.workouts().then(function (l) { workoutEditor(l[0].id); })"); A.wait_for_selector("#weReact", timeout=5000)
+        wr = A.inner_text("#weReact")
+        check("Bob" in wr and "👏" in wr and "add more weight" in wr, "Alice's workout shows what friends said (%r)" % wr)
+        A.screenshot(path=SHOTS / "social-5d-alice-sees-reactions.png")
+        A.evaluate("closeSheet()"); A.wait_for_timeout(300)
+        B.click("#pwBack"); B.wait_for_selector("#pv .pvnum", timeout=8000)
+
         # --- 1.19: header name, Alice's calendar + full Progress for Bob (read-only)
         check(A.inner_text("#hello").strip() == "Hi Alice", "Alice's header says 'Hi Alice' (her Friends name)")
         a_title = A.evaluate("Store.workouts().then(function (l) { return l[0].title; })")

@@ -3,6 +3,24 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.42 — 14 Dec 2026: friends' sets and quick reactions
+
+- **See a friend's whole workout.** On a friend's profile, tap one of their recent workouts (*See all sets*) to see
+  every exercise and every set: weight × reps, warm-ups, drop sets, timed holds and cardio. Read-only.
+- **Quick reactions.** In that workout, react to each exercise with **Add weight**, **More reps** or **👏**, or
+  applaud the whole thing with **👏 Great session**. Tap again to take it back.
+- **See what friends said.** Reactions show on your own workout (and on your profile as friends see it), and the next
+  time you do that exercise the live set card shows the nudge, e.g. "💬 Luca: add more weight!".
+  Reactions are friends-only, kept for 60 days, and removed if you unfriend or delete your account.
+- **Dumbbell lifts say "per dumbbell".** Strength ratios, benchmarks and "kg to the next level" for dumbbell lifts
+  count one dumbbell (as you log them), and now say so.
+- **Split squats.** Split Squat (Dumbbell), (Barbell) and (Bodyweight) are in the exercise list.
+- **Fix:** before noon on a Monday (or the 1st, in the monthly view) the Progress training chart left out the
+  current week.
+- **Sollevo everywhere.** The iPhone home-screen name, backup file names (`sollevo-backup-….json`; old backups still
+  restore) and the watch app's name, tile and header now say Sollevo.
+- Install over the existing app; your data is kept. Update the watch app too for its new name.
+
 ## 1.41 — 13 Dec 2026: Sollevo, with a new mark
 
 - **New name.** Gym Companion is now **Sollevo** (Italian, "I lift"). The launcher, the tab title, the

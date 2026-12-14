@@ -138,7 +138,7 @@ var Backup = {
     return store.backupData({includeCycle: includeCycle}).then(function (data) {
       return (global.GymPhoto ? global.GymPhoto.data() : Promise.resolve(null)).then(function (character) {
         if (character) data.character = character;   // photos stay on-device; only this file carries them
-        return store.saveFile('gym-backup-' + today() + '.json', JSON.stringify(data, null, 2))
+        return store.saveFile('sollevo-backup-' + today() + '.json', JSON.stringify(data, null, 2))
           .then(function (ok) {
             // false = share sheet cancelled or the Android bridge failed: don't count it as a backup
             if (ok === false) { say('Backup not saved'); return null; }
@@ -156,7 +156,7 @@ var Backup = {
         (global.GymCore && typeof global.GymCore.csv === 'function'
           ? global.GymCore.csv(data.sessions || []) : '');
       if (!text || text.indexOf('\n') < 0) { say('Nothing to export yet'); return null; }
-      return store.saveFile('gym-workouts-' + today() + '.csv', text).then(function (ok) {
+      return store.saveFile('sollevo-workouts-' + today() + '.csv', text).then(function (ok) {
         if (ok === false) { say('CSV not saved'); return null; }
         say('Workout CSV saved'); return text;
       });

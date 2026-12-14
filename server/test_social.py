@@ -325,6 +325,42 @@ def main():
         check(call(base, "PUT", "/api/me/profile", prof, token=B)[0] == 200, "profile snapshot saved")
         s, r, _ = call(base, "GET", "/api/users/%s" % b_me["id"], token=A)
         check(s == 200 and r["profile"]["lv"] == 26 and r["profile"]["workouts"][0]["title"] == "Push", "friend can view a profile")
+        check("ex" not in r["profile"]["workouts"][0], "a card from an older app has no set detail")
+        # every set of a recent workout (tap a friend's workout): kept, clamped, tags whitelisted, junk dropped
+        det = [{"n": "Bench Press (Barbell)", "s": [{"w": 40, "r": 10, "t": "warmup"}, {"w": 80, "r": 8}, {"w": 9e9, "r": -3, "t": "<x>", "evil": 1}]},
+               {"n": "Plank", "s": [{"w": 0, "r": 0, "sec": 60}]}, {"n": "Treadmill", "s": [{"t": "cardio", "sec": 900, "km": 2.5}]},
+               {"n": "", "s": [{"w": 1, "r": 1}]}, {"n": "No sets", "s": []}, "junk"] + [{"n": "X%d" % i, "s": [{"w": 1, "r": 1}] * 40} for i in range(40)]
+        call(base, "PUT", "/api/me/profile", dict(prof, workouts=[dict(prof["workouts"][0], ex=det)]), token=B)
+        ex = call(base, "GET", "/api/users/%s" % b_me["id"], token=A)[1]["profile"]["workouts"][0]["ex"]
+        check(ex[0] == {"n": "Bench Press (Barbell)", "s": [{"w": 40, "r": 10, "t": "warmup"}, {"w": 80, "r": 8}, {"w": 1000, "r": 0}]}
+              and ex[1] == {"n": "Plank", "s": [{"w": 0, "r": 0, "sec": 60}]}
+              and ex[2] == {"n": "Treadmill", "s": [{"w": 0, "r": 0, "t": "cardio", "sec": 900, "km": 2.5}]}
+              and all(x["n"] for x in ex) and len(ex) <= 30 and max(len(x["s"]) for x in ex) <= 30,
+              "friend sees every set of a workout, whitelisted and capped")
+        # quick reactions (Add more weight! / Add more reps! / applaud) on a friend's workout and its exercises
+        K = "1797000000000"
+        card = dict(prof["workouts"][0], k=K, ex=[{"n": "Bench Press (Barbell)", "s": [{"w": 80, "r": 8}]}])
+        call(base, "PUT", "/api/me/profile", dict(prof, workouts=[card, dict(card, k="bad key!")]), token=B)
+        ws = call(base, "GET", "/api/users/%s" % b_me["id"], token=A)[1]["profile"]["workouts"]
+        check(ws[0].get("k") == K and "k" not in ws[1], "workout key kept only when it is a timestamp")
+        react = lambda tok, body, who=b_me["id"]: call(base, "POST", "/api/users/%s/react" % who, body, token=tok)
+        s, r, _ = react(A, {"k": K, "ex": "Bench Press (Barbell)", "kind": "weight"})
+        check(s == 200 and r["on"] and r["reactions"][0]["kind"] == "weight" and r["reactions"][0]["mine"], "friend reacts: add more weight on an exercise")
+        check(react(A, {"k": K, "ex": "Bench Press (Barbell)", "kind": "weight"})[1]["on"] is False, "tapping again takes it back")
+        react(A, {"k": K, "ex": "Bench Press (Barbell)", "kind": "weight"})
+        check(react(A, {"k": K, "ex": "", "kind": "clap"})[1]["on"], "friend applauds the whole workout")
+        check(react(A, {"k": K, "ex": "", "kind": "<script>"})[0] == 400, "unknown reaction refused")
+        check(react(A, {"k": "123", "ex": "", "kind": "clap"})[0] == 404, "reaction on a workout not in the profile refused")
+        check(react(A, {"k": K, "ex": "Squat", "kind": "reps"})[0] == 404, "reaction on an exercise not in that workout refused")
+        check(react(B, {"k": K, "ex": "", "kind": "clap"})[0] == 400, "no reacting to your own workout")
+        check(react(C, {"k": K, "ex": "", "kind": "clap"})[0] == 404, "stranger can't react")
+        rs = call(base, "GET", "/api/users/%s" % b_me["id"], token=A)[1]["reactions"]
+        check(sorted((x["ex"], x["kind"]) for x in rs) == [("", "clap"), ("Bench Press (Barbell)", "weight")] and all(x["mine"] for x in rs),
+              "profile carries the reactions on its workouts")
+        mine = call(base, "GET", "/api/me/reactions", token=B)[1]["reactions"]
+        check(len(mine) == 2 and all(x["name"] == "Alice" and x["k"] == K and not x["mine"] for x in mine), "the lifter sees who reacted to what")
+        check(call(base, "GET", "/api/me/reactions", token=C)[1]["reactions"] == [], "no reactions for someone else")
+        call(base, "PUT", "/api/me/profile", prof, token=B)
         # phase D/Q: achievements and the chosen scene survive the whitelist, scrubbed and clamped
         call(base, "PUT", "/api/me/profile", dict(prof, achievements={"count": 7, "top": ["first_workout", "level_10"]}, bg="rooftop"), token=B)
         pv = call(base, "GET", "/api/users/%s" % b_me["id"], token=A)[1]["profile"]
@@ -445,6 +481,7 @@ def main():
         check(new != old and call(base, "POST", "/api/friends", {"code": old}, token=C)[0] == 404, "reset code: old code dead")
         check(call(base, "DELETE", "/api/friends/%s" % a_me["id"], token=B)[0] == 200 and
               call(base, "GET", "/api/feed", token=B)[1]["posts"] == [], "unfriend: posts disappear both ways")
+        check(call(base, "GET", "/api/me/reactions", token=B)[1]["reactions"] == [], "unfriend: their reactions go too")
 
         s, h1, hdr = call(base, "GET", "/api/me", token=A, origin="https://teo2301.github.io")
         check(hdr.get("Access-Control-Allow-Origin") == "https://teo2301.github.io", "CORS allows the web app")

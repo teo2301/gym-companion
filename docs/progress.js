@@ -249,7 +249,8 @@ function bwLineText(st, pr) {
     bodyweight: pr.bodyweight, sex: pr.benchmarks && pr.benchmarks.sex, now: Date.now()});
   if (!x) return '';
   function two(v) { return (Math.round(v * 100) / 100).toFixed(2); }
-  var txt = '<b>' + e(x.lift) + ' ' + two(x.ratio) + '× bodyweight</b>' + (x.loaded ? ' (your weight plus the plate)' : '');
+  var txt = '<b>' + e(x.lift) + ' ' + two(x.ratio) + '× bodyweight</b>' + (x.loaded ? ' (your weight plus the plate)' : '') +
+    (G.perDumbbell && G.perDumbbell(x.lift) ? ' (per dumbbell)' : '');
   if (x.then) {
     var d = new Date(x.then.date + 'T12:00:00');
     var lab = d.toLocaleDateString('en-GB', {month: 'short'}) + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '');
@@ -640,7 +641,9 @@ function bucketize(W, cut) {
   var monthly = (Date.now() - new Date(first + 'T00:00:00')) / 864e5 > 400, list = [], map = {};
   var d = new Date(first + 'T12:00:00');
   if (monthly) d.setDate(1); else d.setDate(d.getDate() - (d.getDay() + 6) % 7);
-  var end = new Date();
+  // buckets are keyed at noon, so count up to the end of today: before noon on a Monday (or the 1st) the
+  // current week (month) would otherwise drop out and its workouts vanish from the chart
+  var end = new Date(); end.setHours(23, 59, 59, 999);
   for (var guard = 0; d <= end && guard < 600; guard++) {
     var k = dstr(d), b = {key: k, workouts: 0, sets: 0, volume: 0, minutes: 0};
     list.push(b); map[k] = b;
@@ -792,6 +795,8 @@ function exerciseSheet(name) {
       if (q('exUnit')) q('exUnit').style.display = isE1 ? '' : 'none';
       var lab = {e1rm: 'Estimated 1-rep max', heavy: 'Heaviest set', volume: 'Session volume', reps: 'Total reps'}[exMetric];
       if (perKg) lab = 'Estimated 1RM ÷ bodyweight';
+      var perDb = window.GymCore && GymCore.perDumbbell && GymCore.perDumbbell(name);
+      if (perDb && (isE1 || exMetric === 'heavy')) lab += ' (per dumbbell)';
       var unit = exMetric === 'reps' ? ' reps' : ' kg';
       // one bodyweight per session: the weigh-in nearest it (14 days), else today's weight (approx)
       var B = perKg && window.GymCore && GymCore.perBodyweight
@@ -831,12 +836,12 @@ function exerciseSheet(name) {
       q('exStd').innerHTML = !isE1 || !std ? '' : perKg
         ? 'Estimated benchmarks in × bodyweight' + (std.approx ? ' (approximate)' : '') +
           (std.sex === 'female' ? ' for women 18–39' : std.sex === 'male' ? ' for men 18–39' : '') +
-          ' at ' + kg(std.bw) + ' kg bodyweight' + (std.loaded ? ', added weight' : '') + ': ' +
+          ' at ' + kg(std.bw) + ' kg bodyweight' + (std.loaded ? ', added weight' : '') + (perDb ? ', per dumbbell' : '') + ': ' +
           std.ratios.map(function (l) { return e(l.level) + ' <b>' + (Math.round(l.v * 100) / 100) + '×</b>'; }).join(' · ') + '. ' +
           '<button class="pgtab" id="exAboutStd">About these estimates</button>'
         : 'Estimated benchmarks' + (std.approx ? ' (approximate)' : '') +
           (std.sex === 'female' ? ' for women 18–39' : std.sex === 'male' ? ' for men 18–39' : '') +
-          ' at ' + kg(std.bw) + ' kg bodyweight' + (std.loaded ? ', added weight' : '') + ': ' +
+          ' at ' + kg(std.bw) + ' kg bodyweight' + (std.loaded ? ', added weight' : '') + (perDb ? ', per dumbbell' : '') + ': ' +
           std.levels.map(function (l) { return e(l.level) + ' <b>' + kg(l.kg) + '</b>'; }).join(' · ') + ' kg. ' +
           '<button class="pgtab" id="exAboutStd">About these estimates</button>';
       if (q('exAboutStd')) q('exAboutStd').onclick = function () { if (window.estimatesSheet) estimatesSheet(); };

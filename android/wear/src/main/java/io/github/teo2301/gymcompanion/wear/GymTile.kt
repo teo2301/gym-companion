@@ -65,7 +65,7 @@ class GymTile : TileService() {
         val s = Store.session
         val plan = Store.plan
         val lif = plan?.optJSONObject("lifter")
-        col.addContent(txt(if (lif != null) "GYM · LV ${lif.optInt("lv")}" else "GYM", 12f, C.VOLT, true)).addContent(gap(4f))
+        col.addContent(txt(if (lif != null) "SOLLEVO · LV ${lif.optInt("lv")}" else "SOLLEVO", 12f, C.VOLT, true)).addContent(gap(4f))
         if (s != null && !s.optBoolean("finished")) {
             val ex = s.getJSONArray("exercises").optJSONObject(s.optInt("current"))
             val done = ex?.getJSONArray("done")?.length() ?: 0
