@@ -15,19 +15,47 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function q(id) { return document.getElementById(id); }
 function e(t) { return window.esc ? window.esc(String(t == null ? '' : t)) : String(t == null ? '' : t); }
 function buzz(p) { if (window.buzz) window.buzz(p); }
+/* Text in the language (lang/*.json, wrap.* and the prog.* words it shares with Progress). */
+function T(k, v) { return window.I18n ? I18n.t(k, v) : k; }
+function TH(k, v) { return window.I18n ? I18n.h(k, v) : e(k); }
+function EX(n) { return window.I18n ? I18n.exName(n) : n; }
+function EN() { return !window.I18n || I18n.lang() === 'en'; }
+function EF(w) { var n = {'Easy': 1, 'Moderate': 2, 'Hard': 3, 'Very hard': 4, 'Max': 5}[w]; return n && window.I18n ? I18n.tOr('effort.' + n, w) : w; }
+/* The engine labels periods, days and months in English (shared with gym_api.py); other languages format them
+ * from the period's own dates. */
+function dt(iso, o) { return I18n.date(new Date(iso + 'T12:00:00'), o); }
+function periodLabel(d) {
+  if (!d || EN()) return d ? d.label : '';
+  if (d.kind === 'month') return dt(d.start, {month: 'long', year: 'numeric'});
+  if (d.kind === 'year') { var y = d.start.slice(0, 4); return / so far$/.test(d.label) ? T('wrap.yearSoFar', {y: y}) : y; }
+  try { return new Intl.DateTimeFormat(I18n.locale(), {day: 'numeric', month: 'short', year: 'numeric'})
+    .formatRange(new Date(d.start + 'T12:00:00'), new Date(d.end + 'T12:00:00')).replace(/(^|\D)0(\d)/g, '$1$2'); } catch (x) { return d.label; }   // WebKit writes 07–13
+}
+function subLabel(d, i, b) {
+  if (EN()) return b.label;
+  if (d.kind === 'week') { var x = new Date(d.start + 'T12:00:00'); x.setDate(x.getDate() + i); return I18n.date(x, {weekday: 'short'}); }
+  if (d.kind === 'year') return I18n.date(new Date(Number(d.start.slice(0, 4)), i, 15), {month: 'short'});
+  return b.label;
+}
+var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function dayName(n) {
+  var i = DAYS.indexOf(n);
+  return i < 0 || EN() ? n : I18n.date(new Date(2026, 1, 1 + i, 12), {weekday: 'long'});   // 1 Feb 2026 was a Sunday
+}
 // Weights are stored in kg and shown in the chosen unit (Settings → Units).
 function U() { var G = window.GymCore; return G && G.unit ? G.unit() : 'kg'; }
 function cvv(w) { return U() === 'lb' ? parseFloat(w) / 0.45359237 : parseFloat(w); }
-function kg(w) { return String(Math.round(cvv(w) * 10) / 10); }
-function n1(v) { return String(Math.round(parseFloat(v) * 10) / 10); }
-function big(n) { return n >= 1e6 ? (Math.round(n / 1e5) / 10) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : Math.round(n).toLocaleString(); }
+function kg(w) { return nm(Math.round(cvv(w) * 10) / 10); }
+function n1(v) { return nm(Math.round(parseFloat(v) * 10) / 10); }
+function nm(n) { return window.I18n ? I18n.num(n) : n.toLocaleString(); }
+function big(n) { return n >= 1e6 ? nm(Math.round(n / 1e5) / 10) + 'M' : n >= 1e4 ? nm(Math.round(n / 1e3)) + 'k' : nm(Math.round(n)); }
 function niceDate(ds) { return new Date(ds + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {day: 'numeric', month: 'short', year: 'numeric'}); }
 
 /* "▲ 12%" / "▼ 5%" / "= same" vs the previous period: arrow + words, never colour alone (as progress.js) */
 function delta(now, before) {
-  if (!before) return now ? '▲ from 0' : '= same';
+  if (!before) return now ? T('wrap.fromZero') : T('prog.deltaSame');
   var p = Math.round(100 * (now - before) / before);
-  return p > 0 ? '▲ ' + p + '%' : p < 0 ? '▼ ' + (-p) + '%' : '= same';
+  return p > 0 ? '▲ ' + p + '%' : p < 0 ? '▼ ' + (-p) + '%' : T('prog.deltaSame');
 }
 function tile(k, v, sub, cmp) {
   return '<div><small>' + k + '</small><b class="num">' + v + '</b><em>' + sub + '</em>' + (cmp || '') + '</div>';
@@ -47,11 +75,11 @@ function load() {
     D = r; body.style.opacity = 1; draw();
   }).catch(function (err) {
     if (my !== seq) return;
-    body.innerHTML = '<p class="pgsub">Could not build your wrap-up (' + e(err && err.message) + ').</p>';
+    body.innerHTML = '<p class="pgsub">' + TH('wrap.loadErr', {err: err && err.message}) + '</p>';
   });
 }
 function setHead() {
-  q('wrLabel').textContent = D ? D.label : '\u2026';
+  q('wrLabel').textContent = D ? periodLabel(D) : '\u2026';
   q('wrPrev').disabled = !(D && D.canOlder);
   q('wrNext').disabled = !(D && D.offset > 0);
   Array.prototype.forEach.call(q('wrKind').children, function (b) {
@@ -67,37 +95,37 @@ function insightRow(x, cls) {
 /* "Ready to go up": lifts the coach's own target() would add weight to next time (engine `ready_up`).
  * Ramps (40x12, 50x10, 60x8) show the top set and that every set moves up by the same step. */
 function readyRows(rows) {
-  if (!rows.length) return '<p class="wrnote">Nothing to bump yet. Hit your rep goal with the effort at Hard or easier and a lift shows up here.</p>';
+  if (!rows.length) return '<p class="wrnote">' + TH('wrap.readyEmpty') + '</p>';
   var shown = rows.slice(0, 6), anyUnrated = false, html = shown.map(function (x) {
     if (x.rpe == null) anyUnrated = true;
-    var reps = x.reps == null ? '\u2013' : x.reps, rated = x.rpe != null ? GymCore.effortWord(x.rpe) + ' \u00b7 ' : '';
+    var reps = x.reps == null ? '\u2013' : x.reps, rated = x.rpe != null ? EF(GymCore.effortWord(x.rpe)) + ' \u00b7 ' : '';
     var did = x.done_reps == null ? reps : x.done_reps;
-    var what = x.ramp ? 'Ramp \u00b7 top set ' + rated + did + ' reps'
-      : (x.rpe != null ? rated : 'Not rated \u00b7 ') + did + ' reps done';
-    var up = x.ramp ? '<small>every set +' + kg(x.to - x.from) + ' ' + U() + '</small>'
-      : '<small>aim for ' + reps + '+ reps</small>';
-    return '<div class="pgrow" style="cursor:default"><div><b>' + e(x.name) + '</b><small>' + what + '</small></div>' +
+    var what = x.ramp ? TH('wrap.rampTop', {rated: rated, n: did})
+      : TH('wrap.repsDone', {rated: x.rpe != null ? rated : T('wrap.notRated'), n: did});
+    var up = x.ramp ? '<small>' + TH('wrap.everySet', {w: kg(x.to - x.from) + ' ' + U()}) + '</small>'
+      : '<small>' + TH('wrap.aimFor', {n: reps}) + '</small>';
+    return '<div class="pgrow" style="cursor:default"><div><b>' + e(EX(x.name)) + '</b><small>' + what + '</small></div>' +
       '<span class="v">' + kg(x.from) + ' \u2192 ' + kg(x.to) + ' ' + U() + up + '</span></div>';
   }).join('');
-  if (rows.length > 6) html += '<p class="wrnote">+' + (rows.length - 6) + ' more lifts ready</p>';
-  if (anyUnrated) html += '<p class="wrnote">Rate how hard your sets felt for sharper suggestions.</p>';
+  if (rows.length > 6) html += '<p class="wrnote">' + TH('wrap.moreReady', {n: rows.length - 6}) + '</p>';
+  if (anyUnrated) html += '<p class="wrnote">' + TH('wrap.rateHint') + '</p>';
   return html;
 }
 function prRows(prs) {
-  if (!prs.length) return '<p class="wrnote">No new records this time \u2014 the work still counts.</p>';
+  if (!prs.length) return '<p class="wrnote">' + TH('wrap.noPrs') + '</p>';
   var rows = prs.slice(0, 5).map(function (p) {
-    return '<div class="pgrow" style="cursor:default"><div><b>' + e(p.ex) + '</b><small>' + e(niceDate(p.date)) + '</small></div>' +
+    return '<div class="pgrow" style="cursor:default"><div><b>' + e(EX(p.ex)) + '</b><small>' + e(niceDate(p.date)) + '</small></div>' +
       '<span class="v">' + kg(p.w) + ' ' + U() + ' \u00d7 ' + p.r + '</span></div>';
   }).join('');
-  if (prs.length > 5) rows += '<p class="wrnote">and ' + (prs.length - 5) + ' more</p>';
+  if (prs.length > 5) rows += '<p class="wrnote">' + TH('wrap.andMore', {n: prs.length - 5}) + '</p>';
   return rows;
 }
 function drawChart() {
   var box = q('wr_chart');
   if (!box) return;
-  var labels = D.kind === 'week' ? 'Day' : D.kind === 'month' ? 'Week of' : 'Month';
+  var labels = D.kind === 'week' ? T('wrap.col.day') : D.kind === 'month' ? T('prog.col.weekOf') : T('prog.col.month');
   if (table) {
-    window.Charts.table(box, [labels, 'Workouts', 'Sets'], D.by_sub.map(function (b) { return [b.label, b.workouts, b.sets]; }));
+    window.Charts.table(box, [labels, T('prog.m.workouts'), T('prog.m.sets')], D.by_sub.map(function (b, i) { return [subLabel(D, i, b), b.workouts, b.sets]; }));
     return;
   }
   // whole-number axis: workouts are counts, so a tiny max (1-3) must not print 0,0,0,1,1,1
@@ -105,11 +133,11 @@ function drawChart() {
   window.Charts.bars(box, {
     max: top <= 4 ? top : null, ticks: top <= 4 ? top : 4,
     items: D.by_sub.map(function (b, i) {
-      return {x: i, y: b.workouts, label: b.label, now: i === D.by_sub.length - 1,
-        tip: b.workouts + (b.workouts === 1 ? ' workout' : ' workouts') + ' \u00b7 ' + b.sets + ' sets'};
+      return {x: i, y: b.workouts, label: subLabel(D, i, b), now: i === D.by_sub.length - 1,
+        tip: T('prog.nWorkouts', {n: b.workouts}) + ' \u00b7 ' + T('prog.nSets', {n: b.sets})};
     }),
     yFmt: function (v) { return String(Math.round(v)); },
-    emptyText: 'No workouts in this period.'
+    emptyText: T('wrap.noWorkouts')
   });
 }
 function draw() {
@@ -118,80 +146,83 @@ function draw() {
   if (!D.available) {
     body.innerHTML = '<div class="pgcard" style="text-align:center;padding:28px 18px">' +
       '<div style="font-size:36px">\ud83c\udf81</div>' +
-      '<p class="wrnote" style="margin:10px 0 0">Your first wrap-up appears after your first full week of training.</p></div>';
+      '<p class="wrnote" style="margin:10px 0 0">' + TH('wrap.firstWrap') + '</p></div>';
     return;
   }
-  var t = D.totals, p = D.prev, words = {week: 'week', month: 'month', year: 'year'};
-  var w = words[D.kind], html = '';
+  var t = D.totals, p = D.prev, html = '';
+  /* i18n-keys: wrap.k.week wrap.k.month wrap.k.year wrap.prevW.week wrap.prevW.month wrap.prevW.year wrap.cmp.week wrap.cmp.month
+     wrap.cmp.year wrap.quiet.week wrap.quiet.month wrap.quiet.year wrap.focus.week wrap.focus.month wrap.focus.year wrap.prsIn.week
+     wrap.prsIn.month wrap.prsIn.year wrap.per.week wrap.per.month wrap.per.year wrap.improved wrap.steady */
+  function prevT(v) { return T('wrap.prevW.' + D.kind, {v: v}); }
 
   /* 1. headline tiles */
   html += '<div class="wrtiles">' +
-    tile('Workouts', t.workouts, t.active_days + (t.active_days === 1 ? ' active day' : ' active days'),
-      '<i title="Previous ' + w + ': ' + p.workouts + '">' + delta(t.workouts, p.workouts) + '</i>') +
-    tile('Sets', big(t.sets), t.workouts ? Math.round(t.sets / t.workouts) + ' each' : '\u2013',
-      '<i title="Previous ' + w + ': ' + p.sets + '">' + delta(t.sets, p.sets) + '</i>') +
-    tile('Volume', big(cvv(t.volume)) + '<span style="font-size:13px;color:var(--dim)"> ' + U() + '</span>',
-      t.workouts ? big(cvv(t.volume / t.workouts)) + ' ' + U() + ' each' : '\u2013',
-      '<i title="Previous ' + w + ': ' + big(cvv(p.volume)) + ' ' + U() + '">' + delta(t.volume, p.volume) + '</i>') +
-    tile('Time', t.minutes >= 600 ? Math.round(t.minutes / 60) + ' h' : t.minutes + ' min',
-      t.workouts && t.minutes ? Math.round(t.minutes / t.workouts) + ' min each' : '\u2013',
-      '<i title="Previous ' + w + ': ' + p.minutes + ' min">' + delta(t.minutes, p.minutes) + '</i>') +
-    '</div>' + '<p class="pgsub">\u25b2\u25bc = change vs the previous ' + w + '.</p>';
+    tile(TH('prog.m.workouts'), t.workouts, e(T('wrap.activeDays', {n: t.active_days})),
+      '<i title="' + e(prevT(p.workouts)) + '">' + delta(t.workouts, p.workouts) + '</i>') +
+    tile(TH('prog.m.sets'), big(t.sets), t.workouts ? e(T('prog.each', {v: Math.round(t.sets / t.workouts)})) : '\u2013',
+      '<i title="' + e(prevT(p.sets)) + '">' + delta(t.sets, p.sets) + '</i>') +
+    tile(TH('prog.m.volume'), big(cvv(t.volume)) + '<span style="font-size:13px;color:var(--dim)"> ' + U() + '</span>',
+      t.workouts ? e(T('prog.each', {v: big(cvv(t.volume / t.workouts)) + ' ' + U()})) : '\u2013',
+      '<i title="' + e(prevT(big(cvv(p.volume)) + ' ' + U())) + '">' + delta(t.volume, p.volume) + '</i>') +
+    tile(TH('prog.m.minutes'), t.minutes >= 600 ? Math.round(t.minutes / 60) + ' h' : t.minutes + ' min',
+      t.workouts && t.minutes ? e(T('prog.each', {v: Math.round(t.minutes / t.workouts) + ' min'})) : '\u2013',
+      '<i title="' + e(prevT(p.minutes + ' min')) + '">' + delta(t.minutes, p.minutes) + '</i>') +
+    '</div>' + '<p class="pgsub">' + TH('wrap.cmp.' + D.kind) + '</p>';
   if (t.cardio_minutes) {
-    html += '<p class="pgsub">Plus <b>' + t.cardio_minutes + ' min</b> of cardio' + (t.cardio_km ? ' over <b>' + n1(t.cardio_km) + ' km</b>' : '') + '.</p>';
+    html += '<p class="pgsub">' + (t.cardio_km ? TH('wrap.cardioKm', {min: t.cardio_minutes, km: n1(t.cardio_km)}) : TH('wrap.cardio', {min: t.cardio_minutes})) + '</p>';
   }
 
   /* 2. what went well */
-  html += '<div class="pgcard"><div class="pgch"><h3>What went well</h3></div>' +
+  html += '<div class="pgcard"><div class="pgch"><h3>' + TH('wrap.wentWell') + '</h3></div>' +
     (D.good.length ? D.good.map(function (x) { return insightRow(x, 'good'); }).join('')
-      : '<p class="wrnote">A quiet ' + w + ' \u2014 rest is part of the plan too.</p>') + '</div>';
+      : '<p class="wrnote">' + TH('wrap.quiet.' + D.kind) + '</p>') + '</div>';
 
   /* 3. focus */
-  html += '<div class="pgcard"><div class="pgch"><h3>Focus for next ' + w + '</h3></div>' +
+  html += '<div class="pgcard"><div class="pgch"><h3>' + TH('wrap.focus.' + D.kind) + '</h3></div>' +
     (D.improve.length ? D.improve.map(function (x) { return insightRow(x, 'focus'); }).join('')
-      : '<p class="wrnote">Nothing to change \u2014 keep going.</p>') + '</div>';
+      : '<p class="wrnote">' + TH('wrap.nothingToChange') + '</p>') + '</div>';
 
   /* 4. ready to go up */
-  html += '<div class="pgcard"><div class="pgch"><h3>Ready to go up</h3></div>' +
-    '<p class="pgsub">You hit your reps and it felt manageable. Try this next time.</p>' +
+  html += '<div class="pgcard"><div class="pgch"><h3>' + TH('wrap.readyUp') + '</h3></div>' +
+    '<p class="pgsub">' + TH('wrap.readySub') + '</p>' +
     readyRows(D.ready_up || []) + '</div>';
 
   /* 5. PRs */
-  html += '<div class="pgcard"><div class="pgch"><h3>Personal records</h3><span class="pgsub" style="margin:0">' +
-    D.prs.length + ' in this ' + w + '</span></div>' + prRows(D.prs) + '</div>';
+  html += '<div class="pgcard"><div class="pgch"><h3>' + TH('prog.card.prs') + '</h3><span class="pgsub" style="margin:0">' +
+    TH('wrap.prsIn.' + D.kind, {n: D.prs.length}) + '</span></div>' + prRows(D.prs) + '</div>';
 
   /* 6. training chart */
-  html += '<div class="pgcard"><div class="pgch"><h3>Your training</h3><button class="pgtab" id="wrTab">Table</button></div>' +
-    '<p class="pgsub">Workouts per ' + (D.kind === 'week' ? 'day' : D.kind === 'month' ? 'week' : 'month') + '.</p>' +
+  html += '<div class="pgcard"><div class="pgch"><h3>' + TH('wrap.training') + '</h3><button class="pgtab" id="wrTab">' + TH(table ? 'prog.chart' : 'prog.table') + '</button></div>' +
+    '<p class="pgsub">' + TH('wrap.per.' + D.kind) + '</p>' +
     '<div id="wr_chart"></div></div>';
 
   /* 7. muscles */
-  html += '<div class="pgcard"><div class="pgch"><h3>Muscles worked</h3></div>' +
-    (D.kind === 'week' ? '' : '<p class="pgsub">Average sets per week.</p>') +
+  html += '<div class="pgcard"><div class="pgch"><h3>' + TH('wrap.muscles') + '</h3></div>' +
+    (D.kind === 'week' ? '' : '<p class="pgsub">' + TH('wrap.avgWeek') + '</p>') +
     '<div class="bodycard small" style="background:transparent;padding:0"><div id="wrMap"></div>' +
     '<div class="legend" id="wrLegend"></div></div></div>';
 
   /* 8. month/year: lifts that went up; year: favourite day, streak, level */
   if (D.kind !== 'week') {
-    html += '<div class="pgcard"><div class="pgch"><h3>Lifts that went up</h3></div>' +
+    html += '<div class="pgcard"><div class="pgch"><h3>' + TH('wrap.liftsUp') + '</h3></div>' +
       (D.lifts_up.length ? D.lifts_up.map(function (x) {
-        return '<div class="pgrow" style="cursor:default"><div><b>' + e(x.name) + '</b><small>estimated 1RM</small></div>' +
+        return '<div class="pgrow" style="cursor:default"><div><b>' + e(EX(x.name)) + '</b><small>' + TH('wrap.e1rm') + '</small></div>' +
           '<span class="v">' + kg(x.from) + ' \u2192 ' + kg(x.to) + '<small>' + U() + '</small></span></div>';
-      }).join('') : '<p class="wrnote">No lift beat its best this time \u2014 steady work still builds.</p>') + '</div>';
+      }).join('') : '<p class="wrnote">' + TH('wrap.noLiftUp') + '</p>') + '</div>';
   }
   if (D.kind === 'year') {
-    html += '<div class="pgcard"><div class="pgch"><h3>Your year</h3></div><div class="wrtiles">' +
-      tile('Favourite day', D.fav_day || '\u2013', 'most workouts') +
-      tile('Longest streak', D.longest_streak_weeks + '<span style="font-size:13px;color:var(--dim)"> w</span>', 'in a row') +
-      tile('Level', D.level.start + ' \u2192 ' + D.level.end, D.level.end > D.level.start ? '\u25b2 improved' : 'steady') +
+    html += '<div class="pgcard"><div class="pgch"><h3>' + TH('wrap.yourYear') + '</h3></div><div class="wrtiles">' +
+      tile(TH('wrap.favDay'), e(D.fav_day ? dayName(D.fav_day) : '\u2013'), TH('wrap.mostWorkouts')) +
+      tile(TH('wrap.longestStreak'), D.longest_streak_weeks + '<span style="font-size:13px;color:var(--dim)"> ' + TH('wrap.wShort') + '</span>', TH('wrap.inARow')) +
+      tile(TH('prog.tile.level'), D.level.start + ' \u2192 ' + D.level.end, TH(D.level.end > D.level.start ? 'wrap.improved' : 'wrap.steady')) +
       '</div></div>';
     /* Phase O: the year as a full-screen deck. Only offered once the year has 10+ workouts. */
     if (window.Story && window.Story.ready(D)) {
       var nCards = window.Story.cards(D).length;
-      html += '<div class="pgcard"><div class="pgch"><h3>Play your year</h3><span class="pgsub" style="margin:0">' +
-        nCards + ' cards</span></div>' +
-        '<p class="pgsub">Your year as full-screen cards. Swipe through them and share any one as a picture.</p>' +
-        '<button class="stlaunch" id="storyLaunch">Play your year \u203a</button></div>';
+      html += '<div class="pgcard"><div class="pgch"><h3>' + TH('wrap.playYear') + '</h3><span class="pgsub" style="margin:0">' +
+        e(T('wrap.nCards', {n: nCards})) + '</span></div>' +
+        '<p class="pgsub">' + TH('wrap.playSub') + '</p>' +
+        '<button class="stlaunch" id="storyLaunch">' + TH('wrap.playYear') + ' \u203a</button></div>';
     }
   }
 
@@ -200,7 +231,7 @@ function draw() {
   /* chart + toggle */
   drawChart();
   q('wrTab').onclick = function () {
-    table = !table; this.textContent = table ? 'Chart' : 'Table'; this.classList.toggle('on', table); buzz(); drawChart();
+    table = !table; this.textContent = table ? T('prog.chart') : T('prog.table'); this.classList.toggle('on', table); buzz(); drawChart();
   };
   if (q('storyLaunch')) q('storyLaunch').onclick = function () { buzz(); window.Story.open(D, {back: 'wrap'}); };
 
@@ -212,7 +243,7 @@ function draw() {
   if (window.BodyMap) q('wrMap').innerHTML = window.BodyMap.svg(fills, {labels: false});
   if (window.legend) {
     var c = colour || function () { return '#5e7420'; };
-    q('wrLegend').innerHTML = window.legend([['#252a33', 'None'], [c(4), 'Light 1\u20139'], [c(12), 'Solid 10\u201320'], [c(25), 'Heavy 20+']]);
+    q('wrLegend').innerHTML = window.legend([['#252a33', T('wrap.legend.none')], [c(4), T('wrap.legend.light')], [c(12), T('wrap.legend.solid')], [c(25), T('wrap.legend.heavy')]]);
   }
 }
 
@@ -235,7 +266,7 @@ function refreshTile() {
   btn.style.display = on ? '' : 'none';
   if (!on) return;
   var r = window.GymCore.wrap({kind: 'week', offset: 0, sessions: []});     // label only: cheap, no data needed
-  q('wrapTileLab').textContent = 'Wrap-up \u00b7 ' + r.label;
+  q('wrapTileLab').textContent = T('wrap.title') + ' \u00b7 ' + periodLabel(r);
   var dot = q('wrapNew');
   if (dot) dot.hidden = lsGet(SEEN_KEY) === r.start;
 }

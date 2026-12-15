@@ -26,8 +26,9 @@ const CSV = path.join(BASELINE, 'real_workout_data.csv');
 
 /* one window for every file, like the page: goals.js and achieve.js see the same GymCore */
 const win = {};
-for (const f of ['gymcore.js', 'gymcache.js', 'goals.js', 'achieve.js']) {
-  new Function('window', fs.readFileSync(path.join(SRC, f), 'utf8'))(win);
+win.navigator = {languages: ['en-GB']};                // the page loads the translations first (English here)
+for (const f of ['i18n.js', 'lang.js', 'gymcore.js', 'gymcache.js', 'goals.js', 'achieve.js']) {
+  new Function('window', 'I18n', fs.readFileSync(path.join(SRC, f), 'utf8'))(win, win.I18n);   // lang.js calls I18n.add
 }
 const G = win.GymCore, Goals = win.Goals, A = win.Achieve;
 const DB = JSON.parse(fs.readFileSync(path.join(SRC, 'exercises.json'), 'utf8')).exercises;

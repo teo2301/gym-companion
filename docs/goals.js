@@ -40,10 +40,26 @@ function round1(v) { return Math.round(v * 10) / 10; }
 // Weights are stored in kg and shown in the chosen unit (Settings → Units).
 function U() { var G = global.GymCore; return G && G.unit ? G.unit() : 'kg'; }
 function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
-function fmtKg(v) { return String(Math.round(cvv(v) * 10) / 10); }   // shown unit, to 0.1
+function fmtKg(v) { return String(Math.round(cvv(v) * 10) / 10); }   // shown unit, to 0.1 (also an input value: keeps the dot)
+function fmtKgD(v) { var x = Math.round(cvv(v) * 10) / 10; return global.I18n ? global.I18n.num(x) : String(x); }   // shown, not typed
 function r2(v) { return Math.round(v * 100) / 100; }   // a goal's kg keeps 2 decimals, so 225 lb (102.06 kg) reads back as 225
-function niceDate(iso) { var d = new Date(String(iso) + 'T12:00:00'); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+function niceDate(iso) { var d = new Date(String(iso) + 'T12:00:00'); return global.I18n ? global.I18n.date(d, {day: 'numeric', month: 'short'}) : d.getDate() + ' ' + MONTHS[d.getMonth()]; }
 function esc(t) { return global.esc ? global.esc(t) : String(t == null ? '' : t); }
+/* Shown text in the language (lang/*.json, goals.*). The status words and errors stay English in the data
+ * (tests and the stored list read them); L() swaps them on the way to the screen, English when no I18n. */
+function L(k, en, v) { return global.I18n ? global.I18n.tOr(k, en, v) : en; }
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }
+function TH(k, v) { return global.I18n ? global.I18n.h(k, v) : esc(k); }
+function EX(n) { return global.I18n ? global.I18n.exName(n) : n; }
+/* i18n-keys: goals.pace.done goals.pace.waiting goals.pace.behind goals.pace.on goals.err.ex goals.err.kg goals.err.date
+   goals.err.future goals.err.max goals.targetAriaKg goals.targetAriaLb */
+function paceText(st) {
+  return st.done && st.reached ? L('goals.doneReached', 'Done \u00b7 reached ' + niceDate(st.reached), {d: niceDate(st.reached)})
+    : L('goals.pace.' + st.pace, st.text);
+}
+var ERRS = {'Pick an exercise first': 'ex', 'Enter a target weight': 'kg', 'Pick a date': 'date',
+  'Pick a date after today': 'future', 'Three goals at a time \u2014 clear one first': 'max'};
+function errText(e) { return ERRS[e] ? L('goals.err.' + ERRS[e], e) : e; }
 
 /* ---------- the stored list ---------- */
 
@@ -127,10 +143,11 @@ function row(goal, pts, now) {
   var st = status(goal, pts, now);
   return {goal: goal, pts: pts, st: st, ratio: st.pct, label: label(goal), detail: detail(goal, st)};
 }
-function label(goal) { return goal.ex; }
+function label(goal) { return EX(goal.ex); }
 /* "72.5 → 80 kg by 1 Mar" (plain words, arrows allowed: the app already uses them in the coach lines). */
 function detail(goal, st) {
-  return fmtKg(st.start) + ' \u2192 ' + fmtKg(goal.kg) + ' ' + U() + ' by ' + niceDate(goal.by);
+  return L('goals.detail', fmtKg(st.start) + ' \u2192 ' + fmtKg(goal.kg) + ' ' + U() + ' by ' + niceDate(goal.by),
+    {from: fmtKgD(st.start), to: fmtKgD(goal.kg) + ' ' + U(), d: niceDate(goal.by)});
 }
 /* A starting target for the sheet: 5% above the best e1RM, on the app's 0.5 kg step, at least one step up. */
 function suggest(pts, name) {
@@ -213,7 +230,7 @@ function goalNode(r) {
   var t = el('div', 'twt');
   t.appendChild(el('b', null, r.label));
   t.appendChild(el('span', null, r.detail));
-  t.appendChild(el('span', null, r.st.done && r.st.reached ? 'Done \u00b7 reached ' + niceDate(r.st.reached) : r.st.text));
+  t.appendChild(el('span', null, paceText(r.st)));
   var bar = el('span', 'twbar');
   var fill = el('i');
   fill.style.width = Math.max(2, Math.min(100, Math.round(100 * r.st.pct))) + '%';
@@ -231,7 +248,7 @@ function sheetRows(rows) {
     return '<button class="twlrow glsr" data-ex="' + esc(r.goal.ex) + '" type="button">' +
       '<span class="twq" aria-hidden="true">\uD83C\uDFAF</span>' +
       '<div class="twt"><b>' + esc(r.label) + '</b><span>' + esc(r.detail) + '</span>' +
-      '<span>' + esc(r.st.done && r.st.reached ? 'Done \u00b7 reached ' + niceDate(r.st.reached) : r.st.text) + '</span></div></button>';
+      '<span>' + esc(paceText(r.st)) + '</span></div></button>';
   }).join('');
 }
 function wireSheetRows(root) {
@@ -253,27 +270,26 @@ function renderExercise(el, name, pts) {
   return load().then(function (rows) {
     var g = forExercise(rows, name);
     if (!g) {
-      el.innerHTML = '<p class="pgsub">Set a target estimated 1RM and a date. Home shows how the pace is going; ' +
-        'a goal is a wish, not a promise, so nothing here changes your plan.</p>' +
-        '<button class="twbtn" id="exGoalSet" type="button">Set goal</button>';
+      el.innerHTML = '<p class="pgsub">' + TH('goals.setIntro') + '</p>' +
+        '<button class="twbtn" id="exGoalSet" type="button">' + TH('goals.setGoal') + '</button>';
       var b = document.getElementById('exGoalSet');
       if (b) b.onclick = function () { if (global.buzz) global.buzz(); sheet(name, pts); };
       return;
     }
     var st = status(g, pts);
-    el.innerHTML = '<div class="glbig"><b>' + esc(fmtKg(st.best)) + '</b><small>best 1RM now</small>' +
-      '<span>target <b>' + esc(fmtKg(g.kg)) + ' ' + U() + '</b> by ' + esc(niceDate(g.by)) + '</span></div>' +
+    el.innerHTML = '<div class="glbig"><b>' + esc(fmtKgD(st.best)) + '</b><small>' + TH('goals.bestNow') + '</small>' +
+      '<span>' + TH('goals.targetBy', {w: fmtKgD(g.kg) + ' ' + U(), d: niceDate(g.by)}) + '</span></div>' +
       '<div class="glbar"><i style="width:' + Math.max(2, Math.round(100 * st.pct)) + '%"></i></div>' +
-      '<p class="pgsub">' + esc(st.done && st.reached ? 'Done \u00b7 reached ' + niceDate(st.reached) : st.text) +
-      (st.daysLeft >= 0 ? ' \u00b7 ' + st.daysLeft + (st.daysLeft === 1 ? ' day' : ' days') + ' left' : '') + '</p>' +
-      '<div class="glacts"><button class="twbtn" id="exGoalSet" type="button">Change goal</button>' +
-      '<button class="twbtn" id="exGoalClear" type="button">Clear</button></div>';
+      '<p class="pgsub">' + esc(paceText(st)) +
+      (st.daysLeft >= 0 ? ' \u00b7 ' + esc(T('goals.daysLeft', {n: st.daysLeft})) : '') + '</p>' +
+      '<div class="glacts"><button class="twbtn" id="exGoalSet" type="button">' + TH('goals.change') + '</button>' +
+      '<button class="twbtn" id="exGoalClear" type="button">' + TH('goals.clear') + '</button></div>';
     var s = document.getElementById('exGoalSet'), c = document.getElementById('exGoalClear');
     if (s) s.onclick = function () { if (global.buzz) global.buzz(); sheet(name, pts); };
     if (c) c.onclick = function () {
       if (global.buzz) global.buzz();
       clear(name).then(function () {
-        if (global.toastOk) global.toastOk('Goal cleared');
+        if (global.toastOk) global.toastOk(T('goals.cleared'));
         renderExercise(el, name, pts);
         refresh();
       });
@@ -289,20 +305,20 @@ function sheet(name, pts) {
     var g = forExercise(rows, name), st0 = g ? status(g, pts) : null;
     var base = suggest(pts, name);
     var kgv = g ? g.kg : base;
-    if (!(kgv > 0)) { if (global.toast) global.toast('Log a set of ' + name + ' first'); return; }
+    if (!(kgv > 0)) { if (global.toast) global.toast(T('goals.logFirst', {name: EX(name)})); return; }
     var today = ds(Date.now());
     var byv = g ? g.by : ds(Date.now() + 56 * DAY);
     var step = U() === 'lb' ? 2.5 : 0.5;            // the input is in the shown unit
-    global.openSheet('<h2 style="margin:0 0 4px;font-size:22px">Goal for ' + esc(name) + '</h2>' +
-      '<p class="sub" style="margin-bottom:10px">A target estimated 1RM and a day to reach it by. ' +
-      (st0 ? 'This goal started from ' + esc(fmtKg(st0.start)) + ' ' + U() + ' on ' + esc(niceDate(g.set)) + '. ' : '') +
-      'At most three goals at a time.</p>' +
-      '<label class="glf" for="glKg"><span>Target 1RM</span><input class="txt num" id="glKg" type="number" inputmode="decimal" step="' + step +
-        '" min="' + step + '" max="' + (U() === 'lb' ? 1100 : 500) + '" value="' + esc(fmtKg(kgv)) + '" aria-label="Target estimated 1RM in ' + (U() === 'lb' ? 'pounds' : 'kilograms') + '"></label>' +
-      '<label class="glf" for="glBy"><span>By</span><input class="txt num" id="glBy" type="date" min="' + today + '" value="' + esc(byv) + '" aria-label="Date to reach it by"></label>' +
-      '<p class="pgsub" id="glHint">Pick a date after today.</p>' +
-      '<button class="log" id="glSave" type="button">Save goal</button>' +
-      (g ? '<button class="twbtn" id="glClear" type="button">Clear goal</button>' : ''));
+    global.openSheet('<h2 style="margin:0 0 4px;font-size:22px">' + TH('goals.sheetTitle', {name: EX(name)}) + '</h2>' +
+      '<p class="sub" style="margin-bottom:10px">' + TH('goals.sheetIntro') + ' ' +
+      (st0 ? TH('goals.startedFrom', {w: fmtKgD(st0.start) + ' ' + U(), d: niceDate(g.set)}) + ' ' : '') +
+      TH('goals.atMost3') + '</p>' +
+      '<label class="glf" for="glKg"><span>' + TH('goals.target1rm') + '</span><input class="txt num" id="glKg" type="number" inputmode="decimal" step="' + step +
+        '" min="' + step + '" max="' + (U() === 'lb' ? 1100 : 500) + '" value="' + esc(fmtKg(kgv)) + '" aria-label="' + TH(U() === 'lb' ? 'goals.targetAriaLb' : 'goals.targetAriaKg') + '"></label>' +
+      '<label class="glf" for="glBy"><span>' + TH('goals.by') + '</span><input class="txt num" id="glBy" type="date" min="' + today + '" value="' + esc(byv) + '" aria-label="' + TH('goals.byAria') + '"></label>' +
+      '<p class="pgsub" id="glHint">' + esc(L('goals.err.future', 'Pick a date after today.')) + '</p>' +
+      '<button class="log" id="glSave" type="button">' + TH('goals.save') + '</button>' +
+      (g ? '<button class="twbtn" id="glClear" type="button">' + TH('goals.clearGoal') + '</button>' : ''));
     var saveB = document.getElementById('glSave'), clearB = document.getElementById('glClear');
     if (saveB) saveB.onclick = function () {
       var kgEl = document.getElementById('glKg'), byEl = document.getElementById('glBy');
@@ -311,21 +327,21 @@ function sheet(name, pts) {
       setGoal(rows, {ex: name, kg: kgv2, by: byv2}).then(function (res) {
         if (!res.ok) {
           var hint = document.getElementById('glHint');
-          if (hint) hint.textContent = res.error;
-          if (global.toast) global.toast(res.error);
+          if (hint) hint.textContent = errText(res.error);
+          if (global.toast) global.toast(errText(res.error));
           return;
         }
         if (global.closeSheet) global.closeSheet();
-        if (global.toastOk) global.toastOk('Goal saved');
+        if (global.toastOk) global.toastOk(T('goals.saved'));
         refresh();
         if (global.Progress && global.Progress.exercise) global.Progress.exercise(name);   // reopen with the new card
-      }).catch(function () { if (global.toast) global.toast('Could not save that'); });
+      }).catch(function () { if (global.toast) global.toast(T('goals.couldNotSave')); });
     };
     if (clearB) clearB.onclick = function () {
       if (global.buzz) global.buzz();
       clear(name).then(function () {
         if (global.closeSheet) global.closeSheet();
-        if (global.toastOk) global.toastOk('Goal cleared');
+        if (global.toastOk) global.toastOk(T('goals.cleared'));
         refresh();
         if (global.Progress && global.Progress.exercise) global.Progress.exercise(name);
       });
@@ -351,10 +367,10 @@ function quiet(fn) {
 }
 function celebrate(r) {
   if (!global.openSheet) return;
-  global.openSheet('<h2 style="margin:0 0 4px;font-size:24px">Goal reached</h2>' +
-    '<p class="sub" style="margin-bottom:10px">' + esc(r.goal.ex) + ': an estimated 1RM of <b>' + esc(fmtKg(r.goal.kg)) +
-    ' ' + U() + '</b>, reached on ' + esc(niceDate(r.st.reached || ds(Date.now()))) + '. It stays here as done \u2014 nothing else changes.</p>' +
-    '<button class="twbtn" id="glDone" type="button">Done</button>');
+  global.openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + TH('goals.reached') + '</h2>' +
+    '<p class="sub" style="margin-bottom:10px">' + TH('goals.reachedText', {name: EX(r.goal.ex), w: fmtKgD(r.goal.kg) + ' ' + U(),
+      d: niceDate(r.st.reached || ds(Date.now()))}) + '</p>' +
+    '<button class="twbtn" id="glDone" type="button">' + TH('goals.done') + '</button>');
   var b = document.getElementById('glDone');
   if (b) b.onclick = function () { if (global.closeSheet) global.closeSheet(); };
 }

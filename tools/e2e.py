@@ -2301,6 +2301,11 @@ def run_i18n(pw, engine: str, device: str, url: str) -> list[str]:
     if "Panca piana (bilanciere)" not in page.inner_text("#sheet"):
         problems.append("the exercise sheet should show the Italian exercise name")
     page.screenshot(path=SHOTS / f"i18n_{engine}_exercise_it.png", full_page=True)
+    page.evaluate("closeSheet(); Wrap.open()"); page.wait_for_selector("#wrap.on", timeout=8000); page.wait_for_timeout(1200)
+    lab, en_lab = page.evaluate("[document.getElementById('wrLabel').textContent, GymCore.wrap({kind: 'week', offset: 0, sessions: []}).label]")
+    if not lab or lab == en_lab:
+        problems.append(f"the wrap-up period should be formatted in Italian: {lab!r} (engine: {en_lab!r})")
+    page.screenshot(path=SHOTS / f"i18n_{engine}_wrap_it.png", full_page=True)
     browser.close()
     print(f"  {engine}: i18n ok" if not problems else f"  {engine}: i18n problems {len(problems)}")
     return problems
