@@ -85,7 +85,7 @@ function usedKeys() {
   var used = {}, dyn = [], prefixes = {};
   appSources().forEach(function (f) {
     var s = fs.readFileSync(path.join(SRC, f), 'utf8'), m;
-    var re = /\b(?:tr|trh|I18n\.t|I18n\.h)\(\s*(['"])([^'"]+)\1/g;
+    var re = /\b(?:tr|trh|I18n\.t|I18n\.h|I18n\.tOr|T|TH|TL)\(\s*(['"])([^'"]+)\1\s*[,)]/g;   // a whole key, not 'prefix.' + x   // T/TH/TL: the module helpers
     while ((m = re.exec(s))) used[m[2]] = f;
     var re2 = /data-i18n(?:-html)?="([^"]+)"/g;
     while ((m = re2.exec(s))) used[m[1]] = f;
@@ -132,7 +132,7 @@ function hardcoded(file) {
     var n = 0, re = /'((?:[^'\\\n]|\\.)*)'/g, m;
     while ((m = re.exec(src))) {
       var str = m[1].replace(/<[^>]*>/g, ' ');
-      if (/\b(?:tr|trh|I18n\.[th])\($/.test(src.slice(Math.max(0, m.index - 8), m.index))) continue;
+      if (/\b(?:tr|trh|I18n\.[th]|I18n\.tOr|T|TH|TL)\($/.test(src.slice(Math.max(0, m.index - 10), m.index))) continue;
       if (/[A-Za-z]{2,}[^A-Za-z]+[A-Za-z]{2,}/.test(str) && /\b[A-Z][a-z]+\b/.test(str) && !/^[\w.\-\/#:]+$/.test(m[1])) n++;
     }
     return n;
@@ -175,7 +175,10 @@ var AI_SCREENS = {common: 'used on many screens', nav: 'tab bar and search', hom
     'e.g. "Panca piana (manubri)". Flag only a name an Italian lifter would not recognise or would not say',
   eqp: 'equipment word shown in brackets after an exercise name, e.g. "Panca piana (manubri)", "Trazioni (con zavorra)"; ' +
     'it must fit any exercise, so no gender agreement', muscle: 'muscle name on chips, the body map and lists',
-  group: 'muscle group label above the exercise name'};
+  group: 'muscle group label above the exercise name',
+  prog: 'Progress tab: charts, stat tiles (small: keep tile words short), records, one exercise\'s history sheet. ' +
+    '"{p}" is a period label (1M, 3M, 6M, 1A = one year, Tutto); "1RM" stays 1RM',
+  level: 'strength level names, from weakest to strongest (Beginner, Novice, Intermediate, Advanced, Elite)'};
 var LANG_NAMES = {it: 'Italian'};
 /** Items carry a short area (the key's first part); what each area is goes once into the instructions (areaNotes). */
 function aiItems(keys, en, d) { return keys.map(function (k) { return {key: k, area: k.split('.')[0], en: en[k], tr: d[k]}; }); }

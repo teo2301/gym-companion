@@ -193,7 +193,8 @@ eq(G.effortTrend([row('2026-11-20', 80, 6, null), row('2026-10-14', 80, 6, 9)], 
 {
   const prog = fs.readFileSync(path.join(SRC, 'progress.js'), 'utf8');
   const html = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
-  ok(/GymCore\.effortTrend/.test(prog) && /Feels easier/.test(prog), 'ui: the exercise sheet asks the engine');
+  const en = fs.readFileSync(path.join(SRC, 'lang', 'en.json'), 'utf8');
+  ok(/GymCore\.effortTrend/.test(prog) && /prog\.feelsEasier/.test(prog) && /Feels easier/.test(en), 'ui: the exercise sheet asks the engine');
   ok(/id="exEffort"/.test(prog), 'ui: the card has its own mount');
   ok(/Feels easier/.test(html), 'help: the Help screen mentions the card');
 }

@@ -2100,6 +2100,18 @@ def run_i18n(pw, engine: str, device: str, url: str) -> list[str]:
     missed = page.evaluate("I18n.missed()")
     if missed:
         problems.append(f"coach text with no Italian template: {missed}")
+    # Progress in Italian: the cards and one exercise sheet
+    tap(page, "#restSkip"); page.wait_for_timeout(300)
+    page.evaluate("Progress.open()"); page.wait_for_selector("#prog.on .pgcard", timeout=10000); page.wait_for_timeout(800)
+    body = page.inner_text("#prog")
+    for want in ("Allenamento per settimana", "Muscoli allenati", "Record personali", "Esercizi"):
+        if want not in body:
+            problems.append(f"Progress should read {want!r} in Italian")
+    page.screenshot(path=SHOTS / f"i18n_{engine}_progress_it.png", full_page=True)
+    page.evaluate("Progress.exercise('Bench Press (Barbell)')"); page.wait_for_selector("#exChart", timeout=8000); page.wait_for_timeout(600)
+    if "Panca piana (bilanciere)" not in page.inner_text("#sheet"):
+        problems.append("the exercise sheet should show the Italian exercise name")
+    page.screenshot(path=SHOTS / f"i18n_{engine}_exercise_it.png", full_page=True)
     browser.close()
     print(f"  {engine}: i18n ok" if not problems else f"  {engine}: i18n problems {len(problems)}")
     return problems

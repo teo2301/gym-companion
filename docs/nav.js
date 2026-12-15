@@ -250,7 +250,7 @@ function setStart(live) {
   var on = !!(live && !live.finished);
   b.classList.toggle('live', on);
   var lbl = b.querySelector('.tl');
-  if (lbl) lbl.textContent = on ? 'Resume' : 'Start';
+  if (lbl) lbl.textContent = global.I18n ? global.I18n.t(on ? 'live.resume' : 'nav.start') : (on ? 'Resume' : 'Start');
   var c = el('navClock');
   if (c) { c.hidden = !on; c.textContent = on ? clockText(live) : '0:00'; }
   if (on) {
@@ -273,7 +273,7 @@ function syncLive(live) {
   if (!on) { if (stripClock) { clearInterval(stripClock); stripClock = null; } return; }
   var txt = el('lsText');
   var set = function () {
-    if (txt) txt.textContent = 'Workout in progress · ' + clockText(LIVE);
+    if (txt) txt.textContent = (global.I18n ? global.I18n.t('live.inProgress') : 'Workout in progress') + ' · ' + clockText(LIVE);
   };
   set();
   if (!stripClock) stripClock = setInterval(function () {
