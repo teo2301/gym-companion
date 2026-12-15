@@ -39,7 +39,7 @@ function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
 function kg(w) { return String(Math.round(cvv(w) * 10) / 10); }
 function niceDate(ds) {
   return /^\d{4}-\d{2}-\d{2}$/.test(String(ds || ''))
-    ? new Date(ds + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'})
+    ? new Date(ds + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {day: 'numeric', month: 'short', year: 'numeric'})
     : '';
 }
 /* "Bench Press (Barbell)" -> "Bench Press": the equipment suffix is noise on a card. */

@@ -43,12 +43,12 @@ function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
 function kg(w) { return String(Math.round(cvv(w) * 10) / 10); }
 function niceDate(dateStr) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return '';
-  return new Date(dateStr + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'});
+  return new Date(dateStr + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {day: 'numeric', month: 'short', year: 'numeric'});
 }
 function monthLabel(monthKey) {
   var y = +monthKey.slice(0, 4), m = +monthKey.slice(5, 7);
   if (!(y && m)) return monthKey;
-  return new Date(y, m - 1, 1).toLocaleDateString('en-GB', {month: 'long', year: 'numeric'});
+  return new Date(y, m - 1, 1).toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {month: 'long', year: 'numeric'});
 }
 /* Monday of the week a workout date falls in, as a date string (the same local-time week GymCore uses). */
 function weekKey(dateStr) {

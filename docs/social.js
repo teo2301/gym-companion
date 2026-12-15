@@ -80,7 +80,7 @@ function ago(ms) {
   var s = Math.max(0, (Date.now() - ms) / 1000);
   if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + 'm'; if (s < 86400) return Math.floor(s / 3600) + 'h';
   if (s < 7 * 86400) return Math.floor(s / 86400) + 'd';
-  return new Date(ms).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
+  return new Date(ms).toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {day: 'numeric', month: 'short'});
 }
 // Friends' data arrives in kg; it is shown in THIS phone's unit (Settings → Units). A posted card's PR lines
 // are text, so they read in the unit of whoever posted them.
@@ -817,7 +817,7 @@ function reactRow(rs, ex) {
 function workoutDetail(w, u, mine, id, reactions) {
   if (!w) return;
   var rs = (reactions || []).filter(function (r) { return w.k && r.k === w.k; });
-  var d = /^\d{4}-\d{2}-\d{2}$/.test(w.date || '') ? new Date(w.date + 'T12:00:00').toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}) : (w.date || '');
+  var d = /^\d{4}-\d{2}-\d{2}$/.test(w.date || '') ? new Date(w.date + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}) : (w.date || '');
   var bits = [d, w.minutes ? w.minutes + ' min' : '', w.sets ? w.sets + (w.sets === 1 ? ' set' : ' sets') : '', w.volume ? volTxt(w.volume) : ''].filter(Boolean);
   var h = '<button type="button" class="pvback" id="pwBack">‹ ' + e(mine ? 'My profile' : u.name) + '</button>' +
     '<h2 style="margin:8px 0 2px;font-size:24px">' + e(w.title) + '</h2><div class="sub" id="pwSub">' + e(bits.join(' · ')) + '</div>';

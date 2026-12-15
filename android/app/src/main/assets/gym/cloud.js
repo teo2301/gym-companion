@@ -21,7 +21,7 @@ function esc(s) {
 function toast(m) { if (typeof global.toast === 'function') global.toast(m); }
 function toastOk(m) { if (typeof global.toastOk === 'function') global.toastOk(m); }
 function buzz() { if (typeof global.buzz === 'function') global.buzz(); }
-function when(d) { try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
+function when(d) { try { return new Date(d).toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
 function ready() {
   return !!(global.Social && global.Social.enabled && global.Social.enabled() && global.Social.joined && global.Social.joined()
     && global.GymCrypto && global.GymCrypto.available && global.GymCrypto.available());

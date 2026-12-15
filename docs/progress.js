@@ -32,7 +32,7 @@ function US() { return '<span style="font-size:13px;color:var(--dim)"> ' + U() +
 function big(n) { return n >= 1e6 ? (Math.round(n / 1e5) / 10) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : Math.round(n).toLocaleString(); }
 function dstr(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function monday(ds) { var d = new Date(ds + 'T12:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return dstr(d); }
-function niceDate(ds) { return new Date(ds + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); }
+function niceDate(ds) { return new Date(ds + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {day: 'numeric', month: 'short', year: 'numeric'}); }
 function cutoff(key) {
   var r = RANGES.filter(function (x) { return x[0] === (key || range); })[0];
   if (!r || !r[2]) return '0000-00-00';
@@ -259,7 +259,7 @@ function bwLineText(st, pr) {
     (G.perDumbbell && G.perDumbbell(x.lift) ? ' (per dumbbell)' : '');
   if (x.then) {
     var d = new Date(x.then.date + 'T12:00:00');
-    var lab = d.toLocaleDateString('en-GB', {month: 'short'}) + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '');
+    var lab = d.toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {month: 'short'}) + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '');
     txt += x.then.ratio === x.ratio ? ' (same as in ' + lab + ')' :
       ' (was ' + two(x.then.ratio) + '× in ' + lab + ')';
   }
@@ -356,8 +356,8 @@ function render() {
     var lab = {volume: ' ' + U(), sets: ' sets', workouts: '', minutes: ' min'}[metric];
     var items = buckets.list.map(function (b, i) {
       return {x: new Date(b.key + 'T12:00:00').getTime(), y: metric === 'volume' ? cvv(b.volume) : b[metric], now: i === buckets.list.length - 1,
-        label: buckets.monthly ? new Date(b.key + 'T12:00:00').toLocaleDateString('en-GB', {month: 'short'}) : null,
-        tip: (buckets.monthly ? new Date(b.key + 'T12:00:00').toLocaleDateString('en-GB', {month: 'long', year: 'numeric'}) : 'Week of ' + niceDate(b.key)) +
+        label: buckets.monthly ? new Date(b.key + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {month: 'short'}) : null,
+        tip: (buckets.monthly ? new Date(b.key + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {month: 'long', year: 'numeric'}) : 'Week of ' + niceDate(b.key)) +
           (metric === 'workouts' ? '' : ' · ' + b.workouts + ' workouts')};
     });
     tables.train = function (box) { Charts.table(box, [buckets.monthly ? 'Month' : 'Week of', 'Workouts', 'Sets', 'Volume (' + U() + ')', 'Time (min)'],

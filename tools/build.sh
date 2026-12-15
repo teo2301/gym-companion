@@ -17,7 +17,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${GYM_SRC:-$HOME/projects/services/serverchat/static/gym}
 DOCS="$ROOT/docs"
 ASSETS="$ROOT/android/app/src/main/assets/gym"
-APP_FILES=(index.html body.js character.js gymcore.js gymcache.js gymstore.js backupcrypt.js backup.js cloud.js pwa.js photo.js social.js challenges.js charts.js bodymeas.js ratings.js progress.js photocmp.js wrap.js focus.js injury.js achieve.js bg.js calendar.js profile.js cardio.js watchlink.js restalarm.js nextplan.js evaluate.js goals.js solo.js trophy.js story.js sharecard.js nav.js fonts/inter-var.woff2 fonts/OFL-Inter.txt exercises.json manifest.json
+APP_FILES=(index.html i18n.js lang.js body.js character.js gymcore.js gymcache.js gymstore.js backupcrypt.js backup.js cloud.js pwa.js photo.js social.js challenges.js charts.js bodymeas.js ratings.js progress.js photocmp.js wrap.js focus.js injury.js achieve.js bg.js calendar.js profile.js cardio.js watchlink.js restalarm.js nextplan.js evaluate.js goals.js solo.js trophy.js story.js sharecard.js nav.js fonts/inter-var.woff2 fonts/OFL-Inter.txt exercises.json manifest.json
            icon-180.png icon-192.png icon-512.png icon-maskable-512.png revamp.css design.css)
 # Character art: every sprite + skin mask in lifter/ (one per body x level x hairstyle)
 APP_FILES+=( $(cd "$SRC" && ls lifter/*.webp lifter/*.skin.png lifter/*.hair.png | sort) )
@@ -27,6 +27,13 @@ PUBLIC_CONFIG="// Public build: offline, workouts stay on this device. Friends &
 window.GYM_PUBLIC = true;
 window.GYM_SOCIAL_API = '$SOCIAL_API';
 "
+
+# Translations: lang/*.json -> lang.js (idempotent), then the checks (keys, placeholders, no new hard-coded English)
+GYM_SRC="$SRC" node "$ROOT/tools/i18n_tool.js" pack >/dev/null
+GYM_SRC="$SRC" node "$ROOT/tools/i18n_tool.js" check | grep -v '^warning' || { echo "i18n check failed" >&2; exit 1; }
+if [ "${1:-}" = "--apk" ]; then   # a release: every translation AI-checked ok or reviewed by a person (I18N_ALLOW_UNREVIEWED=1 for a test APK)
+  GYM_SRC="$SRC" node "$ROOT/tools/i18n_tool.js" gate
+fi
 
 for f in "${APP_FILES[@]}" sw-public.js; do [ -f "$SRC/$f" ] || { echo "missing $SRC/$f" >&2; exit 1; }; done
 for f in "${APP_FILES[@]}"; do node --check "$SRC/$f" 2>/dev/null || [[ $f != *.js ]] || { echo "syntax error in $f" >&2; exit 1; }; done

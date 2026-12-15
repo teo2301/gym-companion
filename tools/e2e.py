@@ -2023,6 +2023,58 @@ def run_addset(pw, engine: str, device: str, url: str) -> list[str]:
     return problems
 
 
+def run_i18n(pw, engine: str, device: str, url: str) -> list[str]:
+    """Languages: an Italian phone opens in Italian; Settings → Language switches to English and back to
+    Automatic (each a reload); no missing-key warnings; tab labels fit at 360 px. Screenshots for the review."""
+    problems: list[str] = []
+    browser = getattr(pw, engine).launch()
+    dev = dict(pw.devices[device])
+    dev["viewport"] = {"width": 360, "height": 780}
+    ctx = browser.new_context(**dev, service_workers="allow", locale="it-IT")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(f"i18n pageerror: {e}"))
+    page.on("console", lambda m: problems.append(f"i18n console: {m.text}") if m.text.startswith("i18n ") else None)
+    page.goto(url)
+    page.wait_for_selector("#onSave", state="visible", timeout=15000)
+
+    def expect(sel: str, want: str, what: str) -> None:
+        got = page.inner_text(sel).strip()
+        if got != want:
+            problems.append(f"{what}: {sel} reads {got!r}, want {want!r}")
+
+    if page.evaluate("document.documentElement.lang") != "it":
+        problems.append("an it-IT phone should set <html lang=it>")
+    expect("#tabProgress .tl", "Progressi", "Italian tab bar")
+    tap(page, "#onSkip")
+    page.wait_for_timeout(600)
+    for sel in ("#tabbar .tl",):
+        over = page.evaluate("""s => Array.from(document.querySelectorAll(s)).filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)""", sel)
+        if over:
+            problems.append(f"Italian labels cut off at 360 px: {over}")
+    page.screenshot(path=SHOTS / f"i18n_{engine}_home_it.png", full_page=True)
+    open_settings(page)
+    expect("#sheetBody h2", "Impostazioni e backup", "Italian settings")
+    if not page.locator('#langRow [data-lang="auto"].on').count():
+        problems.append("Language should start on Automatica")
+    page.screenshot(path=SHOTS / f"i18n_{engine}_settings_it.png", full_page=True)
+    with page.expect_navigation():
+        page.click('#langRow [data-lang="en"]')
+    page.wait_for_selector("#tabbar", state="visible", timeout=10000)
+    expect("#tabProgress .tl", "Progress", "English after choosing English")
+    if page.evaluate("localStorage.getItem('sollevoLang')") != "en":
+        problems.append("the language choice should be saved")
+    if page.evaluate("Store.get('lang')") != "en":
+        problems.append("the language choice should be in the Store (backups)")
+    open_settings(page)
+    with page.expect_navigation():
+        page.click('#langRow [data-lang="auto"]')
+    page.wait_for_selector("#tabbar", state="visible", timeout=10000)
+    expect("#tabProgress .tl", "Progressi", "back to the phone's language on Automatica")
+    browser.close()
+    print(f"  {engine}: i18n ok" if not problems else f"  {engine}: i18n problems {len(problems)}")
+    return problems
+
+
 def main() -> int:
     SHOTS.mkdir(exist_ok=True)
     body_photo()
@@ -2038,6 +2090,7 @@ def main() -> int:
                 problems += run_units(pw, engine, device, url)
                 problems += run_autosave(pw, engine, device, url)
                 problems += run_addset(pw, engine, device, url)
+                problems += run_i18n(pw, engine, device, url)
             except Exception as e:  # a timeout means a step never happened
                 where = next((f"line {fr.lineno}: " for fr in reversed(traceback.extract_tb(e.__traceback__)) if fr.filename == __file__), "")
                 problems = [where + f"{type(e).__name__}: " + " | ".join(l.strip() for l in str(e).splitlines()[:12])]

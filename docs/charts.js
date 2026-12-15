@@ -41,8 +41,8 @@ function fmtNum(v) {
   return String(Math.round(v * 10) / 10);
 }
 function dayMs(d) { return new Date(d + 'T12:00:00').getTime(); }
-function shortDate(ms) { return new Date(ms).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}); }
-function monthLabel(ms) { return new Date(ms).toLocaleDateString('en-GB', {month: 'short'}); }
+function shortDate(ms) { return new Date(ms).toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {day: 'numeric', month: 'short'}); }
+function monthLabel(ms) { return new Date(ms).toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {month: 'short'}); }
 
 /* ---------- shared tooltip (one per chart wrapper) */
 function tooltip(wrap) {
@@ -257,7 +257,7 @@ function calendar(box, opts) {
       (function (k2, v2, x2, y2) {
         var show = function () {
           var s = svg.getBoundingClientRect().width / W;
-          tip.show((x2 + cell / 2) * s, y2 * s, [{text: v2 ? (opts.fmt ? opts.fmt(v2) : v2) : 'Rest day'}, {text: new Date(k2 + 'T12:00:00').toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'})}]);
+          tip.show((x2 + cell / 2) * s, y2 * s, [{text: v2 ? (opts.fmt ? opts.fmt(v2) : v2) : 'Rest day'}, {text: new Date(k2 + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {weekday: 'short', day: 'numeric', month: 'short'})}]);
         };
         rect.addEventListener('pointerenter', show); rect.addEventListener('pointerdown', show); rect.addEventListener('focus', show);
       })(key, v, x, y);

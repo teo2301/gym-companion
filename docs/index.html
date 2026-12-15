@@ -474,42 +474,42 @@ textarea.txt{min-height:96px;resize:none}
 <!-- HOME -->
 <section class="screen on" id="home"><div class="wrap">
   <div class="toprow"><div class="brand" id="brand"><svg class="logo" viewBox="14 14 80 80" aria-hidden="true"><rect x="14" y="14" width="80" height="80" rx="20" fill="#0c0e12"/><circle cx="54" cy="54" r="26.5" fill="#1f252e" stroke="#2c3440" stroke-width="1.2"/><path class="rim" d="M30.51,45.45A25,25 0 0,1 77.49,45.45"/><path class="ring" d="M54,22a32,32 0 1,1 0,64a32,32 0 1,1 0,-64"/><circle class="hub" cx="54" cy="54" r="3.2"/></svg><span>Sollevo</span></div>
-    <button class="setbtn navsearch" id="navSearch" aria-label="Search features and workouts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Search</span></button></div>
-  <h1 id="hello">Hi</h1>
+    <button class="setbtn navsearch" id="navSearch" aria-label="Search features and workouts" data-i18n-attr="aria-label:nav.searchHint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span data-i18n="nav.search">Search</span></button></div>
+  <h1 id="hello" data-i18n="home.hi">Hi</h1>
   <p class="nowline num" id="nowLine" aria-live="off"></p>
   <div id="namePrompt"></div>
-  <p class="sub" id="hellosub">Loading your routines…</p>
+  <p class="sub" id="hellosub" data-i18n="home.loading">Loading your routines…</p>
   <div class="lcard"><div class="lfig" id="lifterFig"></div>
     <div class="linfo"><div class="lv"><small>LV</small><b class="num" id="lvNum">–</b></div><div class="tier" id="lvTier">&nbsp;</div>
       <div class="xp"><i id="xpBar"></i></div><div class="lnext" id="lvNext"></div>
-      <button type="button" class="lvnow" id="lvNow" hidden>Back to now</button></div></div>
+      <button type="button" class="lvnow" id="lvNow" hidden data-i18n="home.backToNow">Back to now</button></div></div>
   <div id="heroBox"><div class="skel" style="height:190px"></div></div>
   <div id="checkinBox"></div>
-  <div id="weekSec" style="display:none"><div class="labelrow"><div class="label">Your weeks</div></div><div class="wkcard" id="weekCard"></div></div>
+  <div id="weekSec" style="display:none"><div class="labelrow"><div class="label" data-i18n="home.yourWeeks">Your weeks</div></div><div class="wkcard" id="weekCard"></div></div>
   <div id="weekQuests"></div>
-  <div class="labelrow"><div class="label">Your body</div>
-    <div class="seg" id="bodySeg"><button data-m="week" class="on">This week</button><button data-m="rec">Recovery</button><button data-m="str">Strength</button></div></div>
+  <div class="labelrow"><div class="label" data-i18n="home.yourBody">Your body</div>
+    <div class="seg" id="bodySeg"><button data-m="week" class="on" data-i18n="home.body.week">This week</button><button data-m="rec" data-i18n="home.body.recovery">Recovery</button><button data-m="str" data-i18n="home.body.strength">Strength</button></div></div>
   <div class="bodycard" id="bodyCard"><div id="bodyMap"></div><div class="legend" id="bodyLegend"></div><div class="minfo" id="bodyInfo"></div>
     <div id="injuryLine"></div>
-    <div class="tl" id="tl"><button id="tlPlay">▶</button><input type="range" id="tlRange" min="0" max="1" value="1"><span id="tlLab" class="num">Replay your training</span></div>
+    <div class="tl" id="tl"><button id="tlPlay">▶</button><input type="range" id="tlRange" min="0" max="1" value="1"><span id="tlLab" class="num" data-i18n="home.replay">Replay your training</span></div>
     <div id="focusCard"></div></div>
   <div class="insights" id="insights"></div>
-  <div class="labelrow"><button class="label fold" id="fRoutines" aria-expanded="false" aria-controls="routinesBox">All routines <span class="fcount num" id="cRoutines"></span></button><button class="mini" id="newRoutine">+ New routine</button></div>
+  <div class="labelrow"><button class="label fold" id="fRoutines" aria-expanded="false" aria-controls="routinesBox"><span data-i18n="home.allRoutines">All routines</span> <span class="fcount num" id="cRoutines"></span></button><button class="mini" id="newRoutine" data-i18n="home.newRoutine">+ New routine</button></div>
   <div class="foldbox" id="routinesBox"><div id="routines"><div class="skel"></div><div class="skel"></div></div></div>
-  <div class="labelrow"><button class="label fold" id="fWorkouts" aria-expanded="false" aria-controls="workoutsBox">Recent workouts <span class="fcount num" id="cWorkouts"></span></button><button class="mini" id="allWorkouts">See all</button></div>
+  <div class="labelrow"><button class="label fold" id="fWorkouts" aria-expanded="false" aria-controls="workoutsBox"><span data-i18n="home.recentWorkouts">Recent workouts</span> <span class="fcount num" id="cWorkouts"></span></button><button class="mini" id="allWorkouts" data-i18n="common.seeAll">See all</button></div>
   <div class="foldbox" id="workoutsBox"><div id="workouts"></div></div>
 </div></section>
 
 <!-- FRIENDS -->
 <section class="screen" id="friends"><div class="wrap">
-  <div class="navhead"><h1>Friends</h1><button class="setbtn navsearch" id="navSearchFriends" aria-label="Search features and workouts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Search</span></button></div>
+  <div class="navhead"><h1 data-i18n="nav.friends">Friends</h1><button class="setbtn navsearch" id="navSearchFriends" aria-label="Search features and workouts" data-i18n-attr="aria-label:nav.searchHint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span data-i18n="nav.search">Search</span></button></div>
   <div id="socialSec"><div id="socialBox"></div></div>
 </div></section>
 
 <!-- WORKOUT -->
 <section class="screen" id="work"><div class="wrap">
   <div class="topbar">
-    <div class="rt"><span id="wTitle">Workout</span><small class="num" id="wClock">0:00</small></div>
+    <div class="rt"><span id="wTitle" data-i18n="work.title">Workout</span><small class="num" id="wClock">0:00</small></div>
     <div class="r"><span class="pill num" id="hrPill" style="display:none"><span class="heart">♥</span><span id="hrVal">–</span></span>
       <span class="pill"><span class="dot" id="sync"></span></span></div>
   </div>
@@ -521,28 +521,28 @@ textarea.txt{min-height:96px;resize:none}
     <div class="why" id="exWhy"></div>
     <div class="chips" id="exChips"></div>
     <div id="exNote"></div>
-    <div class="tools"><button id="tHist">📈 History</button><button id="tSwap">⇄ Swap</button><button id="tNote">✎ Note</button></div>
+    <div class="tools"><button id="tHist" data-i18n="work.history">📈 History</button><button id="tSwap" data-i18n="work.swap">⇄ Swap</button><button id="tNote" data-i18n="work.note">✎ Note</button></div>
     <div class="sets" id="exSets"></div>
     <div class="steppers">
       <div class="stp"><div class="cap" data-unit>kg</div><div class="row"><button id="wMinus">−</button><span class="val num" id="wVal">0</span><button id="wPlus">+</button></div></div>
-      <div class="stp"><div class="cap">reps</div><div class="row"><button id="rMinus">−</button><span class="val num" id="rVal">0</span><button id="rPlus">+</button></div></div>
+      <div class="stp"><div class="cap" data-i18n="common.reps">reps</div><div class="row"><button id="rMinus">−</button><span class="val num" id="rVal">0</span><button id="rPlus">+</button></div></div>
     </div>
     <div class="setwarn" id="setWarn" aria-live="polite"></div>
-    <button class="log" id="logBtn">Log set</button>
+    <button class="log" id="logBtn" data-i18n="work.logSet">Log set</button>
   </div>
-  <div class="label">Today's muscles</div>
+  <div class="label" data-i18n="work.todaysMuscles">Today's muscles</div>
   <div class="bodycard small"><div id="todayMap"></div><div class="legend" id="todayLegend"></div><div class="minfo" id="todayInfo"></div></div>
-  <div class="label">Exercises</div>
+  <div class="label" data-i18n="work.exercises">Exercises</div>
   <div class="list" id="exList"></div>
-  <button class="ghost" id="addEx">+ Add exercise</button>
-  <button class="finish" id="finishBtn">Finish workout</button>
-  <button class="danger" id="discardBtn">Discard workout</button>
+  <button class="ghost" id="addEx" data-i18n="work.addExercise">+ Add exercise</button>
+  <button class="finish" id="finishBtn" data-i18n="work.finish">Finish workout</button>
+  <button class="danger" id="discardBtn" data-i18n="work.discard">Discard workout</button>
 </div></section>
 
 <!-- SUMMARY -->
 <section class="screen" id="done"><div class="wrap" style="text-align:center">
   <div class="check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-  <h1 id="sTitle">Workout done</h1>
+  <h1 id="sTitle" data-i18n="done.title">Workout done</h1>
   <p class="sub" id="sSub"></p>
   <div class="big" id="sStats" style="text-align:left"></div>
   <div id="sPrs" style="text-align:left;margin-top:16px"></div>
@@ -550,18 +550,18 @@ textarea.txt{min-height:96px;resize:none}
   <div id="nextPlan" style="text-align:left"></div>
   <div id="doneRate" style="text-align:left;max-width:380px;margin:0 auto"></div>
   <div id="sBenefits"></div>
-  <div class="tools" style="max-width:380px;margin:16px auto 0"><button id="summaryBackup">↓ Back up</button><button id="summaryCsv">↓ CSV</button></div>
-  <button class="finish" id="doneCard">📤 Share workout</button>
-  <button class="finish" id="doneShare" style="display:none">📸 Share with friends</button>
-  <button class="finish" id="doneEdit">✎ Edit this workout</button>
-  <button class="finish" id="homeBtn" style="background:var(--volt);color:#0c0e12">Done</button>
+  <div class="tools" style="max-width:380px;margin:16px auto 0"><button id="summaryBackup" data-i18n="done.backup">↓ Back up</button><button id="summaryCsv" data-i18n="done.csv">↓ CSV</button></div>
+  <button class="finish" id="doneCard" data-i18n="done.shareWorkout">📤 Share workout</button>
+  <button class="finish" id="doneShare" style="display:none" data-i18n="done.shareFriends">📸 Share with friends</button>
+  <button class="finish" id="doneEdit" data-i18n="done.edit">✎ Edit this workout</button>
+  <button class="finish" id="homeBtn" style="background:var(--volt);color:#0c0e12" data-i18n="common.done">Done</button>
 </div></section>
 
 <!-- WRAP-UP -->
 <section class="screen" id="wrap"><div class="wrap">
-  <div class="pghead"><button class="pgback" id="wrBack" aria-label="Back">‹</button><h1>Wrap-up</h1></div>
-  <div class="pgrange" id="wrKind" role="tablist" aria-label="Period"><button data-k="week" class="on">Week</button><button data-k="month">Month</button><button data-k="year">Year</button></div>
-  <div class="wrnav"><button id="wrPrev" aria-label="Earlier period">‹</button><span id="wrLabel">…</span><button id="wrNext" aria-label="Later period">›</button></div>
+  <div class="pghead"><button class="pgback" id="wrBack" aria-label="Back" data-i18n-attr="aria-label:common.back">‹</button><h1 data-i18n="wrap.title">Wrap-up</h1></div>
+  <div class="pgrange" id="wrKind" role="tablist" aria-label="Period" data-i18n-attr="aria-label:wrap.period"><button data-k="week" class="on" data-i18n="wrap.week">Week</button><button data-k="month" data-i18n="wrap.month">Month</button><button data-k="year" data-i18n="wrap.year">Year</button></div>
+  <div class="wrnav"><button id="wrPrev" aria-label="Earlier period" data-i18n-attr="aria-label:wrap.earlier">‹</button><span id="wrLabel">…</span><button id="wrNext" aria-label="Later period" data-i18n-attr="aria-label:wrap.later">›</button></div>
   <div id="wrBody"><div class="skel" style="height:120px"></div></div>
 </div></section>
 
@@ -570,49 +570,51 @@ textarea.txt{min-height:96px;resize:none}
 <div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
 
 <div class="rest" id="rest">
-  <div class="cap">Rest</div>
+  <div class="cap" data-i18n="rest.title">Rest</div>
   <div class="ringwrap"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52" fill="none" stroke-width="8"/>
     <circle class="fg" id="ringFg" cx="60" cy="60" r="52" fill="none" stroke-width="8" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/></svg>
     <div class="t"><b class="num" id="restTime">0:00</b><small id="restOf"></small></div></div>
   <div class="next" id="restNext"></div>
   <div class="rpe" id="restRate"></div>
   <button class="more" id="restMore" style="display:none"></button>
-  <div class="btns"><button id="restAdd">+30s</button><button class="skip" id="restSkip">Skip</button></div>
+  <div class="btns"><button id="restAdd" data-i18n="rest.add30">+30s</button><button class="skip" id="restSkip" data-i18n="common.skip">Skip</button></div>
 </div>
 
-<div class="lvup" id="lvup"><div class="cap">LEVEL UP</div><div class="fig" id="lvupFig"></div><h2 id="lvupTxt"></h2><p id="lvupSub"></p><p style="margin-top:18px;font-size:13px">tap to continue</p></div>
+<div class="lvup" id="lvup"><div class="cap" data-i18n="lvup.title">LEVEL UP</div><div class="fig" id="lvupFig"></div><h2 id="lvupTxt"></h2><p id="lvupSub"></p><p style="margin-top:18px;font-size:13px" data-i18n="lvup.tap">tap to continue</p></div>
 <div id="toast"></div>
 <canvas id="confetti"></canvas>
 
-<nav id="tabbar" aria-label="Main">
+<nav id="tabbar" aria-label="Main" data-i18n-attr="aria-label:nav.main">
   <button class="tab" type="button" data-tab="home" id="tabHome" aria-current="page">
-    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg><span class="tl">Home</span></button>
+    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg><span class="tl" data-i18n="nav.home">Home</span></button>
   <button class="tab" type="button" data-tab="progress" id="tabProgress">
-    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9"/><path d="M9.5 19V5"/><path d="M15 19v-7"/><path d="M20.5 19V8"/></svg><span class="tl">Progress</span></button>
-  <button class="tab start" type="button" id="tabStart" aria-label="Start a workout">
-    <span class="startdot"><span class="startring" aria-hidden="true"></span><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg><span class="startclock num" id="navClock" hidden>0:00</span></span><span class="tl">Start</span></button>
+    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9"/><path d="M9.5 19V5"/><path d="M15 19v-7"/><path d="M20.5 19V8"/></svg><span class="tl" data-i18n="nav.progress">Progress</span></button>
+  <button class="tab start" type="button" id="tabStart" aria-label="Start a workout" data-i18n-attr="aria-label:nav.startWorkout">
+    <span class="startdot"><span class="startring" aria-hidden="true"></span><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg><span class="startclock num" id="navClock" hidden>0:00</span></span><span class="tl" data-i18n="nav.start">Start</span></button>
   <button class="tab" type="button" data-tab="friends" id="tabFriends">
-    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.4-3.2 2.6-5 5.5-5s5.1 1.8 5.5 5"/><path d="M15.5 5.2a3 3 0 0 1 0 5.6"/><path d="M17.5 15.2c2 .6 3.1 2.3 3.4 4.8"/></svg><span class="tl">Friends</span></button>
+    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.4-3.2 2.6-5 5.5-5s5.1 1.8 5.5 5"/><path d="M15.5 5.2a3 3 0 0 1 0 5.6"/><path d="M17.5 15.2c2 .6 3.1 2.3 3.4 4.8"/></svg><span class="tl" data-i18n="nav.friends">Friends</span></button>
   <button class="tab" type="button" data-tab="me" id="tabMe">
-    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c.5-4 3.4-6.3 7.5-6.3s7 2.3 7.5 6.3"/></svg><span class="tl">Me</span></button>
-  <button class="tab railsearch" type="button" id="railSearch" aria-label="Search features and workouts">
-    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span class="tl">Search</span></button>
+    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c.5-4 3.4-6.3 7.5-6.3s7 2.3 7.5 6.3"/></svg><span class="tl" data-i18n="nav.me">Me</span></button>
+  <button class="tab railsearch" type="button" id="railSearch" aria-label="Search features and workouts" data-i18n-attr="aria-label:nav.searchHint">
+    <svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span class="tl" data-i18n="nav.search">Search</span></button>
   <span id="navPill" aria-hidden="true"></span>
 </nav>
 <div id="liveStrip" hidden>
   <span class="lsdot" aria-hidden="true"></span>
-  <span id="lsText">Workout in progress</span>
-  <button type="button" id="lsResume">Resume</button>
+  <span id="lsText" data-i18n="live.inProgress">Workout in progress</span>
+  <button type="button" id="lsResume" data-i18n="live.resume">Resume</button>
 </div>
-<dialog id="navSearchDlg" aria-label="Search">
+<dialog id="navSearchDlg" aria-label="Search" data-i18n-attr="aria-label:nav.search">
   <div class="nsh">
-    <input id="navQ" type="text" inputmode="search" enterkeyhint="search" placeholder="Search features and workouts" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Search features and workouts">
-    <button type="button" id="navClose" aria-label="Close search">✕</button>
+    <input id="navQ" type="text" inputmode="search" enterkeyhint="search" placeholder="Search features and workouts" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Search features and workouts" data-i18n-attr="placeholder:nav.searchHint;aria-label:nav.searchHint">
+    <button type="button" id="navClose" aria-label="Close search" data-i18n-attr="aria-label:nav.closeSearch">✕</button>
   </div>
   <div id="navResults"></div>
 </dialog>
 
 <script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="lang.js"></script>
 <script src="body.js"></script>
 <script src="character.js"></script>
 <script src="photo.js"></script>
@@ -660,6 +662,10 @@ var shownPRs = {}, lastRestUntil = null, restBuzzed = {};
 var CIRC = 326.7;
 
 function $(id) { return document.getElementById(id); }
+/* Translations (i18n.js): tr() for text, trh() for HTML (values escaped). Keys live in lang/<code>.json. */
+function tr(k, v) { return I18n.t(k, v); }
+function trh(k, v) { return I18n.h(k, v); }
+I18n.apply(document);
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function buzz(p) { if (navigator.vibrate) navigator.vibrate(p || 10); }
 /* Weights are stored in kg; GymCore.setUnit('kg'|'lb') decides what is shown and typed (Settings → Units). */
@@ -761,7 +767,7 @@ function autoSaveStale() {
 }
 function autoSavedSheet(was, st) {
   var end = new Date(st.end), today = new Date().toDateString() === end.toDateString();
-  var when = (today ? 'today' : end.toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'short'})) +
+  var when = (today ? 'today' : end.toLocaleDateString(I18n.locale(), {weekday: 'long', day: 'numeric', month: 'short'})) +
     ' at ' + ('0' + end.getHours()).slice(-2) + ':' + ('0' + end.getMinutes()).slice(-2);
   openSheet('<h2 style="margin:0 0 6px;font-size:24px">Workout saved for you</h2>' +
     '<p class="sub">' + esc(was.routine || 'Your workout') + ' was still open, so it is now in your history: ' + st.sets +
@@ -1007,9 +1013,9 @@ function applyTone() {
   }).catch(function () {});
 }
 /* ---------- profile: physiology and goals. Benchmarks are estimates, not prescriptions. */
-var SEXES = [{id: 'female', name: 'Female'}, {id: 'male', name: 'Male'}, {id: 'none', name: 'Prefer not to say'}];
-var GOALS = [{id: 'strength', name: 'Strength'}, {id: 'muscle', name: 'Muscle & tone'},
-  {id: 'core', name: 'Core & mobility'}, {id: 'general', name: 'General fitness'}];
+var SEXES = [{id: 'female', name: tr('profile.sex.female')}, {id: 'male', name: tr('profile.sex.male')}, {id: 'none', name: tr('profile.sex.none')}];
+var GOALS = [{id: 'strength', name: tr('profile.goal.strength')}, {id: 'muscle', name: tr('profile.goal.muscle')},
+  {id: 'core', name: tr('profile.goal.core')}, {id: 'general', name: tr('profile.goal.general')}];
 function choiceRow(kind, label, items, current) {
   return '<div class="label" style="margin:2px 0 0">' + label + '</div><div class="char-row" id="' + kind + 'Row">' +
     items.map(function (it) {
@@ -1343,7 +1349,7 @@ function applyStoredTheme() {
 /* ---------- past workouts: list on home, full list, editor */
 function wDay(w) {
   var d = w.date_str ? new Date(w.date_str + 'T00:00:00') : new Date(w.start);
-  return d.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'});
+  return d.toLocaleDateString(I18n.locale(), {weekday: 'short', day: 'numeric', month: 'short'});
 }
 function workoutRow(w) {
   var b = document.createElement('button'); b.className = 'wcard';
@@ -1652,8 +1658,8 @@ function isoWeek(d) {
 }
 function nowText(d) {
   d = d || new Date();
-  return d.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'}) + ' \u00b7 W' + isoWeek(d) + ' \u00b7 ' +
-    d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', hour12: false});
+  return d.toLocaleDateString(I18n.locale(), {weekday: 'short', day: 'numeric', month: 'short'}) + ' \u00b7 W' + isoWeek(d) + ' \u00b7 ' +
+    d.toLocaleTimeString(I18n.locale(), {hour: '2-digit', minute: '2-digit', hour12: false});
 }
 function tickClock() {
   var el = $('nowLine'); if (el) el.textContent = nowText();
@@ -2799,10 +2805,10 @@ function tlShow(i) {
   var regs = $('bodyMap').querySelectorAll('path.mreg');
   for (var k = 0; k < regs.length; k++) regs[k].style.fill = fills[regs[k].getAttribute('data-m')] || EMPTY;
   var d = new Date(w.week + 'T00:00:00'), sets = Object.keys(w.sets).reduce(function (a, m) { return a + w.sets[m]; }, 0);
-  $('tlLab').textContent = 'w/c ' + d.getDate() + ' ' + d.toLocaleString('en-GB', {month: 'short'}) + ' · Lv ' + w.lv;
+  $('tlLab').textContent = 'w/c ' + d.getDate() + ' ' + d.toLocaleString(I18n.locale(), {month: 'short'}) + ' · Lv ' + w.lv;
   var card = $('lcard'); if (card) card.classList.add('replaying');
   if ($('lvNow')) $('lvNow').hidden = false;
-  renderLifter(w.score, w.lv, 'Replaying <b>w/c ' + d.toLocaleDateString('en-GB', {day: 'numeric', month: 'long'}) +
+  renderLifter(w.score, w.lv, 'Replaying <b>w/c ' + d.toLocaleDateString(I18n.locale(), {day: 'numeric', month: 'long'}) +
     '</b> · Lv ' + w.lv + ' · ' + sets.toFixed(0) + ' muscle-sets');
 }
 /* back to the current level: the body map, slider and level card all return to now */
@@ -3009,7 +3015,7 @@ function photoSheet() {
   };
 }
 
-var SHOW_HIDE = [{id: 'show', name: 'Show'}, {id: 'hide', name: 'Hide'}];
+var SHOW_HIDE = [{id: 'show', name: tr('common.show')}, {id: 'hide', name: tr('common.hide')}];
 function homeCardClass(kind) { return kind === 'weekcard' ? 'hide-weekcard' : 'hide-focuscard'; }
 function setHomeCard(kind, hide) {
   document.documentElement.classList.toggle(homeCardClass(kind), !!hide);
@@ -3026,7 +3032,15 @@ function applyStoredHomeCards() {
     }).catch(function () {});
   });
 }
-var UNITS = [{id: 'kg', name: 'Kilograms (kg)'}, {id: 'lb', name: 'Pounds (lb)'}];
+var UNITS = [{id: 'kg', name: tr('settings.units.kg')}, {id: 'lb', name: tr('settings.units.lb')}];
+/* Settings → Language: 'auto' follows the phone; the language names are always written in their own language. */
+function langChoices() {
+  return [{id: 'auto', name: tr('settings.language.auto')}].concat(I18n.langs().map(function (l) { return {id: l.id, name: l.name}; }));
+}
+function setLanguage(id) {
+  I18n.setLang(id);
+  return Store.set('lang', id).catch(function () {}).then(function () { location.reload(); });
+}
 /* Settings → Weight units. Only what is shown and typed changes: workouts, backups, the CSV and friends' data
  * stay in kg, so switching back and forth never rewrites anything. The coach re-plans in the new unit. */
 function setUnits(u) {
@@ -3041,38 +3055,40 @@ function setUnits(u) {
 }
 function settingsSheet() {
   var ABOUT = IS_PUBLIC || !!(Store && Store.remote);   // owner (server-linked) mode keeps these on the phone too, for the friends profile
-  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Settings & backup</h2>' +
-    '<p class="sub" style="margin-bottom:12px">' + (IS_PUBLIC ? 'All data stays on this phone. Back up before changing device.' : 'Your data lives on your private server. Download a copy anytime.') + '</p>' +
-    '<button class="finish" id="setHelp" style="margin:0 0 10px">\u2753 How to use the app</button>' +
-    choiceRow('units', 'Weight units', UNITS, GymCore.unit()) +
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + trh('settings.title') + '</h2>' +
+    '<p class="sub" style="margin-bottom:12px">' + (IS_PUBLIC ? trh('settings.subPublic') : trh('settings.subServer')) + '</p>' +
+    '<button class="finish" id="setHelp" style="margin:0 0 10px">\u2753 ' + trh('settings.howTo') + '</button>' +
+    choiceRow('lang', trh('settings.language'), langChoices(), I18n.pref()) +
+    choiceRow('units', trh('settings.units'), UNITS, GymCore.unit()) +
     toneRow() + clothesBlock() + bgRow() + charRow() + themeRow() + colorRow() +
-    choiceRow('weekcard', 'This week card on Home', SHOW_HIDE, null) +
-    choiceRow('focuscard', 'Focus card on Home', SHOW_HIDE, null) +
-    (IS_PUBLIC ? choiceRow('sex', 'How should we calibrate estimates?', SEXES, null) +
-    choiceRow('goal', 'What are you training for?', GOALS, null) : '') +
-    (ABOUT ? '<div class="label" style="margin:10px 0 4px">About you (optional, stays on this phone)</div>' +
-    '<input class="txt num" id="setBw" type="number" inputmode="decimal" min="25" max="300" step="0.1" placeholder="Weight ' + UL() + ' (optional)">' +
-    '<input class="txt num" id="setHt" type="number" min="100" max="250" step="1" placeholder="Height cm (optional)">' +
+    choiceRow('weekcard', trh('settings.weekCard'), SHOW_HIDE, null) +
+    choiceRow('focuscard', trh('settings.focusCard'), SHOW_HIDE, null) +
+    (IS_PUBLIC ? choiceRow('sex', trh('profile.sexQuestion'), SEXES, null) +
+    choiceRow('goal', trh('profile.goalQuestion'), GOALS, null) : '') +
+    (ABOUT ? '<div class="label" style="margin:10px 0 4px">' + trh('settings.aboutYou') + '</div>' +
+    '<input class="txt num" id="setBw" type="number" inputmode="decimal" min="25" max="300" step="0.1" placeholder="' + trh('settings.weightPh', {unit: UL()}) + '">' +
+    '<input class="txt num" id="setHt" type="number" min="100" max="250" step="1" placeholder="' + trh('settings.heightPh') + '">' +
     favSelect('setFav', null) +
-    '<div class="sub" style="margin:2px 0 4px;font-size:12.5px">Show on my friends profile (off by default; only friends you added can see it):</div>' +
-    '<div class="char-row" id="shareBodyRow"><button data-sb="w">Weight</button><button data-sb="h">Height</button><button data-sb="f">Favourite lift</button></div>' : '') +
+    '<div class="sub" style="margin:2px 0 4px;font-size:12.5px">' + trh('settings.shareBody') + '</div>' +
+    '<div class="char-row" id="shareBodyRow"><button data-sb="w">' + trh('settings.shareBody.weight') + '</button><button data-sb="h">' + trh('settings.shareBody.height') + '</button><button data-sb="f">' + trh('settings.shareBody.fav') + '</button></div>' : '') +
     (IS_PUBLIC ? cycleRow() : '') +
-    (window.RestAlarm && RestAlarm.available() ? choiceRow('restAlert', 'Phone alert when rest ends',
-      [{id: 'on', name: 'On'}, {id: 'watch', name: 'Off with watch'}], restAlertMode) : '') +
-    '<button class="finish" id="setEstimates">About these estimates</button>' +
-    '<button class="log" id="setBackup" style="margin-top:4px">↓ Download backup (JSON)</button>' +
-    '<button class="finish" id="setCsv">↓ Download workouts (CSV)</button>' +
-    (IS_PUBLIC ? '<button class="finish" id="setRestore">↑ Restore a backup</button>' +
-      '<button class="danger" id="setOnboard">Set starting level again</button>' : '') +
-    '<p class="sub" style="margin:14px 0 0;font-size:12.5px">Backups contain health data — store the file securely.</p>' +
-    (IS_PUBLIC ? '<p class="sub" id="setAbout" style="margin:10px 0 0;font-size:13px"><a href="https://teo2301.github.io/gym-companion/download.html" target="_blank" rel="noopener" style="color:var(--accent-text)">About, what\u2019s new &amp; download</a>' +
-      ' \u00b7 <a href="https://teo2301.github.io/gym-companion/privacy.html" target="_blank" rel="noopener" style="color:var(--accent-text)">Privacy</a></p>' : ''));
+    (window.RestAlarm && RestAlarm.available() ? choiceRow('restAlert', trh('settings.restAlert'),
+      [{id: 'on', name: trh('common.on')}, {id: 'watch', name: trh('settings.restAlert.watch')}], restAlertMode) : '') +
+    '<button class="finish" id="setEstimates">' + trh('settings.estimates') + '</button>' +
+    '<button class="log" id="setBackup" style="margin-top:4px">↓ ' + trh('settings.backupJson') + '</button>' +
+    '<button class="finish" id="setCsv">↓ ' + trh('settings.csv') + '</button>' +
+    (IS_PUBLIC ? '<button class="finish" id="setRestore">↑ ' + trh('settings.restore') + '</button>' +
+      '<button class="danger" id="setOnboard">' + trh('settings.onboardAgain') + '</button>' : '') +
+    '<p class="sub" style="margin:14px 0 0;font-size:12.5px">' + trh('settings.healthData') + '</p>' +
+    (IS_PUBLIC ? '<p class="sub" id="setAbout" style="margin:10px 0 0;font-size:13px"><a href="https://teo2301.github.io/gym-companion/download.html" target="_blank" rel="noopener" style="color:var(--accent-text)">' + trh('settings.aboutLink') + '</a>' +
+      ' \u00b7 <a href="https://teo2301.github.io/gym-companion/privacy.html" target="_blank" rel="noopener" style="color:var(--accent-text)">' + trh('settings.privacy') + '</a></p>' : ''));
+  wireChoiceRow('lang', {value: I18n.pref()}, function (id) { if (id !== I18n.pref()) setLanguage(id); });
   wireToneRow(); wireClothes(); wireBgRow(); wireCharRow(); wireThemeRow(); wireColorRow(); wireCycleRow();
   wireChoiceRow('units', {value: GymCore.unit()}, function (id) {
     setUnits(id).then(function () {
       Store.get('bodyweight').then(function (v) { if (v > 0 && $('setBw')) $('setBw').value = Math.round(GymCore.toUnit(v) * 10) / 10; });
-      if ($('setBw')) $('setBw').placeholder = 'Weight ' + UL() + ' (optional)';
-      toastOk(id === 'lb' ? 'Weights now in pounds' : 'Weights now in kilograms');
+      if ($('setBw')) $('setBw').placeholder = tr('settings.weightPh', {unit: UL()});
+      toastOk(id === 'lb' ? tr('settings.units.nowLb') : tr('settings.units.nowKg'));
     });
   });
   ['weekcard', 'focuscard'].forEach(function (kind) {
@@ -3090,7 +3106,7 @@ function settingsSheet() {
   });
   wireChoiceRow('goal', goalBox, function (id) {
     Store.set('goal', id).then(function () { return Store.addGoalRoutine ? Store.addGoalRoutine(id) : null; })
-      .then(function (r) { if (r && r.added) toast('Added routine: ' + r.name); loadPlan(); });
+      .then(function (r) { if (r && r.added) toast(tr('profile.goalRoutineAdded', {name: r.name})); loadPlan(); });
   });
   Store.get('sex').then(function (s) { sexBox.value = s || null; markChoice('sex', s || 'none'); showCycleFor(s); });
   Store.get('goal').then(function (g) { goalBox.value = g || null; markChoice('goal', g || 'general'); });
@@ -3112,14 +3128,14 @@ function settingsSheet() {
   Store.get('favLift').then(function (v) { if (v) $('setFav').value = v; });
   $('setBw').onchange = function () {
     var v = Math.round(inW($('setBw').value) * 10) / 10;     // typed in the shown unit, kept in kg
-    if (!(v >= 25 && v <= 300)) { toast('Enter a weight between ' + wT(25) + ' and ' + wT(300)); return; }
+    if (!(v >= 25 && v <= 300)) { toast(tr('settings.weightRange', {min: wT(25), max: wT(300)})); return; }
     // on-phone app: a weigh-in (also drives the levels); server-linked app: kept on the phone for the friends profile
     (Store.canLogBodyweight && Store.logBodyweight ? Store.logBodyweight(v) : Store.set('bodyweight', v)).then(function () {
-      toastOk('Weight saved');
+      toastOk(tr('settings.weightSaved'));
       if (window.Progress && Progress.invalidate) Progress.invalidate();
       loadProgress();
       if (window.Social && Social.joined && Social.joined()) Social.sync(true);
-    }).catch(function (err) { toast(err && err.message || 'Could not save'); });
+    }).catch(function (err) { toast(err && err.message || tr('common.couldNotSave')); });
   };
   $('setHt').onchange = function () { var v = Math.round(parseFloat($('setHt').value)); Store.set('height', v >= 100 && v <= 250 ? v : null); if (window.Social && Social.joined && Social.joined()) Social.sync(true); };
   $('setFav').onchange = function () { Store.set('favLift', $('setFav').value || null); if (window.Social && Social.joined && Social.joined()) Social.sync(true); };
@@ -3176,6 +3192,16 @@ GymStore.create({}).then(function (s) {
   // the weight unit comes first: the plan, the coach lines and every screen read it
   return Store.get('units').catch(function () { return null; }).then(function (u) { GymCore.setUnit(u); unitLabels(); return s; });
 }).then(function (s) {
+  // Settings → Language is read from localStorage before the first paint; a restored backup (or the private
+  // server) can carry a choice this browser hasn't seen yet. Adopt it once, then reload in that language.
+  Store.get('lang').then(function (l) {
+    var flag = 'sollevoLangSync';
+    try { if (sessionStorage.getItem(flag)) return; } catch (e) {}
+    if (l && l !== I18n.pref() && I18n.pref() === 'auto') {
+      try { sessionStorage.setItem(flag, '1'); } catch (e) {}
+      I18n.setLang(l); location.reload();
+    }
+  }).catch(function () {});
   if (window.GymWatch) GymWatch.attach(Store);   // Android app only: keeps the paired watch in step
   if (window.Backup) Backup.init(Store);
   updateHello();

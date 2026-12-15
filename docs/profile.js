@@ -31,7 +31,7 @@ function filesPicker() {
   try { return !!(window.GymBridge && typeof window.GymBridge.filesSupported === 'function' && window.GymBridge.filesSupported()); }
   catch (e) { return false; }
 }
-function niceDate(ds) { return new Date(ds + 'T12:00:00').toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}); }
+function niceDate(ds) { return new Date(ds + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}); }
 
 function styles() {
   if (q('profCss')) return;

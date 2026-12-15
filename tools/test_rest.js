@@ -167,7 +167,7 @@ ok(/visibilitychange[\s\S]{0,300}syncRestAlarm\(\);/.test(read(INDEX)), 'going t
 ok(/visibilitychange[\s\S]{0,300}RestAlarm\.cancel\(\)/.test(read(INDEX)), 'coming back to the foreground cancels it');
 ok(/buzz\(\[200, 100, 200, 100, 400\]\); beep\(\); \}\s*\n\s*hideRest\(\); syncRestAlarm\(\);/.test(read(INDEX)),
   'the in-page buzz hand-off also clears the phone alarm (no double alert)');
-has(INDEX, "choiceRow('restAlert', 'Phone alert when rest ends',", 'the Settings row exists');
+has(INDEX, "choiceRow('restAlert', trh('settings.restAlert'),", 'the Settings row exists');
 has(INDEX, "Store.set('restAlert', restAlertMode)", 'the setting is saved on the phone');
 has(INDEX, "mode: restAlertMode", 'the hook reads the setting');
 has(INDEX, 'loadRestAlert();', 'the setting is loaded at boot');

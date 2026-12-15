@@ -21,7 +21,7 @@ function cvv(w) { return U() === 'lb' ? parseFloat(w) / 0.45359237 : parseFloat(
 function kg(w) { return String(Math.round(cvv(w) * 10) / 10); }
 function n1(v) { return String(Math.round(parseFloat(v) * 10) / 10); }
 function big(n) { return n >= 1e6 ? (Math.round(n / 1e5) / 10) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : Math.round(n).toLocaleString(); }
-function niceDate(ds) { return new Date(ds + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); }
+function niceDate(ds) { return new Date(ds + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {day: 'numeric', month: 'short', year: 'numeric'}); }
 
 /* "▲ 12%" / "▼ 5%" / "= same" vs the previous period: arrow + words, never colour alone (as progress.js) */
 function delta(now, before) {

@@ -28,9 +28,9 @@ function el(tag, cls, text, parent) {
   if (parent) parent.appendChild(n);
   return n;
 }
-function longDate(ds) { return parse(ds).toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}); }
-function shortDate(ds) { return parse(ds).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}); }
-function monthName(mk) { return parse(mk + '-01').toLocaleDateString('en-GB', {month: 'long', year: 'numeric'}); }
+function longDate(ds) { return parse(ds).toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}); }
+function shortDate(ds) { return parse(ds).toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {day: 'numeric', month: 'short'}); }
+function monthName(mk) { return parse(mk + '-01').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {month: 'long', year: 'numeric'}); }
 function addMonths(mk, n) { var d = parse(mk + '-01'); d.setMonth(d.getMonth() + n); return mkey(d); }
 function r1(v) { return Math.round(v * 10) / 10; }
 
