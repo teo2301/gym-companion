@@ -3,6 +3,21 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.45 — Dec 2026: notes for today, smarter swap, import from other apps
+
+- **Notes for today.** *Note* under an exercise now has two kinds: **Every time** (as before, on the watch too) and
+  **Just today**, saved with this workout. It shows in the exercise's history, and once, as "Last time: …", the next
+  time you do it. Edit it in the workout editor. Today's notes are never shared with friends.
+- **Smarter swap.** *Swap* lists exercises for the same muscle from the whole library, the ones you've done recently
+  first, with filters for what's free: **No barbell**, **No machine**, **Dumbbells only**, **Bodyweight**. One you've
+  never done starts from an estimate based on the lift it replaces (shown before you pick it), not 20 kg × 10. At
+  the end of the workout you can keep the swap in the routine, or just use it today.
+- **Import from another app.** *Settings → Import workouts from another app* reads a CSV export from Hevy, Strong,
+  FitNotes or JEFIT, or any CSV column by column. It asks kg or lb when the file doesn't say, lets you check the
+  exercise names it couldn't match, shows a preview, skips workouts already in Sollevo, and can be undone for 30 days.
+- **Italian.** The app is available in Italian (*Settings → Language*).
+- Install over the existing app; your data is kept. The watch app is unchanged.
+
 ## 1.44 — 15 Dec 2026: change sets as you go
 
 - **One more set.** Right after the last planned set of an exercise, the rest screen offers **+1 set** (phone and
