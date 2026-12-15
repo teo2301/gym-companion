@@ -6,7 +6,7 @@
 'use strict';
 
 var DB_NAME = 'gym-companion';
-var KEYS = ['bodyweight', 'lastLv', 'lastBackupAt', 'onboarded', 'seedBests', 'routines', 'notes', 'custom', 'snapshot', 'skinTone', 'charBody', 'charHair', 'charHairColor', 'charTop', 'charTopColor', 'charBottom', 'charBottomColor', 'charBg', 'socialToken', 'socialMe', 'bwLog', 'bodyLog', 'userName', 'namePrompted', 'deletedWorkouts', 'sex', 'goal', 'height', 'favLift', 'shareBody', 'recoveryKey', 'seenAchievements', 'injuries', 'liftGoals', 'soloChallenges', 'workoutRatings', 'checkins'];
+var KEYS = ['bodyweight', 'lastLv', 'lastBackupAt', 'onboarded', 'seedBests', 'routines', 'notes', 'custom', 'snapshot', 'skinTone', 'charBody', 'charHair', 'charHairColor', 'charTop', 'charTopColor', 'charBottom', 'charBottomColor', 'charBg', 'socialToken', 'socialMe', 'bwLog', 'bodyLog', 'userName', 'namePrompted', 'deletedWorkouts', 'sex', 'goal', 'height', 'favLift', 'shareBody', 'recoveryKey', 'seenAchievements', 'injuries', 'liftGoals', 'soloChallenges', 'workoutRatings', 'checkins', 'units'];
 var LS_KEYS = {
   bodyweight: 'gymBodyweight', lastLv: 'gymLv', lastBackupAt: 'gymLastBackupAt',
   onboarded: 'gymOnboarded', seedBests: 'gymSeedBests', routines: 'gymRoutines',
@@ -18,7 +18,7 @@ var LS_KEYS = {
   sex: 'gymSex', goal: 'gymGoal', cycle: 'gymCycle', height: 'gymHeight', favLift: 'gymFavLift', shareBody: 'gymShareBody',
   recoveryKey: 'gymRecoveryKey', injuries: 'gymInjuries', bodyLog: 'gymBodyLog', checkins: 'gymCheckins',
   liftGoals: 'gymLiftGoals', soloChallenges: 'gymSoloChallenges', workoutRatings: 'gymWorkoutRatings',
-  restAlert: 'gymRestAlert'
+  restAlert: 'gymRestAlert', units: 'gymUnits'
 };
 var UPPER = ['chest', 'front_delts', 'side_delts', 'rear_delts', 'triceps', 'biceps', 'lats', 'upper_back', 'traps', 'forearms', 'abs', 'obliques'];
 var LOWER = ['quads', 'hamstrings', 'glutes', 'calves', 'adductors', 'lower_back'];
@@ -366,6 +366,16 @@ function makePublic(c) {
     });
   };
   store.live = function () { return kvGet('live').then(stateOut); };
+  /* Undo a discard: put the workout back exactly as it was, but only while no other workout has started
+   * (never clobber a live one, the same rule as op 'start'). On-phone only: the server archives discards. */
+  store.reopenLive = function (session) {
+    return kvGet('live').then(function (cur) {
+      cur = cur || {version: 0, session: null};
+      if (!session || (cur.session && !cur.session.finished)) return {ok: false};
+      var next = {version: num(cur.version) + 1, session: clone(session)};
+      return kvSet('live', next).then(function () { return {ok: true, state: stateOut(next)}; });
+    });
+  };
 
   /* ---------- Progress screen */
   store.stats = function () {
@@ -746,7 +756,7 @@ function makePublic(c) {
         // achievements are derived; only the ids already shown travel with a backup (phase D)
         var seenRep = pick('seenAchievements', null);
         if (seenRep) next.seenAchievements = asArray(seenRep);
-        ['sex', 'goal', 'height', 'favLift', 'shareBody'].forEach(function (k) { var pv = pick(k, null); if (pv != null) next[k] = pv; });   // an older backup never blanks these
+        ['sex', 'goal', 'height', 'favLift', 'shareBody', 'units'].forEach(function (k) { var pv = pick(k, null); if (pv != null) next[k] = pv; });   // an older backup never blanks these
         if (pick('cycle', null)) next.cycle = pick('cycle', null);
         counts.sessionsAdded = next.sessions.length;
         // Clear strictly before writing, so the restored sessions can never be wiped by the clear.
@@ -834,7 +844,7 @@ function makePublic(c) {
         var un = pick('userName', null);                 // merge: keep your name unless this phone has none
         if (un) tasks.push(kvGet('userName').then(function (cur) { if (!cur) return kvSet('userName', un); }));
         var cyc = pick('cycle', null);
-        ['sex', 'goal', 'height', 'favLift', 'shareBody'].forEach(function (k) {
+        ['sex', 'goal', 'height', 'favLift', 'shareBody', 'units'].forEach(function (k) {
           var pv = pick(k, null); if (pv != null) tasks.push(kvGet(k).then(function (cur) { if (cur == null) return kvSet(k, pv); }));
         });
         if (cyc) tasks.push(kvGet('cycle').then(function (cur) { if (!cur) return kvSet('cycle', cyc); }));
@@ -882,7 +892,9 @@ function makePrivate(opts) {
     KEYS.forEach(function (k) { out[k] = lsGet(LS_KEYS[k]); });
     return Promise.resolve(out);
   };
-  store.plan = function () { return rget('plan'); };
+  // the server words and rounds the coach in the unit this phone shows (gym_api ?unit=; ops carry it too)
+  function unitNow() { var G = global.GymCore; return G && G.unit ? G.unit() : 'kg'; }
+  store.plan = function () { return rget('plan?unit=' + unitNow()); };
   store.progress = function () { return rget('progress'); };
   store.live = function (v) {
     var wait = global.GYM_NO_POLL ? 0 : 25;
@@ -890,6 +902,7 @@ function makePrivate(opts) {
   };
   store.op = function (o) {
     var body = o && o.ops ? o : {ops: [o]};
+    body.ops = (body.ops || []).map(function (x) { return x && !x.unit ? Object.assign({}, x, {unit: unitNow()}) : x; });
     return rpost('op', body);
   };
   store.history = function (name) { return rget('history?name=' + encodeURIComponent(name || '')); };

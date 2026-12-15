@@ -207,6 +207,7 @@ html.revamp .tip{background:var(--ds-surface);box-shadow:0 0 0 1px var(--ds-edge
 html.revamp .rest .btns button{background:transparent;background-image:none;border:1px solid var(--ds-edge);border-radius:var(--ds-r-row);
   font-weight:650;margin:0 6px}
 html.revamp .rest .btns .skip{background:var(--volt);border-color:var(--volt);color:var(--ds-ink);box-shadow:none}
+html.revamp .rest .more{border-color:var(--ds-edge);border-radius:var(--ds-r-row)}
 html.revamp[data-theme="aurora"] body .rest{background:#0e0b12;-webkit-backdrop-filter:none;backdrop-filter:none}
 
 /* ---------- Phase 3: progress, calendar + profile, wrap-ups ------------- */

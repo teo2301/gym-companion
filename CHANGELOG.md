@@ -3,6 +3,20 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.44 — 15 Dec 2026: change sets as you go
+
+- **One more set.** Right after the last planned set of an exercise, the rest screen offers **+1 set** (phone and
+  watch): the exercise comes back with one more set, copying the one you just did, and the rest keeps running.
+  **+ Add set** under the sets (phone) and **+** in the watch's exercise list add one any time.
+- **Fewer sets.** **×** on the last planned set (phone) or **−** in the watch's list takes back a set you won't do.
+- **Fix or remove any logged set.** On the phone, tap a set: change kg / reps, or **Remove set** (any set, not only the
+  last). On the watch, tap the *done* line: the bezel fixes kg / reps, ‹ › moves between sets, ⌫ removes one.
+  PR flags are checked again.
+- **Workout clock on the watch.** Time since you started sits at the top of the set, rest and edit screens.
+- **kg or lb.** Settings → Units shows and types weights in pounds; the watch and the web dashboard follow. Stored
+  weights stay in kg.
+- Install over the existing app; your data is kept. Update the watch app too.
+
 ## 1.43 — 14 Dec 2026: load checks
 
 - **Lighter restart after a break.** Back after 6+ weeks off, the same sets and reps start about 10% lighter; after back-to-back days, about 15% lighter.

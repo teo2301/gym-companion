@@ -53,7 +53,7 @@ function waistOn(log, date) { var p = near(log, date, NEAR_DAYS, 'waist'); retur
 /* "10 Oct 2026 · 81.5 kg" / progress adds "· waist 84 cm" when a measurement is within 7 days. */
 function caption(kind, p, bwLog, bodyLog) {
   var date = p && p.date, bits = [fmtDate(date)];
-  var kg = bwOn(bwLog, date); if (kg != null) bits.push(round1(kg) + ' kg');
+  var kg = bwOn(bwLog, date); if (kg != null) bits.push(global.GymCore && global.GymCore.wTxt ? global.GymCore.wTxt(Math.round(kg * 10) / 10).replace(/(\.\d)\d+/, '$1') : round1(kg) + ' kg');
   if (kind === 'progress') { var w = waistOn(bodyLog, date); if (w != null) bits.push('waist ' + round1(w) + ' cm'); }
   return bits.join(' · ');
 }

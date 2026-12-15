@@ -118,6 +118,7 @@ function reg() {
 
     /* Settings + help */
     {id: 'settings', ic: '⚙️', title: 'Settings & backup', keywords: ['settings', 'backup', 'restore', 'export', 'csv', 'download', 'about', 'home cards'], tab: 'me', open: function () { openSettingsAnd(); }},
+    {id: 'units', ic: '⚖️', title: 'Units: kg or lb', keywords: ['units', 'kg', 'kilograms', 'lb', 'lbs', 'pounds', 'imperial', 'metric'], tab: 'me', open: function () { openSettingsAnd('unitsRow'); }},
     {id: 'homecards', ic: '🏠', title: 'Home cards', keywords: ['home cards', 'hide cards', 'this week card', 'focus card', 'show', 'hide'], tab: 'me', open: function () { openSettingsAnd('weekcardRow'); }},
     {id: 'theme', ic: '🎨', title: 'Theme & colours', keywords: ['theme', 'colour', 'color', 'dark', 'light', 'accent', 'palette', 'midnight', 'ember', 'bloom', 'violet', 'aurora'], tab: 'me', open: function () { openSettingsAnd('themeRow'); }},
     {id: 'scene', ic: '🏔️', title: 'Scene behind your character', keywords: ['scene', 'background', 'gym background', 'character'], tab: 'me', open: function () { openSettingsAnd('bgRow'); }},

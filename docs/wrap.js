@@ -15,7 +15,11 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function q(id) { return document.getElementById(id); }
 function e(t) { return window.esc ? window.esc(String(t == null ? '' : t)) : String(t == null ? '' : t); }
 function buzz(p) { if (window.buzz) window.buzz(p); }
-function kg(w) { return String(Math.round(parseFloat(w) * 10) / 10); }
+// Weights are stored in kg and shown in the chosen unit (Settings → Units).
+function U() { var G = window.GymCore; return G && G.unit ? G.unit() : 'kg'; }
+function cvv(w) { return U() === 'lb' ? parseFloat(w) / 0.45359237 : parseFloat(w); }
+function kg(w) { return String(Math.round(cvv(w) * 10) / 10); }
+function n1(v) { return String(Math.round(parseFloat(v) * 10) / 10); }
 function big(n) { return n >= 1e6 ? (Math.round(n / 1e5) / 10) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : Math.round(n).toLocaleString(); }
 function niceDate(ds) { return new Date(ds + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); }
 
@@ -70,10 +74,10 @@ function readyRows(rows) {
     var did = x.done_reps == null ? reps : x.done_reps;
     var what = x.ramp ? 'Ramp \u00b7 top set ' + rated + did + ' reps'
       : (x.rpe != null ? rated : 'Not rated \u00b7 ') + did + ' reps done';
-    var up = x.ramp ? '<small>every set +' + kg(x.to - x.from) + ' kg</small>'
+    var up = x.ramp ? '<small>every set +' + kg(x.to - x.from) + ' ' + U() + '</small>'
       : '<small>aim for ' + reps + '+ reps</small>';
     return '<div class="pgrow" style="cursor:default"><div><b>' + e(x.name) + '</b><small>' + what + '</small></div>' +
-      '<span class="v">' + kg(x.from) + ' \u2192 ' + kg(x.to) + ' kg' + up + '</span></div>';
+      '<span class="v">' + kg(x.from) + ' \u2192 ' + kg(x.to) + ' ' + U() + up + '</span></div>';
   }).join('');
   if (rows.length > 6) html += '<p class="wrnote">+' + (rows.length - 6) + ' more lifts ready</p>';
   if (anyUnrated) html += '<p class="wrnote">Rate how hard your sets felt for sharper suggestions.</p>';
@@ -83,7 +87,7 @@ function prRows(prs) {
   if (!prs.length) return '<p class="wrnote">No new records this time \u2014 the work still counts.</p>';
   var rows = prs.slice(0, 5).map(function (p) {
     return '<div class="pgrow" style="cursor:default"><div><b>' + e(p.ex) + '</b><small>' + e(niceDate(p.date)) + '</small></div>' +
-      '<span class="v">' + kg(p.w) + ' kg \u00d7 ' + p.r + '</span></div>';
+      '<span class="v">' + kg(p.w) + ' ' + U() + ' \u00d7 ' + p.r + '</span></div>';
   }).join('');
   if (prs.length > 5) rows += '<p class="wrnote">and ' + (prs.length - 5) + ' more</p>';
   return rows;
@@ -126,15 +130,15 @@ function draw() {
       '<i title="Previous ' + w + ': ' + p.workouts + '">' + delta(t.workouts, p.workouts) + '</i>') +
     tile('Sets', big(t.sets), t.workouts ? Math.round(t.sets / t.workouts) + ' each' : '\u2013',
       '<i title="Previous ' + w + ': ' + p.sets + '">' + delta(t.sets, p.sets) + '</i>') +
-    tile('Volume', big(t.volume) + '<span style="font-size:13px;color:var(--dim)"> kg</span>',
-      t.workouts ? big(t.volume / t.workouts) + ' kg each' : '\u2013',
-      '<i title="Previous ' + w + ': ' + big(p.volume) + ' kg">' + delta(t.volume, p.volume) + '</i>') +
+    tile('Volume', big(cvv(t.volume)) + '<span style="font-size:13px;color:var(--dim)"> ' + U() + '</span>',
+      t.workouts ? big(cvv(t.volume / t.workouts)) + ' ' + U() + ' each' : '\u2013',
+      '<i title="Previous ' + w + ': ' + big(cvv(p.volume)) + ' ' + U() + '">' + delta(t.volume, p.volume) + '</i>') +
     tile('Time', t.minutes >= 600 ? Math.round(t.minutes / 60) + ' h' : t.minutes + ' min',
       t.workouts && t.minutes ? Math.round(t.minutes / t.workouts) + ' min each' : '\u2013',
       '<i title="Previous ' + w + ': ' + p.minutes + ' min">' + delta(t.minutes, p.minutes) + '</i>') +
     '</div>' + '<p class="pgsub">\u25b2\u25bc = change vs the previous ' + w + '.</p>';
   if (t.cardio_minutes) {
-    html += '<p class="pgsub">Plus <b>' + t.cardio_minutes + ' min</b> of cardio' + (t.cardio_km ? ' over <b>' + kg(t.cardio_km) + ' km</b>' : '') + '.</p>';
+    html += '<p class="pgsub">Plus <b>' + t.cardio_minutes + ' min</b> of cardio' + (t.cardio_km ? ' over <b>' + n1(t.cardio_km) + ' km</b>' : '') + '.</p>';
   }
 
   /* 2. what went well */
@@ -172,7 +176,7 @@ function draw() {
     html += '<div class="pgcard"><div class="pgch"><h3>Lifts that went up</h3></div>' +
       (D.lifts_up.length ? D.lifts_up.map(function (x) {
         return '<div class="pgrow" style="cursor:default"><div><b>' + e(x.name) + '</b><small>estimated 1RM</small></div>' +
-          '<span class="v">' + kg(x.from) + ' \u2192 ' + kg(x.to) + '<small>kg</small></span></div>';
+          '<span class="v">' + kg(x.from) + ' \u2192 ' + kg(x.to) + '<small>' + U() + '</small></span></div>';
       }).join('') : '<p class="wrnote">No lift beat its best this time \u2014 steady work still builds.</p>') + '</div>';
   }
   if (D.kind === 'year') {

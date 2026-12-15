@@ -37,7 +37,10 @@ function esc(t) {
   });
 }
 function fmt(n) { return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-function kg(w) { return String(Math.round(num(w) * 10) / 10); }
+// Weights are stored in kg and shown in the chosen unit (Settings → Units).
+function U() { var G = global.GymCore; return G && G.unit ? G.unit() : 'kg'; }
+function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
+function kg(w) { return String(Math.round(cvv(w) * 10) / 10); }
 function niceDate(dateStr) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return '';
   return new Date(dateStr + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'});
@@ -147,7 +150,7 @@ function compute(src, opts) {
   var heavy = null;
   exs.forEach(function (x) { if (num(x.heaviest) > 0 && (!heavy || num(x.heaviest) > num(heavy.heaviest))) heavy = x; });
   if (heavy) {
-    tiles.push(tile('heaviest', 'strength', 'Heaviest lift', kg(heavy.heaviest), 'kg',
+    tiles.push(tile('heaviest', 'strength', 'Heaviest lift', kg(heavy.heaviest), U(),
       heavy.name + ' \u00b7 ' + niceDate(heavy.heaviest_date),
       {kind: 'exercise', ex: heavy.name, date: heavy.heaviest_date}));
   }
@@ -157,14 +160,14 @@ function compute(src, opts) {
   mains.forEach(function (name) {
     var x = byName[name];
     if (!x || !(num(x.best_e1rm) > 0)) return;
-    tiles.push(tile('e1rm:' + name, 'strength', mainLabel(name), kg(x.best_e1rm), 'kg',
+    tiles.push(tile('e1rm:' + name, 'strength', mainLabel(name), kg(x.best_e1rm), U(),
       'best estimate \u00b7 ' + niceDate(x.best_e1rm_date),
       {kind: 'exercise', ex: name, date: x.best_e1rm_date}));
   });
   var rep = repSet({sessions: sessions, stats: st});
   if (rep) {
     tiles.push(tile('reps', 'strength', 'Most reps in a set', String(rep.r), 'reps',
-      rep.ex + (rep.w > 0 ? ' \u00b7 ' + kg(rep.w) + ' kg' : '') + ' \u00b7 ' + niceDate(rep.date),
+      rep.ex + (rep.w > 0 ? ' \u00b7 ' + kg(rep.w) + ' ' + U() : '') + ' \u00b7 ' + niceDate(rep.date),
       {kind: 'exercise', ex: rep.ex, date: rep.date}));
   }
 
@@ -178,7 +181,7 @@ function compute(src, opts) {
   var week = bestBy(weeksOf(ws).filter(function (b) { return b.workouts > 0; }), function (b) { return b.volume + b.sets * 1e-6; });
   if (week) {
     var vol = Math.round(week.volume), val, unit;
-    if (vol > 0) { val = fmt(vol); unit = 'kg'; } else { val = fmt(week.sets); unit = 'sets'; }
+    if (vol > 0) { val = fmt(cvv(vol)); unit = U(); } else { val = fmt(week.sets); unit = 'sets'; }
     tiles.push(tile('week', 'training', 'Biggest week', val, unit,
       fmt(week.sets) + ' sets \u00b7 week of ' + niceDate(week.key),
       {kind: 'period', from: week.key, to: weekEnd(week.key), date: week.key}));
@@ -272,7 +275,7 @@ function openPeriod(t) {
     (list.length ? list.map(function (w) {
       return '<div class="trwpr" data-wdate="' + esc(w.date) + '" data-wtitle="' + esc(w.title) + '">' +
         '<div><b>' + esc(w.title) + '</b><small>' + esc(niceDate(w.date)) + ' \u00b7 ' + Math.round(num(w.sets)) + ' sets</small></div>' +
-        '<span class="v">' + (num(w.volume) > 0 ? fmt(w.volume) : '\u2013') + '<small>kg</small></span></div>';
+        '<span class="v">' + (num(w.volume) > 0 ? fmt(cvv(w.volume)) : '\u2013') + '<small>' + U() + '</small></span></div>';
     }).join('') : '<p class="trwempty">No workouts in this period.</p>') +
     '<button class="twbtn" id="trwDone">Done</button>');
   var box = q('sheetBody');

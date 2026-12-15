@@ -82,13 +82,19 @@ function ago(ms) {
   if (s < 7 * 86400) return Math.floor(s / 86400) + 'd';
   return new Date(ms).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
 }
-function kg(w) { return (Math.round(w * 100) / 100).toString(); }
+// Friends' data arrives in kg; it is shown in THIS phone's unit (Settings → Units). A posted card's PR lines
+// are text, so they read in the unit of whoever posted them.
+function U() { var G = window.GymCore; return G && G.unit ? G.unit() : 'kg'; }
+function cvv(w) { return U() === 'lb' ? num0(w) / 0.45359237 : num0(w); }
+function num0(v) { v = Number(v); return isFinite(v) ? v : 0; }
+function kg(w) { var G = window.GymCore; return G && G.wNum ? G.wNum(w) : (Math.round(w * 100) / 100).toString(); }
+function volTxt(v) { return Math.round(cvv(v)).toLocaleString() + ' ' + U(); }
 function workoutCard(w) {
   if (!w) return '';
-  var bits = [w.minutes ? w.minutes + ' min' : '', w.sets ? w.sets + (w.sets === 1 ? ' set' : ' sets') : '', w.volume ? w.volume.toLocaleString() + ' kg' : ''].filter(Boolean);
+  var bits = [w.minutes ? w.minutes + ' min' : '', w.sets ? w.sets + (w.sets === 1 ? ' set' : ' sets') : '', w.volume ? volTxt(w.volume) : ''].filter(Boolean);
   return '<div class="swk"><div class="swkh"><b>' + e(w.title) + '</b>' + (w.lv ? '<span class="slv">LV ' + w.lv + '</span>' : '') + '</div>' +
     (bits.length ? '<div class="swks">' + e(bits.join(' · ')) + '</div>' : '') +
-    (w.lifts || []).map(function (l) { return '<div class="swkl"><span>' + e(l.name) + '</span><b class="num">' + (l.w ? kg(l.w) + ' kg × ' : '') + l.r + (l.sets > 1 ? ' · ' + l.sets + ' sets' : '') + '</b></div>'; }).join('') +
+    (w.lifts || []).map(function (l) { return '<div class="swkl"><span>' + e(l.name) + '</span><b class="num">' + (l.w ? kg(l.w) + ' ' + U() + ' × ' : '') + l.r + (l.sets > 1 ? ' · ' + l.sets + ' sets' : '') + '</b></div>'; }).join('') +
     ((w.prs || []).length ? '<div class="sprs">' + w.prs.map(function (p) { return '<span>🏆 ' + e(p) + '</span>'; }).join('') + '</div>' : '') + '</div>';
 }
 function postHtml(p) {
@@ -537,7 +543,7 @@ function cardFor(w, summary) {
     volume: (summary && summary.volume) || w.total_volume_kg, lv: o.lv || 0, tier: o.tier || '',
     lifts: lifts.map(function (l) { return {name: l.name, w: l.w, r: l.r, sets: l.sets}; }),
     prs: ((summary && summary.prs) || []).filter(function (p) { return p.kind !== 'reps'; })
-      .map(function (p) { return p.ex + ' ' + kg(p.w) + ' kg × ' + p.r; })};
+      .map(function (p) { return p.ex + ' ' + kg(p.w) + ' ' + U() + ' × ' + p.r; })};
 }
 /* Every exercise and set of one workout for the friend detail sheet (compact; the server caps it at 30 x 30). */
 function detailFor(w) {
@@ -564,7 +570,7 @@ function aboutLine(b) {
   if (!b) return '';
   var parts = [];
   if (b.ht > 0) parts.push(e(String(b.ht)) + ' cm');
-  if (b.bw > 0) parts.push(e(String(b.bw)) + ' kg');
+  if (b.bw > 0) parts.push(e(kg(b.bw) + ' ' + U()));
   if (b.fav) parts.push('Favourite: ' + e(String(b.fav)));
   return parts.length ? '<div class="sub" id="pvAbout" style="margin:10px 2px 0">' + parts.join(' · ') + '</div>' : '';
 }
@@ -740,7 +746,7 @@ function profileView(id) {
       drawPhotos(); return;
     }
     var s = p.stats;
-    h += '<div class="pvstats"><div><b>' + s.workouts + '</b><small>workouts</small></div><div><b>' + (s.volume >= 1000 ? Math.round(s.volume / 1000).toLocaleString() + 't' : s.volume + ' kg') + '</b><small>lifted</small></div>' +
+    h += '<div class="pvstats"><div><b>' + s.workouts + '</b><small>workouts</small></div><div><b>' + (U() === 'lb' ? (cvv(s.volume) >= 10000 ? Math.round(cvv(s.volume) / 1000).toLocaleString() + 'k lb' : volTxt(s.volume)) : s.volume >= 1000 ? Math.round(s.volume / 1000).toLocaleString() + 't' : s.volume + ' kg') + '</b><small>lifted</small></div>' +
       '<div><b>' + s.streak_weeks + '</b><small>week streak</small></div><div><b>' + s.avg_week + '</b><small>per week</small></div></div>';
     h += '<div class="label" style="margin:16px 2px 6px">Training calendar</div><div class="pvcal" id="pvCal"></div>';
     if (p.progress) h += '<button class="log" id="pvProg" style="margin-top:12px">📈 See ' + (j.mine ? 'my' : e(u.name) + '’s') + ' full Progress</button>';
@@ -787,11 +793,11 @@ function setLine(x) {
   if (x.t === 'cardio' || x.km > 0) {
     var bits = [];
     if (x.sec > 0) bits.push(Math.round(x.sec / 60) + ' min');
-    if (x.km > 0) bits.push(kg(x.km) + ' km');
+    if (x.km > 0) bits.push((Math.round(x.km * 100) / 100) + ' km');   // a distance, never converted
     return bits.join(' · ') || '–';
   }
-  if (!(x.r > 0) && x.sec > 0) return (x.w > 0 ? kg(x.w) + ' kg · ' : '') + x.sec + ' s';
-  return (x.w > 0 ? kg(x.w) + ' kg × ' : '') + (x.r || 0) + (x.w > 0 ? '' : ' reps');
+  if (!(x.r > 0) && x.sec > 0) return (x.w > 0 ? kg(x.w) + ' ' + U() + ' · ' : '') + x.sec + ' s';
+  return (x.w > 0 ? kg(x.w) + ' ' + U() + ' × ' : '') + (x.r || 0) + (x.w > 0 ? '' : ' reps');
 }
 var REACT = {weight: {btn: 'Add weight', say: 'add more weight!'}, reps: {btn: 'More reps', say: 'add more reps!'}, clap: {btn: '👏', say: '👏'}};
 /* What a friend said, as one line: "Alice: add more weight! · Sara 👏" (names escaped). */
@@ -812,7 +818,7 @@ function workoutDetail(w, u, mine, id, reactions) {
   if (!w) return;
   var rs = (reactions || []).filter(function (r) { return w.k && r.k === w.k; });
   var d = /^\d{4}-\d{2}-\d{2}$/.test(w.date || '') ? new Date(w.date + 'T12:00:00').toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}) : (w.date || '');
-  var bits = [d, w.minutes ? w.minutes + ' min' : '', w.sets ? w.sets + (w.sets === 1 ? ' set' : ' sets') : '', w.volume ? w.volume.toLocaleString() + ' kg' : ''].filter(Boolean);
+  var bits = [d, w.minutes ? w.minutes + ' min' : '', w.sets ? w.sets + (w.sets === 1 ? ' set' : ' sets') : '', w.volume ? volTxt(w.volume) : ''].filter(Boolean);
   var h = '<button type="button" class="pvback" id="pwBack">‹ ' + e(mine ? 'My profile' : u.name) + '</button>' +
     '<h2 style="margin:8px 0 2px;font-size:24px">' + e(w.title) + '</h2><div class="sub" id="pwSub">' + e(bits.join(' · ')) + '</div>';
   var canReact = !mine && !!w.k;

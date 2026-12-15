@@ -64,7 +64,7 @@ function words(g, people) {
   if (!people.length) return '';
   if (!g.workouts) return '';
   return '<b>' + num(g.workouts) + '</b> workout' + (g.workouts === 1 ? '' : 's') + ' · <b>' + num(g.sets) + '</b> set' +
-    (g.sets === 1 ? '' : 's') + (g.volume ? ' · <b>' + num(g.volume) + '</b> kg' : '') + ' together';
+    (g.sets === 1 ? '' : 's') + (g.volume ? ' · <b>' + (window.GymCore && GymCore.unit && GymCore.unit() === 'lb' ? num(Math.round(g.volume / 0.45359237)) + '</b> lb' : num(g.volume) + '</b> kg') : '') + ' together';
 }
 
 /* one ranked line: the top three, plus you when you are further back but do have a score */

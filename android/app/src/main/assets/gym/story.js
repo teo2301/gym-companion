@@ -33,7 +33,10 @@ function esc(t) {
 }
 function tick() { if (typeof global.buzz === 'function') global.buzz(); }
 function fmt(n) { return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-function kg(w) { return String(Math.round(num(w) * 10) / 10); }
+// Weights are stored in kg and shown in the chosen unit (Settings → Units).
+function U() { var G = global.GymCore; return G && G.unit ? G.unit() : 'kg'; }
+function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
+function kg(w) { return String(Math.round(cvv(w) * 10) / 10); }
 function niceDate(ds) {
   return /^\d{4}-\d{2}-\d{2}$/.test(String(ds || ''))
     ? new Date(ds + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'})
@@ -89,10 +92,10 @@ function cards(D) {
   /* 2. weight moved, in tonnes (kg / 1000), the way the wrap's tiles say it */
   if (num(t.volume) >= 1000) {
     out.push({
-      id: 'volume', kicker: 'Volume', value: kg(num(t.volume) / 1000), unit: 'tonnes',
+      id: 'volume', kicker: 'Volume', value: kg(num(t.volume) / 1000), unit: U() === 'lb' ? 'thousand lb' : 'tonnes',
       line: fmt(t.reps) + ' reps lifted over ' + fmt(t.workouts) + ' sessions',
       art: null,
-      share: {title: kg(num(t.volume) / 1000) + ' tonnes lifted', kind: 'done', text: fmt(t.reps) + ' reps in a year'}
+      share: {title: kg(num(t.volume) / 1000) + (U() === 'lb' ? 'k lb lifted' : ' tonnes lifted'), kind: 'done', text: fmt(t.reps) + ' reps in a year'}
     });
   }
 
@@ -105,10 +108,10 @@ function cards(D) {
   });
   if (heavy) {
     out.push({
-      id: 'biggest', kicker: 'Heaviest lift', value: kg(heavy.w), unit: 'kg',
+      id: 'biggest', kicker: 'Heaviest lift', value: kg(heavy.w), unit: U(),
       line: shortName(heavy.ex) + ' \u00b7 ' + heavy.r + ' reps \u00b7 ' + niceDate(heavy.date),
       art: null,
-      share: {title: kg(heavy.w) + ' kg', kind: 'best', text: shortName(heavy.ex) + ' \u00b7 ' + heavy.r + ' reps'}
+      share: {title: kg(heavy.w) + ' ' + U(), kind: 'best', text: shortName(heavy.ex) + ' \u00b7 ' + heavy.r + ' reps'}
     });
   }
 
@@ -186,11 +189,11 @@ function cards(D) {
   });
   if (best) {
     out.push({
-      id: 'bestpr', kicker: 'Best lift', value: kg(best.e1rm), unit: 'kg est.',
-      line: shortName(best.ex) + ' \u00b7 ' + kg(best.w) + ' kg \u00d7 ' + best.r + ' \u00b7 ' + niceDate(best.date),
+      id: 'bestpr', kicker: 'Best lift', value: kg(best.e1rm), unit: U() + ' est.',
+      line: shortName(best.ex) + ' \u00b7 ' + kg(best.w) + ' ' + U() + ' \u00d7 ' + best.r + ' \u00b7 ' + niceDate(best.date),
       art: null,
-      share: {title: kg(best.e1rm) + ' kg est.', kind: 'best',
-        text: shortName(best.ex) + ' \u00b7 ' + kg(best.w) + ' kg \u00d7 ' + best.r}
+      share: {title: kg(best.e1rm) + ' ' + U() + ' est.', kind: 'best',
+        text: shortName(best.ex) + ' \u00b7 ' + kg(best.w) + ' ' + U() + ' \u00d7 ' + best.r}
     });
   }
 

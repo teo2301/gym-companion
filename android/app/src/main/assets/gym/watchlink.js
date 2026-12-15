@@ -72,7 +72,8 @@ function publishPlan(s) {
     var level = 0, out, str;
     do {
       out = {routines: slimRoutines(p.routines, level), suggested: p.suggested || '', week: p.week || null,
-        lifter: p.lifter || q.overall || null, generated: 0, theme: themeColors(), progress: {overall: q.overall || p.lifter || null, weeks: weeks}};
+        lifter: p.lifter || q.overall || null, generated: 0, theme: themeColors(),
+        /* the watch shows the phone's unit; weights stay kg */ units: g.GymCore && g.GymCore.unit ? g.GymCore.unit() : 'kg', progress: {overall: q.overall || p.lifter || null, weeks: weeks}};
       str = JSON.stringify(out);
       level++;
     } while (str.length > MAX_ITEM && level <= 2);

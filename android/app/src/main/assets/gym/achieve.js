@@ -61,6 +61,9 @@ function weekStart(ms) { return global.GymCore.weekStart(ms); }
 function muscleName(m) { return String((global.GymCore.MUSCLES || {})[m] || m); }
 function lower(m) { return muscleName(m).toLowerCase(); }
 function byName(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
+// Weights are stored in kg and shown in the chosen unit (Settings → Units).
+function U() { var G = global.GymCore; return G && G.unit ? G.unit() : 'kg'; }
+function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
 function fmt(n) { return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function esc(t) {
   return global.esc ? global.esc(t) : String(t == null ? '' : t).replace(/[&<>"]/g, function (c) {
@@ -304,7 +307,7 @@ function questDefs(muscle) {
     {kind: 'minutes', icon: '\u23F1', unit: 'minutes', target: TARGETS.minutes,
       title: TARGETS.minutes + ' minutes of training', desc: 'Steady time on your feet adds up.'},
     {kind: 'volume', icon: '\u2696\uFE0F', unit: 'kg', target: TARGETS.volume,
-      title: fmt(TARGETS.volume) + ' kg lifted', desc: 'Total weight moved, by Sunday.'}
+      title: fmt(cvv(TARGETS.volume)) + ' ' + U() + ' lifted', desc: 'Total weight moved, by Sunday.'}
   ];
 }
 
@@ -458,7 +461,7 @@ function progressText(q) {
   if (q.unit === 'sets') return v + ' of ' + q.target + ' sets';
   if (q.unit === 'workouts') return v + ' of ' + q.target + ' workouts';
   if (q.unit === 'minutes') return v + ' of ' + q.target + ' minutes';
-  return fmt(v) + ' of ' + fmt(q.target) + ' kg';
+  return fmt(cvv(v)) + ' of ' + fmt(cvv(q.target)) + ' ' + U();
 }
 
 function questNode(q) {

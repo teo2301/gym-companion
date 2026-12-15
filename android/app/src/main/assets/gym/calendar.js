@@ -11,6 +11,8 @@
  */
 (function () {
 'use strict';
+// a workout's volume (stored in kg) in the chosen unit (Settings → Units)
+function volTxt(v) { var lb = window.GymCore && GymCore.unit && GymCore.unit() === 'lb'; return Math.round(lb ? v / 0.45359237 : v).toLocaleString() + (lb ? ' lb' : ' kg'); }
 var MONTH = {}, TABLE = {}, PICK = {};       // per calendar key: month shown, table view on, day picked
 
 function pad(n) { return ('0' + n).slice(-2); }
@@ -190,7 +192,7 @@ function render(box, list, opts) {
       var bits = [];
       if (w.minutes) bits.push(w.minutes + ' min');
       if (w.sets) bits.push(w.sets + (w.sets === 1 ? ' set' : ' sets'));
-      if (w.volume) bits.push(Math.round(w.volume).toLocaleString() + ' kg');
+      if (w.volume) bits.push(volTxt(w.volume));
       el('small', null, bits.join(' · ') || 'logged', t);
       if (opts.editable && w.id) {
         el('span', null, w.editable === false ? 'View ›' : '✎ Edit', row);
@@ -243,7 +245,7 @@ function render(box, list, opts) {
     var b2 = el('tbody', null, null, tb2);
     function line(w) {
       var tr = el('tr', null, null, b2);
-      [w.date, w.title || 'Workout', w.minutes ? w.minutes + ' min' : '–', w.volume ? Math.round(w.volume).toLocaleString() + ' kg' : '–'].forEach(function (v) { el('td', null, String(v), tr); });
+      [w.date, w.title || 'Workout', w.minutes ? w.minutes + ' min' : '–', w.volume ? volTxt(w.volume) : '–'].forEach(function (v) { el('td', null, String(v), tr); });
     }
     function fill(q) {
       var text = String(q || '').trim(), found;

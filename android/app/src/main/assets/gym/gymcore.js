@@ -249,6 +249,24 @@ function keys(o) { return o ? Object.keys(o) : []; }
 function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function fmtKg(x) { return String(r2(num(x))); }
+
+/* ---------- weight units (kg | lb) ----------
+ * Everything is STORED in kg (CSV weight_kg, sessions, backups, snapshots, the server). 'lb' only changes what
+ * is shown and typed, and rounds the coach's targets to 2.5 lb (5 lb for warm-ups) so it says "+5 lb", not
+ * "+2.27 kg". Same rule in gym_api.py (_UNIT). One pound = 0.45359237 kg exactly. */
+var UNIT = 'kg', LB = 0.45359237;
+function setUnit(u) { UNIT = u === 'lb' ? 'lb' : 'kg'; return UNIT; }
+function unit() { return UNIT; }
+function unitLabel() { return UNIT; }
+function kgOfLb(lb) { return r2(num(lb) * LB); }
+// kg -> the number shown: kg to 0.01 (as fmtKg), lb to 0.1 (stored kg has 2 decimals, so a typed 135 lb
+// comes back as 134.99..135.01 and must still read 135).
+function toUnit(kg) { return UNIT === 'lb' ? Math.round(num(kg) / LB * 10) / 10 : r2(num(kg)); }
+function fromUnit(v) { return UNIT === 'lb' ? kgOfLb(v) : r2(num(v)); }
+function wNum(kg) { return String(toUnit(kg)); }
+function wTxt(kg) { return wNum(kg) + ' ' + UNIT; }
+// Totals (volume): whole numbers in the shown unit.
+function volUnit(kg) { return Math.round(UNIT === 'lb' ? num(kg) / LB : num(kg)); }
 function pad2(n) { return ('0' + n).slice(-2); }
 function dateStr(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
 function appDate(ms) {
@@ -282,7 +300,7 @@ function e1rm(w, r) { w = num(w); r = num(r); return w <= 0 || r <= 0 ? 0 : pyRo
 function wkey(w) { return String(Math.round(num(w) * 1000)); }
 
 function step(name) {   // 0.5 kg for every exercise (progression + +/- buttons), owner request 2026-12-08
-  return 0.5;
+  return UNIT === 'lb' ? 2.5 * LB : 0.5;   // lb: 2.5 lb (1.134 kg), so targets land on whole plate jumps
 }
 function goalReps(name) { return COMPOUND.test(String(name || '')) ? 8 : 12; }
 
@@ -450,11 +468,11 @@ function target(name, lastSets, stepSize, ctx) {
   if (hit && (rpe === null || rpe <= 8.5)) {
     var inc = rpe !== null && rpe <= 6 ? step * 2 : step, reps = Math.max(low, minR - repDrop(top, inc));
     if (ramp) {                                              // keep the shape: every set +inc, same reps
-      out = work.map(function (s) { return {w: r2(setW(s) + inc), r: setR(s)}; });
-      why = felt + 'ramp · add ' + fmtKg(inc) + ' kg to every set';
+      out = work.map(function (s) { return {w: upBy(setW(s), inc, step), r: setR(s)}; });
+      why = felt + 'ramp · add ' + wTxt(inc) + ' to every set';
     } else {
-      out = work.map(function (s) { return setW(s) === top ? {w: r2(top + inc), r: reps} : others(s); });
-      why = felt + 'add ' + fmtKg(inc) + ' kg';
+      out = work.map(function (s) { return setW(s) === top ? {w: upBy(top, inc, step), r: reps} : others(s); });
+      why = felt + 'add ' + wTxt(inc);
     }
   } else if (hit) {
     if (ramp) {                                              // tough: run the same ramp again to own it
@@ -462,26 +480,28 @@ function target(name, lastSets, stepSize, ctx) {
       why = felt + 'ramp · repeat it to own it';
     } else {
       out = work.map(function (s) { return setW(s) === top ? {w: top, r: setR(s)} : others(s); });
-      why = felt + 'tough · repeat ' + fmtKg(top) + ' kg to own it';
+      why = felt + 'tough · repeat ' + wTxt(top) + ' to own it';
     }
   } else if (rpe !== null && rpe >= 9.5 && minR < low && dropTo(top, step) > 0) {
     var nw = dropTo(top, step);
     out = work.map(function (s) { return setW(s) === top ? {w: nw, r: low} : others(s); });
     why = felt + (ramp ? 'ramp · too heavy · drop the top set to ' : 'too heavy · drop to ') +
-      fmtKg(nw) + ' kg for more reps';
+      wTxt(nw) + ' for more reps';
   } else if (rpe !== null && rpe <= 7) {
     out = moreReps(2);
-    why = felt + (ramp ? 'ramp · more in the tank · +2 reps on the top set' : 'more in the tank · +2 reps at ' + fmtKg(top) + ' kg');
+    why = felt + (ramp ? 'ramp · more in the tank · +2 reps on the top set' : 'more in the tank · +2 reps at ' + wTxt(top));
   } else {
     out = moreReps(1);
-    why = felt + (ramp ? 'ramp · +1 rep on the top set' : '+1 rep at ' + fmtKg(top) + ' kg');
+    why = felt + (ramp ? 'ramp · +1 rep on the top set' : '+1 rep at ' + wTxt(top));
   }
   return fin();
 }
 
 // Reps to give back after adding weight, scaled to the jump (as gym_api._rep_drop): <=2.5% -> 1, <=5% -> 2, bigger -> 4.
 function repDrop(top, inc) { return inc <= top * 0.025 + 1e-9 ? 1 : inc <= top * 0.05 + 1e-9 ? 2 : 4; }
-function dropTo(w, step) { var nw = roundTo(w * 0.9, step); return nw >= w ? r2(w - step) : nw; }   // ~10% lighter
+function dropTo(w, step) { var nw = roundTo(w * 0.9, step); return nw >= w ? upBy(w, -step, step) : nw; }   // ~10% lighter
+// w + inc; in lb it snaps to the 2.5 lb grid, so a weight logged in kg (60 kg = 132.3 lb) + 2.5 lb reads 135 lb
+function upBy(w, inc, step) { return UNIT === 'lb' ? roundTo(w + inc, step) : r2(w + inc); }
 
 // In-session coach line after rating a set: what to do on the NEXT set of the same exercise.
 // Returns {text, short, w, r} (short = watch-sized; w/r = the suggested next set) or null when "same again" is right.
@@ -490,7 +510,8 @@ function coachTip(ex, setIndex, rpe, opts) {
   if (!d || !isFinite(rpe) || isCardioSet(d)) return null;
   opts = opts || {};
   var tg = asArray(ex.target), t = tg[Math.min(setIndex, tg.length - 1)] || {w: d.w, r: d.r};
-  var step = num(ex.step) || 0.5, w = num(d.w), r = num(d.r), want = num(t.r) || r;
+  // lb follows the setting even mid-workout (a session started in kg carries ex.step 0.5)
+  var step = UNIT === 'lb' ? 2.5 * LB : (num(ex.step) || 0.5), w = num(d.w), r = num(d.r), want = num(t.r) || r;
   var low = COMPOUND.test(String(ex.name || '')) ? 6 : 8, nw;
   var nameS = String(ex.name || ''), more = setIndex + 1 < tg.length;
   // Injured region (phase V): stricter build-up where an injured flag is still active on this exercise.
@@ -515,23 +536,23 @@ function coachTip(ex, setIndex, rpe, opts) {
   }
   // Low-readiness day: keep the plan steady and add one more rep in reserve.
   if (opts.off && more && w > 0 && rpe >= 8 && !isTimed(nameS))
-    return {text: 'Feeling off today · keep ' + fmtKg(w) + ' kg next set', short: 'Off today · same weight', w: w, r: Math.max(1, r - 1)};
+    return {text: 'Feeling off today · keep ' + wTxt(w) + ' next set', short: 'Off today · same weight', w: w, r: Math.max(1, r - 1)};
   // mid-ramp (the next planned set is heavier): follow the plan, only soften the jump when it got hard
   var nx = tg[setIndex + 1], nxW = nx ? num(nx.w) : 0;
   if (w > 0 && nxW > w) {
-    if (rpe >= 9.5) return {text: 'Very tough \u00b7 stay at ' + fmtKg(w) + ' kg next set', short: 'Tough \u00b7 stay ' + fmtKg(w) + ' kg', w: w, r: num(nx.r) || r};
+    if (rpe >= 9.5) return {text: 'Very tough \u00b7 stay at ' + wTxt(w) + ' next set', short: 'Tough \u00b7 stay ' + wTxt(w), w: w, r: num(nx.r) || r};
     nw = roundTo(w + (nxW - w) / 2, step);
     if (rpe >= 8.5 && nw > w && nw < nxW)
-      return {text: 'Getting tough \u00b7 go to ' + fmtKg(nw) + ' kg, not ' + fmtKg(nxW), short: 'Tough \u00b7 ' + fmtKg(nw) + ' kg next', w: nw, r: num(nx.r) || r};
+      return {text: 'Getting tough \u00b7 go to ' + wTxt(nw) + ', not ' + wNum(nxW), short: 'Tough \u00b7 ' + wTxt(nw) + ' next', w: nw, r: num(nx.r) || r};
     return null;
   }
-  if (w > 0 && r >= want && rpe <= 6 && !opts.off) return {text: 'Felt easy · try ' + fmtKg(r2(w + 2 * step)) + ' kg next set', short: 'Easy · try ' + fmtKg(r2(w + 2 * step)) + ' kg', w: r2(w + 2 * step), r: r};
+  if (w > 0 && r >= want && rpe <= 6 && !opts.off) return {text: 'Felt easy · try ' + wTxt(upBy(w, 2 * step, step)) + ' next set', short: 'Easy · try ' + wTxt(upBy(w, 2 * step, step)), w: upBy(w, 2 * step, step), r: r};
   if (w > 0 && rpe >= 9.5 && r < Math.min(want, low) && dropTo(w, step) > 0) {
     nw = dropTo(w, step);
-    return {text: 'Too heavy · drop to ' + fmtKg(nw) + ' kg and aim for ' + want + ' reps', short: 'Heavy · ' + fmtKg(nw) + ' kg × ' + want, w: nw, r: want};
+    return {text: 'Too heavy · drop to ' + wTxt(nw) + ' and aim for ' + want + ' reps', short: 'Heavy · ' + wTxt(nw) + ' × ' + want, w: nw, r: want};
   }
   if (r < want && rpe <= 7) return {text: 'More in the tank · go for ' + want + ' reps', short: 'Go for ' + want + ' reps', w: w, r: want};
-  if (rpe >= 9 && r >= want) return {text: 'Tough set · keep ' + fmtKg(w) + ' kg, a rep less is fine', short: 'Tough · keep ' + fmtKg(w) + ' kg', w: w, r: Math.max(1, r - 1)};
+  if (rpe >= 9 && r >= want) return {text: 'Tough set · keep ' + wTxt(w) + ', a rep less is fine', short: 'Tough · keep ' + wTxt(w), w: w, r: Math.max(1, r - 1)};
   return null;
 }
 
@@ -567,7 +588,7 @@ function setCheck(ex, draft, now) {
   var lw = setW(last), lr = setR(last), el = (num(now) - num(last.t)) / 1000;
   if (el < 0 || el >= 3600) return null;
   var need = (COMPOUND.test(nameS) && lr <= 6) ? 120 : 60, desc = '';
-  if (w > lw + 1e-9) desc = fmtKg(r2(w - lw)) + ' kg heavier than your last set';
+  if (w > lw + 1e-9) desc = wTxt(r2(w - lw)) + ' heavier than your last set';
   else if (Math.abs(w - lw) < 1e-9 && r >= lr + 2) desc = '+' + (r - lr) + ' reps at the same weight';
   else if (Number(last.rpe) >= 9 && (w > lw - 1e-9 && r >= lr)) desc = 'last set was rated ' + last.rpe;
   if (!desc || el >= need) return null;
@@ -635,9 +656,9 @@ function plannedNext(name, lastSets, stepSize) {
   var kind, text, diff;
   if (planW > topW + 1e-9) {
     kind = 'up'; diff = r2(planW - topW);
-    text = '+' + fmtKg(diff) + ' kg' + (tg.ramp ? ' on every set' : '');
+    text = '+' + wTxt(diff) + (tg.ramp ? ' on every set' : '');
   } else if (planW < topW - 1e-9) {
-    kind = 'down'; text = 'drop to ' + fmtKg(planW) + ' kg';
+    kind = 'down'; text = 'drop to ' + wTxt(planW);
   } else if (planR !== null && topR !== null && planR > topR) {
     kind = 'reps'; diff = planR - topR;
     text = 'same weight, +' + diff + (diff === 1 ? ' rep' : ' reps');
@@ -662,16 +683,18 @@ function warmup(name, targetSets) {
   if (!COMPOUND.test(name) || !t.length) return [];
   var top = 0;
   t.forEach(function (s) { top = Math.max(top, setW(s)); });
-  var sets = [];
+  var sets = [], lb = UNIT === 'lb';
+  // lb: a 45 lb bar and 5 lb jumps (10 lb on machines) instead of 20 kg / 2.5 / 2 / 5 kg
+  var bar = lb ? kgOfLb(45) : 20, bb = lb ? 5 * LB : 2.5, db = lb ? 5 * LB : 2, mc = lb ? 10 * LB : 5;
   if (n.indexOf('barbell') >= 0 || n.indexOf('smith') >= 0) {
     if (top < 40) return [];
-    sets = [[20, 10], [roundTo(top * 0.5, 2.5), 5], [roundTo(top * 0.7, 2.5), 3], [roundTo(top * 0.85, 2.5), 2]];
+    sets = [[bar, 10], [roundTo(top * 0.5, bb), 5], [roundTo(top * 0.7, bb), 3], [roundTo(top * 0.85, bb), 2]];
   } else if (n.indexOf('dumbbell') >= 0) {
     if (top < 16) return [];
-    sets = [[roundTo(top * 0.5, 2), 8], [roundTo(top * 0.75, 2), 4]];
+    sets = [[roundTo(top * 0.5, db), 8], [roundTo(top * 0.75, db), 4]];
   } else if (n.indexOf('machine') >= 0 || n.indexOf('press') >= 0) {
     if (top < 40) return [];
-    sets = [[roundTo(top * 0.5, 5), 8], [roundTo(top * 0.75, 5), 4]];
+    sets = [[roundTo(top * 0.5, mc), 8], [roundTo(top * 0.75, mc), 4]];
   } else return [];
   var out = [], seen = {}, k;
   for (k = 0; k < sets.length; k++) {
@@ -1844,7 +1867,7 @@ function wrap(opts) {
     /* -- what went well, in priority order, max 4 */
     if (prs.length) {
       var lead = prs.slice().sort(function (a, b) { return (num(b.e1rm) - num(a.e1rm)) || (a.ex < b.ex ? -1 : 1); })[0];
-      var leadTxt = lead.ex + ' ' + fmtKg(lead.w) + ' kg \u00d7 ' + lead.r;
+      var leadTxt = lead.ex + ' ' + wTxt(lead.w) + ' \u00d7 ' + lead.r;
       good.push(insight('prs', '🏆', prs.length === 1 ? 'New record' : 'New records',
         prs.length === 1 ? '1 new personal record \u2014 ' + leadTxt + '.' : pluralCount(prs.length, 'new personal record', 'new personal records') + ' \u2014 ' + leadTxt + ' led the way.',
         {count: prs.length, best: lead}));
@@ -1853,7 +1876,7 @@ function wrap(opts) {
     if (IN.easier.length) {
       var ez = IN.easier[0];
       good.push(insight('effort', '🪶', 'Feels easier',
-        ez.ex + ' felt easier this ' + norm + ' \u2014 ' + fmtKg(ez.w) + ' kg \u00d7 ' + ez.reps + ': ' +
+        ez.ex + ' felt easier this ' + norm + ' \u2014 ' + wTxt(ez.w) + ' \u00d7 ' + ez.reps + ': ' +
         ez.from.word + ' in ' + ez.from.month + ' \u2192 ' + ez.to.word + ' now.',
         {name: ez.ex, weight: r1(ez.w), reps: ez.reps,
           from: {date: ez.from.date, rpe: ez.from.rpe}, to: {date: ez.to.date, rpe: ez.to.rpe}}));
@@ -1920,8 +1943,8 @@ function wrap(opts) {
     var stalled = IN.stalled[0] || null;
     if (stalled) {
       improve.push(insight('stalled', '⏸️', 'A nudge',
-        stalled.ex + ' has held around ' + f1(stalled.top_w > 0 ? stalled.top_w : stalled.best) +
-          ' kg. Try one more rep at the same weight before going heavier.',
+        stalled.ex + ' has held around ' + wTxt(stalled.top_w > 0 ? stalled.top_w : stalled.best) +
+          '. Try one more rep at the same weight before going heavier.',
         {name: stalled.ex, weight: r1(stalled.top_w), e1rm: r1(stalled.best)}));
     }
     var allLevels = muscleLevels(bestsUntil(sessions, null, seed), bw, custom, sex), weakest = null;
@@ -2315,7 +2338,8 @@ function newExercise(name, ctx) {
     best = {e1rm: e1rm(ref.w, ref.r), w: num(ref.w), r: num(ref.r), max_w: num(ref.w), reps: {}};
     best.reps[wkey(ref.w)] = num(ref.r);
   } else {
-    tg = [{w: 20, r: 10}, {w: 20, r: 10}, {w: 20, r: 10}]; best = {e1rm: 0, max_w: 0, reps: {}};
+    var w0 = UNIT === 'lb' ? kgOfLb(45) : 20;    // a never-done exercise: 20 kg / 45 lb (as gym_api._start_w)
+    tg = [{w: w0, r: 10}, {w: w0, r: 10}, {w: w0, r: 10}]; best = {e1rm: 0, max_w: 0, reps: {}};
   }
   var out = {name: name, timed: timed, last: [], target: tg, why: !timed && ref.w > 0 ? 'reference max' : 'new exercise',
     warmup: timed ? [] : warmup(name, tg), step: step(name), rest: COMPOUND.test(name) ? REST_COMPOUND : REST_ACCESSORY,
@@ -2324,6 +2348,24 @@ function newExercise(name, ctx) {
 }
 
 // Port of gym_api._apply. Returns a NEW state; never mutates the input.
+/* Save as you go: every op is stored the moment it happens, but a workout only reaches the history when it
+ * is finished. A workout left open (no new set for `idleMs`, default 3 h) is finished for the person, ending
+ * at their last activity (+1 min), not at the moment they reopen the app: so an evening session found the
+ * next morning still lasts 50 min, on the right day. Returns null while the workout is still going, else
+ * {sets, last, end}; sets === 0 means nothing was logged (nothing to save). */
+var STALE_MS = 3 * 3600e3;
+function staleLive(s, nowMs, idleMs) {
+  if (!s || s.finished || !num(s.started)) return null;
+  var last = num(s.started), sets = 0;
+  asArray(s.exercises).forEach(function (e) {
+    asArray(e && e.done).forEach(function (d) { sets++; if (num(d && d.t) > last) last = num(d.t); });
+    if (e && e.timer && num(e.timer.run_since) > last) last = num(e.timer.run_since);   // a cardio timer left running
+  });
+  if (num(nowMs, Date.now()) - last < (num(idleMs) || STALE_MS)) return null;
+  return {sets: sets, last: last, end: last + 60000};
+}
+
+var MAX_SETS = 20;          // add_set stops here (an exercise's planned + logged sets)
 function applyOp(state, op, ctx) {
   var st = clone(state || {version: 0, session: null});
   ctx = ctx || {};
@@ -2417,6 +2459,43 @@ function applyOp(state, op, ctx) {
     ex.timer = {run_since: null, acc: 0}; s.current = i; s.rest_until = null;
   } else if (kind === 'undo' && ex && asArray(ex.done).length) {
     ex.done.pop(); s.current = i; s.rest_until = null;
+  } else if (kind === 'add_set' && ex && !ex.cardio) {
+    // One more set than planned: a copy of the last set done (else the last planned one). Sets already logged
+    // past the plan count first. The rest keeps running; the exercise becomes current. Same in gym_api._apply.
+    var addT = asArray(ex.target).slice(), addD = asArray(ex.done);
+    if (Math.max(addT.length, addD.length) < MAX_SETS) {
+      var base = addD.length && addD.length >= addT.length ? addD[addD.length - 1] : addT[addT.length - 1];
+      var ns = base ? {w: num(base.w), r: num(base.r)} : {w: 0, r: 10};
+      if (base && num(base.sec) > 0) ns.sec = num(base.sec);
+      while (addT.length < addD.length) addT.push(clone(ns));
+      addT.push(ns); ex.target = addT; s.current = i;
+    }
+  } else if (kind === 'del_set' && ex) {
+    // Remove logged set i (any one, not only the last). Later sets' PR flags are checked again without it.
+    // Current exercise and rest are left alone. Same in gym_api._apply.
+    k = num(op.i, -1);
+    var delD = asArray(ex.done);
+    if (k >= 0 && k < delD.length) {
+      delD.splice(k, 1); ex.done = delD;
+      if (!ex.cardio) {
+        for (var dj2 = k; dj2 < delD.length; dj2++) {
+          if (!isTimedSet(delD[dj2])) delD[dj2].pr = markPr({best: ex.best, done: delD.slice(0, dj2)}, num(delD[dj2].w), num(delD[dj2].r));
+        }
+      }
+    }
+  } else if (kind === 'drop_set' && ex) {
+    // Take back a planned set that is not done yet (never below one). If that completes the current
+    // exercise, move on as after its last set.
+    var dropT = asArray(ex.target).slice(), dropN = asArray(ex.done).length;
+    if (dropT.length > 1 && dropT.length > dropN) {
+      dropT.pop(); ex.target = dropT;
+      if (s.current === i && dropN >= dropT.length) {
+        for (k = 1; k < exs.length; k++) {
+          var dj = (i + k) % exs.length;
+          if (asArray(exs[dj].done).length < asArray(exs[dj].target).length) { s.current = dj; break; }
+        }
+      }
+    }
   } else if (kind === 'edit' && ex) {
     k = num(op.i, -1);
     if (k >= 0 && k < asArray(ex.done).length) {
@@ -2548,6 +2627,8 @@ global.GymCore = {
   STRENGTH_STANDARDS: STRENGTH_STANDARDS, BODYWEIGHT_LOADED: BODYWEIGHT_LOADED, FIELDS: FIELDS,
   UPPER: UPPER, LOWER: LOWER,
   FEMALE_ABS: FEMALE_ABS, standardsFor: standardsFor,
+  setUnit: setUnit, unit: unit, unitLabel: unitLabel, toUnit: toUnit, fromUnit: fromUnit, wNum: wNum, wTxt: wTxt,
+  volUnit: volUnit, kgOfLb: kgOfLb, LB: LB,
   e1rm: e1rm, step: step, goalReps: goalReps, percentTable: percentTable, percentBase: percentBase, target: target, warmup: warmup, rpeOf: rpeOf, effortWord: effortWord, coachTip: coachTip, setCheck: setCheck, usualReps: usualReps, checkinState: checkinState,
   projection: projection, e1rmFit: e1rmFit,
   planSet: planSet, plannedNext: plannedNext,
@@ -2557,7 +2638,7 @@ global.GymCore = {
   bwRatio: bwRatio, weighInNear: weighInNear, latestWeighIn: latestWeighIn, perBodyweight: perBodyweight, bwStrength: bwStrength,
   bodyWeek: bodyWeek, weekStats: weekStats, history: exerciseHistory, buildPlan: buildPlan,
   effortSets: effortSets, effortTrend: effortTrend,
-  summary: summary, newExercise: newExercise, markPr: markPr, applyOp: applyOp, stats: stats, wrap: wrap,
+  summary: summary, staleLive: staleLive, STALE_MS: STALE_MS, newExercise: newExercise, markPr: markPr, applyOp: applyOp, stats: stats, wrap: wrap,
   insights: insights, weekStart: weekStart,
   isCardio: isCardio, isTimed: isTimed, isTimedSet: isTimedSet, setSec: setSec,
   cardioEntry: cardioEntry, cardioSummary: cardioSummary, cardioNotes: cardioNotes,

@@ -96,7 +96,8 @@ def open_settings(page) -> None:
 def run(pw, engine: str, device: str, url: str) -> list[str]:
     problems: list[str] = []
     browser = getattr(pw, engine).launch()
-    ctx = browser.new_context(**pw.devices[device], accept_downloads=True, service_workers="allow")
+    # en-GB: this run checks kilograms; run_units() covers a US phone, which starts in pounds
+    ctx = browser.new_context(**pw.devices[device], accept_downloads=True, service_workers="allow", locale="en-GB")
     page = ctx.new_page()
 
     def console_error(m):
@@ -1807,6 +1808,221 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     return problems
 
 
+def run_units(pw, engine: str, device: str, url: str) -> list[str]:
+    """Settings → Units: a US phone starts in lb; lb is shown and typed (2.5 lb steps), kg is stored; switching
+    back to kg survives a reload and never rewrites a logged set."""
+    problems: list[str] = []
+    browser = getattr(pw, engine).launch()
+    ctx = browser.new_context(**pw.devices[device], service_workers="allow", locale="en-US")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(f"units pageerror: {e}"))
+    page.goto(url)
+    page.wait_for_selector("#onSave", state="visible", timeout=15000)
+    try:
+        page.wait_for_selector('#unitsRow [data-units="lb"].on', timeout=5000)
+    except Exception:
+        problems.append("a US English phone should start onboarding in pounds")
+    if page.get_attribute('.cxw[data-ex="Bench Press (Barbell)"]', "placeholder") != "lb":
+        problems.append("onboarding lift boxes should say lb")
+    page.fill("#onBw", "176")
+    page.fill('.cxw[data-ex="Bench Press (Barbell)"]', "135")
+    page.fill('.cxw[data-ex="Squat (Barbell)"]', "185")
+    tap(page, "#onSave")
+    page.wait_for_function("document.getElementById('lvNum').textContent.trim() !== '–'", timeout=10000)
+    page.wait_for_timeout(1500)
+    tap(page, "#lvup")
+    bw = page.evaluate("Store.get('bodyweight')")
+    if not bw or abs(bw - 79.83) > 0.06:
+        problems.append(f"176 lb bodyweight stored as {bw!r} kg, expected ~79.83")
+    seed = page.evaluate("Store.get('seedBests')") or {}
+    bench = (seed.get("Bench Press (Barbell)") or {})
+    if not bench or abs((bench.get("w") or 0) - 61.23) > 0.011:
+        problems.append(f"135 lb bench stored as {bench!r}, expected 61.23 kg")
+    tap(page, "#goSug")
+    page.wait_for_selector("#work.on", timeout=10000)
+    page.wait_for_timeout(400)
+    if page.inner_text("#work [data-unit]").strip() != "lb":
+        problems.append("the live stepper caption should read lb")
+    page.click("#wVal"); page.fill("#wVal input", "135"); page.keyboard.press("Enter"); page.wait_for_timeout(150)
+    if page.inner_text("#wVal") != "135":
+        problems.append(f"typing 135 lb shows {page.inner_text('#wVal')!r}")
+    page.tap("#wPlus"); page.wait_for_timeout(150)
+    if page.inner_text("#wVal") != "137.5":
+        problems.append(f"+ from 135 lb gave {page.inner_text('#wVal')!r}, expected 137.5")
+    page.tap("#wMinus"); page.wait_for_timeout(150)
+    tap(page, "#logBtn"); page.wait_for_timeout(600)
+    w = page.evaluate("Store.live(-1).then(function (st) { return st.session.exercises[st.session.current].done[0].w; })")
+    if w != 61.23:
+        problems.append(f"a 135 lb set stored as {w!r} kg, expected 61.23")
+    if "135 lb" not in page.inner_text("#exSets"):
+        problems.append(f"the logged set should read 135 lb: {page.inner_text('#exSets')!r}")
+    tap(page, "#restSkip") if page.locator("#rest.on").count() else None
+    tap(page, "#finishBtn"); page.wait_for_selector("#fYes", state="visible", timeout=5000); tap(page, "#fYes")
+    page.wait_for_selector("#done.on", timeout=10000)
+    if " lb" not in page.inner_text("#sStats"):
+        problems.append("the summary volume should be in lb")
+    csv = page.evaluate("Store.sessions().then(function (s) { return GymCore.csv(s); })")
+    if "61.23" not in csv:
+        problems.append("the CSV should keep the set in kg (61.23)")
+    page.locator("#homeBtn").scroll_into_view_if_needed(); page.click("#homeBtn"); page.wait_for_timeout(600)
+    page.reload(); page.wait_for_selector("#tabbar", timeout=15000); page.wait_for_timeout(800)
+    if page.evaluate("GymCore.unit()") != "lb":
+        problems.append("lb should survive a reload")
+    page.evaluate("closeSheet && closeSheet()") if page.locator("#sheet.on").count() else None
+    open_settings(page)
+    page.click('#unitsRow [data-units="kg"]'); page.wait_for_timeout(400)
+    page.evaluate("closeSheet()")
+    page.reload(); page.wait_for_selector("#tabbar", timeout=15000); page.wait_for_timeout(800)
+    if page.evaluate("GymCore.unit()") != "kg":
+        problems.append("switching back to kg should survive a reload")
+    kept = page.evaluate("Store.sessions().then(function (s) { return s[s.length - 1].exercises; })")
+    flat = json.dumps(kept)
+    if "61.23" not in flat:
+        problems.append("switching units must not rewrite a logged set")
+    if page.evaluate("fmtW(61.23)") != "61.23":
+        problems.append("back in kg, 61.23 kg should read 61.23")
+    browser.close()
+    print(f"  {engine}: units ok" if not problems else f"  {engine}: units problems {len(problems)}")
+    return problems
+
+
+def run_autosave(pw, engine: str, device: str, url: str) -> list[str]:
+    """Save as you go: Discard can be undone; a workout left open 3 h is finished for you, ending a minute after
+    the last set (not when the app is reopened), and lands in the history."""
+    problems: list[str] = []
+    browser = getattr(pw, engine).launch()
+    ctx = browser.new_context(**pw.devices[device], service_workers="allow", locale="en-GB")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(f"autosave pageerror: {e}"))
+    page.goto(url)
+    page.wait_for_selector("#onSave", state="visible", timeout=15000)
+    page.fill('.cxw[data-ex="Bench Press (Barbell)"]', "60")
+    tap(page, "#onSave")
+    page.wait_for_function("document.getElementById('lvNum').textContent.trim() !== '–'", timeout=10000)
+    page.wait_for_timeout(1500); tap(page, "#lvup")
+
+    # Discard -> Undo brings the same workout back, sets and all
+    tap(page, "#goSug"); page.wait_for_selector("#work.on", timeout=10000); page.wait_for_timeout(300)
+    tap(page, "#logBtn"); page.wait_for_timeout(500)
+    if page.locator("#rest.on").count(): tap(page, "#restSkip")
+    tap(page, "#discardBtn"); page.wait_for_selector("#dYes", state="visible", timeout=5000); tap(page, "#dYes")
+    try:
+        page.wait_for_selector("#toast.on .tact", timeout=5000)
+        page.click("#toast .tact"); page.wait_for_selector("#work.on", timeout=5000)
+    except Exception:
+        problems.append("Discard should offer Undo, and Undo should reopen the workout")
+    n = page.evaluate("Store.live(-1).then(function (st) { return st.session ? st.session.exercises.reduce(function (a, e) { return a + e.done.length; }, 0) : -1; })")
+    if n != 1:
+        problems.append(f"after Undo the workout should have its 1 set back, got {n}")
+
+    # leave it open: 4 h later the app finishes it at the last set + 1 min
+    before = page.evaluate("Store.sessions().then(function (s) { return s.length; })")
+    last_t = page.evaluate("Store.live(-1).then(function (st) { var t = 0; st.session.exercises.forEach(function (e) { e.done.forEach(function (d) { t = Math.max(t, d.t); }); }); return t; })")
+    page.evaluate("(function () { var real = Date.now; Date.now = function () { return real() + 4 * 3600e3; }; })()")
+    try:
+        page.wait_for_selector("#asOk", state="visible", timeout=8000)
+    except Exception:
+        problems.append("a workout left open 4 h should be saved, with a note saying so")
+    else:
+        if "1 set" not in page.inner_text("#sheetBody"):
+            problems.append(f"the saved note should count the sets: {page.inner_text('#sheetBody')!r}")
+        page.screenshot(path=SHOTS / f"{engine}-autosaved.png")
+        tap(page, "#asOk")
+    after = page.evaluate("Store.sessions().then(function (s) { var x = s[s.length - 1]; return {n: s.length, ended: x && (x.ended || x.end)}; })")
+    if after["n"] != before + 1:
+        problems.append(f"the open workout should be in the history ({before} -> {after['n']})")
+    if after["ended"] != last_t + 60000:
+        problems.append(f"it should end 1 min after the last set: ended {after['ended']} vs last set {last_t}")
+    if page.evaluate("Store.live(-1).then(function (st) { return !!st.session; })"):
+        problems.append("after saving, no workout should be left open")
+    if not page.locator("#home.on, #home.active, #home:not([hidden])").count():
+        problems.append("after saving the app should be on Home")
+    browser.close()
+    print(f"  {engine}: autosave ok" if not problems else f"  {engine}: autosave problems {len(problems)}")
+    return problems
+
+
+def run_addset(pw, engine: str, device: str, url: str) -> list[str]:
+    """Extra sets: after an exercise's last planned set the rest screen offers "+1 set", which brings that exercise
+    back with one more set; "+ Add set" under the sets adds another, and × on the last planned set takes it back."""
+    problems: list[str] = []
+    browser = getattr(pw, engine).launch()
+    ctx = browser.new_context(**pw.devices[device], service_workers="allow", locale="en-GB")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(f"addset pageerror: {e}"))
+    page.goto(url)
+    page.wait_for_selector("#onSave", state="visible", timeout=15000)
+    page.fill('.cxw[data-ex="Bench Press (Barbell)"]', "60")
+    tap(page, "#onSave")
+    page.wait_for_function("document.getElementById('lvNum').textContent.trim() !== '–'", timeout=10000)
+    page.wait_for_timeout(1500); tap(page, "#lvup")
+    tap(page, "#goSug"); page.wait_for_selector("#work.on", timeout=10000); page.wait_for_timeout(300)
+    live = "Store.live(-1).then(function (st) { var s = st.session, e = s.exercises[0]; return {cur: s.current, t: (e.target || []).length, d: e.done.length}; })"
+    # the fresh routine is Bench only: add a second exercise so finishing Bench has somewhere to move on to
+    tap(page, "#addEx"); page.wait_for_selector("#exPick .it", timeout=5000)
+    page.fill("#exSearch", "Lat Pulldown"); page.wait_for_timeout(200)
+    page.locator("#exPick .it").first.click(); page.wait_for_timeout(500)
+    page.locator("#exList .it").first.click(); page.wait_for_timeout(500)
+    n = page.evaluate(live)["t"]
+    if page.evaluate(live)["cur"] != 0:
+        problems.append("setup: Bench should be current again")
+    for k in range(n):
+        if k:
+            tap(page, "#restSkip"); page.wait_for_timeout(300)
+        page.click("#logBtn"); page.wait_for_timeout(500)
+    page.wait_for_selector("#rest.on", timeout=5000)
+    if page.evaluate(live)["cur"] == 0:
+        problems.append("after the last planned set the workout should move to the next exercise")
+    if not page.locator("#restMore").is_visible():
+        problems.append("after the last planned set the rest screen should offer +1 set")
+    else:
+        page.screenshot(path=SHOTS / f"{engine}-addset-rest.png")
+        page.click("#restMore"); page.wait_for_timeout(500)
+        st = page.evaluate(live)
+        if st != {"cur": 0, "t": n + 1, "d": n}:
+            problems.append(f"+1 set should bring the exercise back with {n + 1} planned: {st}")
+        if page.locator("#restMore").is_visible():
+            problems.append("+1 set should hide once the extra set is planned")
+        if not page.locator("#rest.on").count():
+            problems.append("+1 set should keep the rest running")
+    tap(page, "#restSkip"); page.wait_for_timeout(400)
+    tap(page, "#exSets [data-addset]"); page.wait_for_timeout(500)
+    if page.evaluate(live)["t"] != n + 2:
+        problems.append(f"+ Add set should plan {n + 2} sets: {page.evaluate(live)}")
+    if page.locator("#exSets [data-drop]").count() != 1:
+        problems.append("the last planned set should have a × to take it back")
+    else:
+        page.screenshot(path=SHOTS / f"{engine}-addset-card.png")
+        tap(page, "#exSets [data-drop]"); page.wait_for_timeout(500)
+        if page.evaluate(live)["t"] != n + 1:
+            problems.append(f"× should take the extra set back: {page.evaluate(live)}")
+    page.click("#logBtn"); page.wait_for_timeout(500)
+    st = page.evaluate(live)
+    if st["d"] != n + 1 or st["cur"] == 0:
+        problems.append(f"the extra set should log and the workout move on: {st}")
+    # fix a logged set in place, then remove one from the middle (not only the last)
+    if page.locator("#rest.on").count(): tap(page, "#restSkip")
+    page.locator("#exList .it").first.click(); page.wait_for_timeout(500)
+    reps = "Store.live(-1).then(function (st) { return st.session.exercises[0].done.map(function (d) { return d.r; }); })"
+    before = page.evaluate(reps)
+    tap(page, "#exSets [data-rate='0']"); page.wait_for_selector("#seR", state="visible", timeout=5000)
+    page.fill("#seR", str(before[0] + 2)); page.dispatch_event("#seR", "input")
+    tap(page, "#seSave"); page.wait_for_timeout(500)
+    if page.evaluate(reps)[0] != before[0] + 2:
+        problems.append(f"editing set 1 to {before[0] + 2} reps gave {page.evaluate(reps)}")
+    tap(page, "#exSets [data-rate='1']"); page.wait_for_selector("#seDel", state="visible", timeout=5000)
+    tap(page, "#seDel"); page.wait_for_timeout(200)
+    if "again" not in page.inner_text("#seDel").lower():
+        problems.append("Remove set should ask once before removing")
+    tap(page, "#seDel"); page.wait_for_timeout(500)
+    after = page.evaluate(reps)
+    if len(after) != n or after[0] != before[0] + 2:
+        problems.append(f"Remove set on set 2 should leave {n} sets with set 1 kept: {before} -> {after}")
+    browser.close()
+    print(f"  {engine}: add set ok" if not problems else f"  {engine}: add set problems {len(problems)}")
+    return problems
+
+
 def main() -> int:
     SHOTS.mkdir(exist_ok=True)
     body_photo()
@@ -1819,6 +2035,9 @@ def main() -> int:
                 print(f"  {engine}: SKIPPED (E2E_ENGINES={only})"); continue
             try:
                 problems = run(pw, engine, device, url)
+                problems += run_units(pw, engine, device, url)
+                problems += run_autosave(pw, engine, device, url)
+                problems += run_addset(pw, engine, device, url)
             except Exception as e:  # a timeout means a step never happened
                 where = next((f"line {fr.lineno}: " for fr in reversed(traceback.extract_tb(e.__traceback__)) if fr.filename == __file__), "")
                 problems = [where + f"{type(e).__name__}: " + " | ".join(l.strip() for l in str(e).splitlines()[:12])]

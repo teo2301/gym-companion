@@ -44,6 +44,9 @@ function pad(n) { return ('0' + n).slice(-2); }
 function ds(ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 function day(iso) { return new Date(String(iso) + 'T12:00:00').getTime(); }
 function dateOk(d) { return /^\d{4}-\d{2}-\d{2}$/.test(String(d == null ? '' : d)); }
+// Weights are stored in kg and shown in the chosen unit (Settings → Units).
+function U() { var G = global.GymCore; return G && G.unit ? G.unit() : 'kg'; }
+function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
 function round1(v) { return Math.round(v * 10) / 10; }
 function fmt(n) { return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function niceDate(iso) { var d = new Date(String(iso) + 'T12:00:00'); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
@@ -207,11 +210,11 @@ function title(ch) {
   if (ch.kind === 'reps') return ch.target + (ch.target === 1 ? ' rep' : ' reps') + ' of ' + ch.ex;
   if (ch.kind === 'workouts') return ch.target + (ch.target === 1 ? ' workout' : ' workouts');
   if (ch.kind === 'sets') return ch.target + (ch.target === 1 ? ' set' : ' sets') + (ch.muscle ? ' for ' + lower(ch.muscle) : '');
-  return fmt(ch.target) + ' kg lifted';
+  return fmt(cvv(ch.target)) + ' ' + U() + ' lifted';
 }
 function progressText(ch, v) {
   var u = UNIT[ch.kind] || '';
-  if (ch.kind === 'volume') return fmt(v) + ' of ' + fmt(ch.target) + ' kg';
+  if (ch.kind === 'volume') return fmt(cvv(v)) + ' of ' + fmt(cvv(ch.target)) + ' ' + U();
   var left = ch.kind === 'sets' ? round1(v) : Math.round(v);
   return left + ' of ' + ch.target + ' ' + u;
 }
@@ -374,13 +377,14 @@ function formSheet(tpl, now) {
   var kind = pre.kind || tpl.kind;
   var week = windowOf('week', now);
   var win = custom ? {from: pre.from || week.from, to: pre.to || week.to} : windowOf(tpl.window, now);
-  var target = pre.target != null ? pre.target : tpl.target;
+  // the box shows the shown unit: a volume target is kept in kg (pre.target is already what was typed)
+  var target = pre.target != null ? pre.target : (kind === 'volume' ? Math.round(cvv(tpl.target)) : tpl.target);
   return global.Store.sessions().then(function (sessions) {
     var exs = exerciseOptions(sessions), muscles = muscleOptions();
     var kindSel = '', exSel = '', mSel = '';
     if (custom) {
       kindSel = '<label class="glf" for="scKind"><span>Count</span><select class="txt" id="scKind">' +
-        [['reps', 'Reps of an exercise'], ['workouts', 'Workouts'], ['sets', 'Sets'], ['volume', 'Volume (kg lifted)']]
+        [['reps', 'Reps of an exercise'], ['workouts', 'Workouts'], ['sets', 'Sets'], ['volume', 'Volume (' + U() + ' lifted)']]
           .map(function (o) { return '<option value="' + o[0] + '"' + (kind === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
         '</select></label>';
     }
@@ -422,7 +426,7 @@ function formSheet(tpl, now) {
       if (global.buzz) global.buzz(12);
       var draft = {kind: kind, ex: kind === 'reps' ? String((exEl && exEl.value) || '') : '',
         muscle: kind === 'sets' ? String((mEl && mEl.value) || '') : '',
-        target: num(tEl && tEl.value), from: w.from, to: w.to};
+        target: kind === 'volume' && U() === 'lb' ? Math.round(num(tEl && tEl.value) * 0.45359237) : num(tEl && tEl.value), from: w.from, to: w.to};
       load().then(function (rows) { return add(rows, draft); }).then(function (res) {
         if (!res.ok) {
           var hint = document.getElementById('scHint');

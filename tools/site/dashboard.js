@@ -32,6 +32,14 @@ function initials(name) {
 }
 function n(v, d) { var x = parseFloat(v); return isFinite(x) ? x : (d || 0); }
 function fmt(v) { return Math.round(v).toLocaleString('en-GB'); }
+/* Weights arrive in kg (the app always stores kg). The kg / lb switch in the top bar only changes what is
+ * shown; it is kept in this browser. First visit: US English starts in lb, everyone else in kg. */
+var UNIT_KEY = 'gcDashUnits';
+var unit = (function () {
+  var u = null; try { u = localStorage.getItem(UNIT_KEY); } catch (e) {}
+  return u === 'lb' || u === 'kg' ? u : (/^en-US$/i.test(navigator.language || '') ? 'lb' : 'kg');
+})();
+function cw(w) { return unit === 'lb' ? n(w) / 0.45359237 : n(w); }   // kg -> shown unit, unrounded
 function big(v) {
   v = Math.round(v);
   return v >= 1e6 ? (Math.round(v / 1e5) / 10) + 'M' : v >= 1e4 ? Math.round(v / 1e3) + 'k' : fmt(v);
@@ -237,6 +245,11 @@ function themePicker() {
       (x[0] === cur ? ' class="on"' : '') + '></button>';
   }).join('') + '</div>';
 }
+function unitPicker() {
+  return '<div class="units" role="group" aria-label="Weight units">' + ['kg', 'lb'].map(function (u) {
+    return '<button data-unit-id="' + u + '"' + (u === unit ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + u + '</button>';
+  }).join('') + '</div>';
+}
 function pickTheme(id) {
   var t = { id: id };
   try { localStorage.setItem(THEME_KEY, JSON.stringify(t)); } catch (e) {}
@@ -250,7 +263,7 @@ function topBar() {
       var pj = state.cache[c.id], lv = pj && pj.profile && pj.profile.lv;
       return '<button class="chip' + (c.id === state.who ? ' on' : '') + '" data-who="' + esc(c.id) + '">' +
         avatarImg(c, 'av') + '<b>' + esc(c.name) + (c.me ? ' (you)' : '') + '</b>' + (lv ? '<i>LV ' + lv + '</i>' : '') + '</button>';
-    }).join('') + '</div>' + themePicker() + '</div></div>';
+    }).join('') + '</div>' + unitPicker() + themePicker() + '</div></div>';
 }
 function avatarImg(u, cls) {
   if (u && u.avatar) return '<img class="' + cls + '" src="' + esc(media(u.avatar)) + '" alt="">';
@@ -399,7 +412,7 @@ function bodyCard(prof) {
     (b.bw && b.ht ? '<span>BMI <b>' + (n(b.bw) / Math.pow(n(b.ht) / 100, 2)).toFixed(1) + '</b></span>' : '') +
     (b.fav ? '<span>Favourite <b>' + esc(shortLift(b.fav)) + '</b></span>' : '');
   var main = '<div class="spec-main"><div class="k">Current</div>' +
-    (b.bw ? '<div class="huge">' + n(b.bw).toFixed(1) + '<span>kg</span></div>' : '<div class="huge">—</div>') +
+    (b.bw ? '<div class="huge">' + cw(b.bw).toFixed(1) + '<span>' + unit + '</span></div>' : '<div class="huge">—</div>') +
     (facts ? '<div class="facts2">' + facts + '</div>' : '') + '</div>';
   // one lift per movement: the plain version if logged, else the closest variant
   var lifts = b.bw ? findLifts(prof, [[/^bench press/i, /bench press/i], [/^squat/i, /squat/i], [/^deadlift/i, /deadlift/i],
@@ -408,7 +421,7 @@ function bodyCard(prof) {
     var r = n(e.best_e1rm) / n(b.bw);
     return '<div class="spec-cell"><div class="n">' + esc(shortLift(e.name)) + '</div>' +
       '<div class="v">' + r.toFixed(2) + '<span>× bw</span></div>' +
-      '<div class="s">e1RM ' + Math.round(n(e.best_e1rm)) + ' kg</div>' +
+      '<div class="s">e1RM ' + Math.round(cw(e.best_e1rm)) + ' ' + unit + '</div>' +
       '<div class="bar"><i style="width:' + Math.min(100, r / 2.5 * 100).toFixed(0) + '%"></i></div></div>';
   }).join('') + '</div>' : '';
   return '<div class="spec">' + main + ratios + '</div>';
@@ -463,7 +476,7 @@ function findLifts(prof, groups) {
   return out;
 }
 function shortLift(name) { return String(name).replace(/\s*\(.*?\)\s*/g, ' ').trim(); }
-function kgTxt(w) { return String(Math.round(n(w) * 10) / 10); }
+function kgTxt(w) { return String(Math.round(cw(w) * 10) / 10); }
 /** Latest workouts as a ledger: date, session, volume, time, sets and the main lifts. */
 function recentCard(prof) {
   var ws = (prof.workouts || []).filter(function (w) { return w && w.date; })
@@ -481,7 +494,7 @@ function recentCard(prof) {
         '<div class="wt"><b>' + esc(w.title || 'Workout') + '</b>' +
           (w.prs && w.prs.length ? '<span class="prflag">★ ' + w.prs.length + ' PR</span>' : '') +
           (lifts ? '<div class="wl">' + lifts + '</div>' : '') + '</div>' +
-        '<div class="wv">' + (n(w.volume) ? fmt(n(w.volume)) + '<small>kg</small>' : '—') + '</div>' +
+        '<div class="wv">' + (n(w.volume) ? fmt(cw(w.volume)) + '<small>' + unit + '</small>' : '—') + '</div>' +
         '<div class="wm">' + (n(w.minutes) ? Math.round(n(w.minutes)) + ' min' : '—') + '</div>' +
         '<div class="ws">' + (n(w.sets) ? fmt(w.sets) : '—') + '</div>' +
       '</div>';
@@ -507,8 +520,8 @@ function prCard(prof) {
       '<span class="dt">' + esc(niceDate(p.date, true)) + '</span>' +
       '<span class="ex">' + esc(shortLift(p.ex)) + '</span>' +
       '<span class="tag">' + tag + '</span>' +
-      '<span class="set">' + kgTxt(p.w) + '<small>kg</small> × ' + n(p.r) + '</span>' +
-      '<span class="e1">1RM <b>' + Math.round(p.e1rm) + '</b> kg</span>' +
+      '<span class="set">' + kgTxt(p.w) + '<small>' + unit + '</small> × ' + n(p.r) + '</span>' +
+      '<span class="e1">1RM <b>' + Math.round(cw(p.e1rm)) + '</b> ' + unit + '</span>' +
     '</div>';
   }).join('') + '</div>';
 }
@@ -519,8 +532,8 @@ function exerciseCard(prof) {
   if (!ex.length) return '<div class="empty">No exercise data shared.</div>';
   return '<div class="tscroll"><table><thead><tr><th>Exercise</th><th class="r">Best e1RM</th><th class="r">Heaviest</th><th class="r col-sessions">Sessions</th><th class="r col-last">Last</th></tr></thead><tbody>' +
     ex.map(function (e) {
-      return '<tr><td>' + esc(e.name) + '</td><td class="r">' + Math.round(n(e.best_e1rm)) + ' kg</td>' +
-        '<td class="r">' + (n(e.heaviest) ? Math.round(n(e.heaviest)) + ' kg' : '—') + '</td>' +
+      return '<tr><td>' + esc(e.name) + '</td><td class="r">' + Math.round(cw(e.best_e1rm)) + ' ' + unit + '</td>' +
+        '<td class="r">' + (n(e.heaviest) ? Math.round(cw(e.heaviest)) + ' ' + unit : '—') + '</td>' +
         '<td class="r col-sessions">' + fmt(e.sessions) + '</td>' +
         '<td class="r col-last" style="color:var(--dim)">' + esc(niceDate(e.last_date, true)) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
@@ -529,6 +542,13 @@ function exerciseCard(prof) {
 function wire() {
   Array.prototype.forEach.call(document.querySelectorAll('[data-theme-id]'), function (b) {
     b.onclick = function () { pickTheme(b.getAttribute('data-theme-id')); };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-unit-id]'), function (b) {
+    b.onclick = function () {
+      unit = b.getAttribute('data-unit-id');
+      try { localStorage.setItem(UNIT_KEY, unit); } catch (e) {}
+      render();
+    };
   });
   Array.prototype.forEach.call(document.querySelectorAll('[data-who]'), function (b) {
     b.onclick = function () { state.who = b.getAttribute('data-who'); render(); window.scrollTo(0, 0); };

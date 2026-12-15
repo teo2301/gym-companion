@@ -26,7 +26,10 @@ function num(x, d) { var v = parseFloat(x); return isFinite(v) ? v : (d || 0); }
 function asArray(v) { return Array.isArray(v) ? v : []; }
 function has(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
 function round1(v) { return Math.round(num(v) * 10) / 10; }
-function fmtKg(v) { var n = round1(v); return (n === Math.round(n) ? String(Math.round(n)) : n.toFixed(1)); }
+// Weights are stored in kg and shown in the chosen unit (Settings → Units).
+function U() { var G = global.GymCore; return G && G.unit ? G.unit() : 'kg'; }
+function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
+function fmtKg(v) { var n = round1(cvv(v)); return (n === Math.round(n) ? String(Math.round(n)) : n.toFixed(1)); }   // shown unit
 function fmt(v) {
   var n = Math.round(num(v));
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -114,7 +117,7 @@ function cleanGoals(list, now) {
   var by = {}, out = [];
   asArray(list).forEach(function (r) {
     if (!r || typeof r.ex !== 'string' || !r.ex.trim()) return;
-    var kg = round1(num(r.kg));
+    var kg = Math.round(num(r.kg) * 100) / 100;   // as goals.js: 2 decimals (225 lb = 102.06 kg)
     if (!(kg > 0) || kg > 500) return;
     if (!dateOk(r.by) || !dateOk(r.set)) return;
     var row = {ex: r.ex.trim().slice(0, 60), kg: kg, by: String(r.by), set: String(r.set)};
@@ -135,13 +138,13 @@ function goalLines(goals, facts, now) {
     var left = f.best >= g.kg - 1e-9 ? 0 : round1(g.kg - f.best);
     var days = daysUntil(g.by, now);
     if (!left) {
-      out.push({name: f.short, done: true, text: f.short + ' — goal reached at ' + fmtKg(f.best) + ' kg.'});
+      out.push({name: f.short, done: true, text: f.short + ' — goal reached at ' + fmtKg(f.best) + ' ' + U() + '.'});
       return;
     }
-    var txt = f.short + ' — ' + fmtKg(f.best) + ' kg now, ' + fmtKg(g.kg) + ' kg goal by ' + niceDate(g.by) + ' (' +
-      fmtKg(left) + ' kg to go' + (days != null ? ', ' + Math.max(0, days) + (days === 1 ? ' day' : ' days') + ' left' : '') + ').';
-    if (f.prior > 0 && f.best > f.prior + 1e-9) txt = f.short + ' — up to ' + fmtKg(f.best) + ' kg (from ' + fmtKg(f.prior) +
-      '), ' + fmtKg(left) + ' kg to your ' + fmtKg(g.kg) + ' kg goal.';
+    var txt = f.short + ' — ' + fmtKg(f.best) + ' ' + U() + ' now, ' + fmtKg(g.kg) + ' ' + U() + ' goal by ' + niceDate(g.by) + ' (' +
+      fmtKg(left) + ' ' + U() + ' to go' + (days != null ? ', ' + Math.max(0, days) + (days === 1 ? ' day' : ' days') + ' left' : '') + ').';
+    if (f.prior > 0 && f.best > f.prior + 1e-9) txt = f.short + ' — up to ' + fmtKg(f.best) + ' ' + U() + ' (from ' + fmtKg(f.prior) +
+      '), ' + fmtKg(left) + ' ' + U() + ' to your ' + fmtKg(g.kg) + ' ' + U() + ' goal.';
     out.push({name: f.short, done: false, text: txt});
   });
   return out.slice(0, MAX_GOALS);
@@ -196,8 +199,8 @@ function analyze(input) {
   if (allDone) well.push('All ' + totalDone + ' planned sets done.');
   else if (totalDone > 0 && totalPlanned > 0) well.push(totalDone + ' of ' + totalPlanned + ' planned sets done.');
   if (reached.length) well.push('You reached your ' + nameList(reached.map(function (g) { return g.name; }), 2) + ' goal' + (reached.length === 1 ? '' : 's') + '.');
-  if (volDelta != null && volDelta >= 5) well.push('Volume up ' + Math.round(volDelta) + '% on last time (' + fmt(vol) + ' kg).');
-  else if (volDelta != null && Math.abs(volDelta) < 5 && vol > 0) well.push('Volume held steady (' + fmt(vol) + ' kg).');
+  if (volDelta != null && volDelta >= 5) well.push('Volume up ' + Math.round(volDelta) + '% on last time (' + fmt(cvv(vol)) + ' ' + U() + ').');
+  else if (volDelta != null && Math.abs(volDelta) < 5 && vol > 0) well.push('Volume held steady (' + fmt(cvv(vol)) + ' ' + U() + ').');
   if (rated >= 2 && hard === 0 && avgRpe != null && avgRpe <= 8.5) well.push('Effort sat in the sweet spot (average RPE ' + round1(avgRpe) + ').');
   if (goal === 'strength' && up.length) well.push(up.length + (up.length === 1 ? ' lift is' : ' lifts are') + ' ready for more.');
   if (goal === 'muscle' && allDone) well.push('The full planned volume is in.');

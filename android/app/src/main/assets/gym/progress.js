@@ -22,7 +22,13 @@ function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return n
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function q(id) { return document.getElementById(id); }
 function e(t) { return window.esc(String(t == null ? '' : t)); }
-function kg(w) { return (Math.round(w * 10) / 10).toString(); }
+// Weights are stored in kg; kg() shows one in the chosen unit (Settings → Units), n1() is a plain number
+// (RPE, ratios, values already converted) and cvv() converts without rounding (totals, chart points).
+function U() { var G = window.GymCore; return G && G.unit ? G.unit() : 'kg'; }
+function cvv(w) { return U() === 'lb' ? w / 0.45359237 : w; }
+function n1(v) { return (Math.round(v * 10) / 10).toString(); }
+function kg(w) { return n1(cvv(w)); }
+function US() { return '<span style="font-size:13px;color:var(--dim)"> ' + U() + '</span>'; }
 function big(n) { return n >= 1e6 ? (Math.round(n / 1e5) / 10) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : Math.round(n).toLocaleString(); }
 function dstr(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function monday(ds) { var d = new Date(ds + 'T12:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return dstr(d); }
@@ -304,8 +310,8 @@ function render() {
 
   var html = '<div class="pgtiles">' +
     tile('Workouts', W.length, (Math.round(10 * W.length / spanWeeks) / 10) + ' a week', cmp(W.length, PW.length)) +
-    tile('Volume', big(vol) + '<span style="font-size:13px;color:var(--dim)"> kg</span>', W.length ? big(vol / W.length) + ' kg each' : '–',
-      cmp(vol, sum(PW, 'volume'), function (v) { return big(v) + ' kg'; })) +
+    tile('Volume', big(cvv(vol)) + US(), W.length ? big(cvv(vol / W.length)) + ' ' + U() + ' each' : '–',
+      cmp(vol, sum(PW, 'volume'), function (v) { return big(cvv(v)) + ' ' + U(); })) +
     tile('Sets', big(sets), W.length ? Math.round(sets / W.length) + ' each' : '–', cmp(sets, sum(PW, 'sets'))) +
     tile('Time', mins >= 600 ? Math.round(mins / 60) + ' h' : mins + ' min', W.length && mins ? Math.round(mins / W.length) + ' min each' : '–',
       cmp(mins, sum(PW, 'minutes'), function (v) { return v + ' min'; })) +
@@ -347,20 +353,20 @@ function render() {
   /* training per week */
   var buckets = bucketize(W, cut);
   function drawTrain() {
-    var lab = {volume: ' kg', sets: ' sets', workouts: '', minutes: ' min'}[metric];
+    var lab = {volume: ' ' + U(), sets: ' sets', workouts: '', minutes: ' min'}[metric];
     var items = buckets.list.map(function (b, i) {
-      return {x: new Date(b.key + 'T12:00:00').getTime(), y: b[metric], now: i === buckets.list.length - 1,
+      return {x: new Date(b.key + 'T12:00:00').getTime(), y: metric === 'volume' ? cvv(b.volume) : b[metric], now: i === buckets.list.length - 1,
         label: buckets.monthly ? new Date(b.key + 'T12:00:00').toLocaleDateString('en-GB', {month: 'short'}) : null,
         tip: (buckets.monthly ? new Date(b.key + 'T12:00:00').toLocaleDateString('en-GB', {month: 'long', year: 'numeric'}) : 'Week of ' + niceDate(b.key)) +
           (metric === 'workouts' ? '' : ' · ' + b.workouts + ' workouts')};
     });
-    tables.train = function (box) { Charts.table(box, [buckets.monthly ? 'Month' : 'Week of', 'Workouts', 'Sets', 'Volume (kg)', 'Time (min)'],
-      buckets.list.slice().reverse().map(function (b) { return [buckets.monthly ? b.key.slice(0, 7) : b.key, b.workouts, b.sets, b.volume.toLocaleString(), b.minutes]; })); };
+    tables.train = function (box) { Charts.table(box, [buckets.monthly ? 'Month' : 'Week of', 'Workouts', 'Sets', 'Volume (' + U() + ')', 'Time (min)'],
+      buckets.list.slice().reverse().map(function (b) { return [buckets.monthly ? b.key.slice(0, 7) : b.key, b.workouts, b.sets, Math.round(cvv(b.volume)).toLocaleString(), b.minutes]; })); };
     if (isTable('train')) tables.train(q('pg_train'));
     else Charts.bars(q('pg_train'), {items: items, unit: lab, yFmt: metric === 'workouts' ? function (v) { return String(Math.round(v)); } : null,
       emptyText: 'No workouts in this period yet.'});
     if (isTable('train')) clip(q('pg_train'), 'tr + tr', 6);
-    var avg = buckets.list.length ? buckets.list.reduce(function (a, b) { return a + b[metric]; }, 0) / buckets.list.length : 0;
+    var avg = buckets.list.length ? buckets.list.reduce(function (a, b) { return a + (metric === 'volume' ? cvv(b.volume) : b[metric]); }, 0) / buckets.list.length : 0;
     q('pgn_train').innerHTML = 'Average <b>' + (metric === 'workouts' ? Math.round(avg * 10) / 10 : big(avg)) + lab + '</b> a ' + (buckets.monthly ? 'month' : 'week') + ' in this period.';
   }
   drawTrain();
@@ -387,11 +393,11 @@ function render() {
     return n ? ' \u00b7 <span role="img" aria-label="' + n + ' out of 5">' + Ratings.stars(n) + '</span>' : '';
   }
   function drawBest() {
-    var key = bestBy, unit = BEST.filter(function (b) { return b[0] === key; })[0][2];
+    var key = bestBy, unit = key === 'volume' ? U() : BEST.filter(function (b) { return b[0] === key; })[0][2];
     var list = W.filter(function (w) { return w[key] > 0; }).slice().sort(function (a, b) { return b[key] - a[key] || (a.date < b.date ? 1 : -1); }).slice(0, 5);
     q('pg_best').innerHTML = list.length ? list.map(function (w, i) {
       return '<div class="pgrow pgbest"><span class="pgrank">' + (i + 1) + '</span><div><b>' + e(w.title) + '</b><small>' + e(niceDate(w.date)) + ' · ' +
-        w.sets + (w.sets === 1 ? ' set · ' : ' sets · ') + (w.minutes ? w.minutes + ' min' : 'untimed') + ratedChip(w) + '</small></div><span class="v">' + (key === 'volume' ? w.volume.toLocaleString() : w[key]) + '<small>' + unit + '</small></span></div>';
+        w.sets + (w.sets === 1 ? ' set · ' : ' sets · ') + (w.minutes ? w.minutes + ' min' : 'untimed') + ratedChip(w) + '</small></div><span class="v">' + (key === 'volume' ? Math.round(cvv(w.volume)).toLocaleString() : w[key]) + '<small>' + unit + '</small></span></div>';
     }).join('') : '<p class="cempty">No workouts in this period yet.</p>';
     clip(q('pg_best'), '.pgrow', 3);
     var rl = q('pg_bestRate');
@@ -459,10 +465,10 @@ function render() {
   var sItems = Object.keys(mus).map(function (m) {
     var x = mus[m];
     return {label: names[m] || m, value: Math.max(0, x.score), color: window.tierColour ? tierColour(x) : null,
-      text: x.level + (x.e1rm ? ' · ' + kg(x.e1rm) + ' kg' : ''), lift: x.lift, raw: x,
+      text: x.level + (x.e1rm ? ' · ' + kg(x.e1rm) + ' ' + U() : ''), lift: x.lift, raw: x,
       onclick: FRIEND ? null : function () { exerciseSheet(x.lift); }};
   }).sort(function (a, b) { return b.value - a.value; });
-  tables.str = function (box) { Charts.table(box, ['Muscle', 'Level', 'Best lift', 'Est. 1RM (kg)'], sItems.map(function (i) { return [i.label, i.raw.level, i.lift, kg(i.raw.e1rm)]; })); };
+  tables.str = function (box) { Charts.table(box, ['Muscle', 'Level', 'Best lift', 'Est. 1RM (' + U() + ')'], sItems.map(function (i) { return [i.label, i.raw.level, i.lift, kg(i.raw.e1rm)]; })); };
   if (isTable('str')) tables.str(q('pg_str'));
   else Charts.hbars(q('pg_str'), {items: sItems, max: 5, emptyText: 'Log a few lifts (or set your starting level) to see this.'});
   clip(q('pg_str'), isTable('str') ? 'tr + tr' : '.chbr', 5);
@@ -473,11 +479,11 @@ function render() {
   function drawBw() {
   var isW = bodyMetric === 'weight';
   var M = window.BodyMeas;
-  var lab = isW ? 'kg' : 'cm', mname = isW ? 'Weight' : (BODY_SEGS.filter(function (m) { return m[0] === bodyMetric; })[0] || ['', 'Measurement'])[1];
-  var all = isW ? (st.bodyweight || []).map(function (b) { return {date: b.date, v: b.kg}; })
+  var lab = isW ? U() : 'cm', mname = isW ? 'Weight' : (BODY_SEGS.filter(function (m) { return m[0] === bodyMetric; })[0] || ['', 'Measurement'])[1];
+  var all = isW ? (st.bodyweight || []).map(function (b) { return {date: b.date, v: cvv(b.kg)}; })   // shown unit
     : (M ? M.series(D.bodyLog || [], bodyMetric) : []);
   var V = all.filter(function (b) { return b.date >= cut; });
-  var fmt = kg;
+  var fmt = n1;                                   // weights were converted above; cm stay cm
   tables.bw = function (box) { Charts.table(box, ['Date', mname + ' (' + lab + ')'], V.slice().reverse().map(function (b) { return [b.date, fmt(b.v)]; })); };
   if (isTable('bw')) tables.bw(q('pg_bw'));
   else Charts.line(q('pg_bw'), {points: V.map(function (b) { return {x: new Date(b.date + 'T12:00:00').getTime(), y: b.v, label: niceDate(b.date)}; }),
@@ -501,14 +507,14 @@ function render() {
     if (rc) bwNote += (bwNote ? ' ' : '') + e(rc);
   }
   if (isW) {
-    if (Store.canLogBodyweight) bwNote += '<div class="pgbw"><input class="txt num" id="pgBwIn" type="number" inputmode="decimal" step="0.1" placeholder="Today’s weight (kg)"><button id="pgBwGo">Log</button></div>';
+    if (Store.canLogBodyweight) bwNote += '<div class="pgbw"><input class="txt num" id="pgBwIn" type="number" inputmode="decimal" step="0.1" placeholder="Today’s weight (' + U() + ')"><button id="pgBwGo">Log</button></div>';
     else bwNote += ' <span style="color:var(--dim2)">From your smart scale.</span>';
   } else {
     bwNote += '<button class="pgopen" id="pgBodyLog">Log measurements <span>›</span></button>';
   }
   q('pgn_bw').innerHTML = bwNote;
   if (q('pgBwGo')) q('pgBwGo').onclick = function () {
-    Store.logBodyweight(q('pgBwIn').value).then(function () { buzz([10, 40, 10]); toastOk('Weight logged'); open(); }).catch(function (err) { toast(err.message); });
+    Store.logBodyweight(window.inW ? window.inW(q('pgBwIn').value) : q('pgBwIn').value).then(function () { buzz([10, 40, 10]); toastOk('Weight logged'); open(); }).catch(function (err) { toast(err.message); });
   };
   if (q('pgBodyLog')) q('pgBodyLog').onclick = function () { buzz(); if (M) M.sheet(); };
   }
@@ -525,10 +531,10 @@ function render() {
   function prRow(p) {
     if (p.kind === 'reps')
       return '<div class="pgrow" data-ex="' + e(p.ex) + '"><span class="pgtro">🏆</span><div><b>' + e(p.ex) + '</b><small>' + e(niceDate(p.date)) +
-        ' · <span class="prtag">Rep PR</span></small></div><span class="v">' + kg(p.w) + ' × ' + p.r + '<small>kg · more reps</small></span></div>';
+        ' · <span class="prtag">Rep PR</span></small></div><span class="v">' + kg(p.w) + ' × ' + p.r + '<small>' + U() + ' · more reps</small></span></div>';
     return '<div class="pgrow" data-ex="' + e(p.ex) + '"><span class="pgtro">🏆</span><div><b>' + e(p.ex) + '</b><small>' + e(niceDate(p.date)) + ' · ' +
       (p.kind === 'weight' ? 'heaviest weight' : 'best estimated 1RM') + '</small></div><span class="v">' + kg(p.w) + ' × ' + p.r +
-      '<small>' + (p.kind === 'weight' ? 'kg' : kg(p.e1rm) + ' kg 1RM') + '</small></span></div>';
+      '<small>' + (p.kind === 'weight' ? U() : kg(p.e1rm) + ' ' + U() + ' 1RM') + '</small></span></div>';
   }
   function drawPrs() {
     var list = prShow === 'reps' ? repList : prList;
@@ -554,7 +560,7 @@ function render() {
     var list = st.exercises.filter(function (x) { return !f || x.name.toLowerCase().indexOf(f) >= 0; });
     q('pg_ex').innerHTML = list.length ? list.slice(0, f ? 50 : 200).map(function (x) {
       return '<div class="pgrow" data-ex="' + e(x.name) + '"><div><b>' + e(x.name) + '</b><small>' + x.sessions + (x.sessions === 1 ? ' session' : ' sessions') + ' · last ' + e(niceDate(x.last_date).replace(/ \d{4}$/, '')) +
-        '</small></div><span class="v">' + kg(x.best_e1rm) + ' kg<small>best 1RM</small></span></div>';
+        '</small></div><span class="v">' + kg(x.best_e1rm) + ' ' + U() + '<small>best 1RM</small></span></div>';
     }).join('')
       : '<p class="cempty">' + (f ? 'No exercise matches.' : 'Your exercises appear here after your first workout.') + '</p>';
     clip(q('pg_ex'), '.pgrow', f ? 50 : 5);
@@ -698,8 +704,8 @@ function workingBase(S, now) {
 }
 function wwSub(base, name, pick) {
   var G = window.GymCore;
-  return 'Best 1RM ' + kg(base.kg) + ' kg on ' + e(niceDate(base.date)) + ' (' + (base.recent ? 'last 8 weeks' : 'all time') +
-    '), in ' + kg(G && G.step ? G.step(name) : 0.5) + ' kg steps.' + (pick ? ' Tap a row to set the next set.' : '');
+  return 'Best 1RM ' + kg(base.kg) + ' ' + U() + ' on ' + e(niceDate(base.date)) + ' (' + (base.recent ? 'last 8 weeks' : 'all time') +
+    '), in ' + kg(G && G.step ? G.step(name) : 0.5) + ' ' + U() + ' steps.' + (pick ? ' Tap a row to set the next set.' : '');
 }
 /* 95% down to 50% of the base; the maths lives in GymCore.percentTable so the card and the sheet share it.
  * `one` packs a row onto a single line: the card has room for two, the sheet is a picker you scan quickly. */
@@ -709,7 +715,7 @@ function wwRows(name, base, one) {
     var reps = r.reps === 1 ? '≈ 1 rep' : '≈ ' + r.reps + ' reps';
     return '<div class="pgrow wwrow' + (one ? ' wwone' : '') + '" data-pct="' + r.pct + '" data-kg="' + r.kg + '" data-reps="' + r.reps + '">' +
       '<div><b>' + r.pct + '%</b>' + (one ? '<span class="wwr">' + reps + '</span>' : '<small>' + reps + '</small>') +
-      '</div><span class="v">' + kg(r.kg) + '<small>kg</small></span></div>';
+      '</div><span class="v">' + kg(r.kg) + '<small>' + U() + '</small></span></div>';
   }).join('');
 }
 /* The same table as a small sheet: the live workout opens it when you tap the target weight, and tapping a row
@@ -758,29 +764,29 @@ function exerciseSheet(name) {
       : [];
     openSheet('<h2 style="margin:0 0 2px;font-size:22px">' + e(name) + '</h2><p class="pgsub">' + S.length + (S.length === 1 ? ' session' : ' sessions') +
       (rec ? ' · since ' + e(niceDate(rec.first_date)) : '') + '</p>' +
-      (rec ? '<div class="pgtiles">' + tile('Best 1RM', kg(rec.best_e1rm) + '<span style="font-size:13px;color:var(--dim)"> kg</span>', niceDate(rec.best_e1rm_date).replace(/ \d{4}$/, '')) +
-        tile('Heaviest', kg(rec.heaviest) + '<span style="font-size:13px;color:var(--dim)"> kg</span>', niceDate(rec.heaviest_date).replace(/ \d{4}$/, '')) +
-        tile('Best session', big(rec.best_volume) + '<span style="font-size:13px;color:var(--dim)"> kg</span>', 'volume') +
-        tile('Total reps', big(rec.total_reps), rec.sessions + (rec.sessions === 1 ? ' session' : ' sessions')) + tile('Total volume', big(rec.total_volume), 'kg lifted') +
+      (rec ? '<div class="pgtiles">' + tile('Best 1RM', kg(rec.best_e1rm) + US(), niceDate(rec.best_e1rm_date).replace(/ \d{4}$/, '')) +
+        tile('Heaviest', kg(rec.heaviest) + US(), niceDate(rec.heaviest_date).replace(/ \d{4}$/, '')) +
+        tile('Best session', big(cvv(rec.best_volume)) + US(), 'volume') +
+        tile('Total reps', big(rec.total_reps), rec.sessions + (rec.sessions === 1 ? ' session' : ' sessions')) + tile('Total volume', big(cvv(rec.total_volume)), U() + ' lifted') +
         tile('PRs', S.filter(function (s) { return s.pr; }).length, '1RM records') + '</div>' : '') +
       '<div class="pgrange" id="exRange">' + RANGES.map(function (r) { return '<button data-r="' + r[0] + '" class="' + (r[0] === exRange ? 'on' : '') + '">' + r[1] + '</button>'; }).join('') + '</div>' +
       '<div class="pgcard" style="background:var(--card)"><div class="pgch"><h3>Over time</h3><button class="pgtab" id="exTab">Table</button></div><div class="pgseg" id="exMetric">' +
       [['e1rm', 'Est. 1RM'], ['heavy', 'Heaviest'], ['volume', 'Volume'], ['reps', 'Reps']].map(function (m) {
         return '<button data-m="' + m[0] + '" class="' + (m[0] === exMetric ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') +
       '</div><div class="pgseg" id="exUnit" role="group" aria-label="Chart unit">' +
-      [['kg', 'kg'], ['bw', '÷ bodyweight']].map(function (m) {
+      [['kg', U()], ['bw', '÷ bodyweight']].map(function (m) {
         return '<button type="button" data-u="' + m[0] + '" class="' + (m[0] === (exPerKg ? 'bw' : 'kg') ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') +
       '</div><div id="exChart"></div><div class="pgnote" id="exNote"></div><div class="pgnote" id="exStd"></div><div class="pgnote" id="exProj"></div></div>' +
       (eff.length ? '<div class="pgcard"><div class="pgch"><h3>Feels easier</h3></div>' +
         '<p class="pgsub">The same weight, rated easier than it felt at least four weeks ago.</p><div id="exEffort">' +
         eff.map(function (r) {
-          return '<div class="pgrow effrow"><div><b>' + kg(r.w) + ' kg \u00d7 ' + r.reps + '</b><small>' +
+          return '<div class="pgrow effrow"><div><b>' + kg(r.w) + ' ' + U() + ' \u00d7 ' + r.reps + '</b><small>' +
             e(r.from.word) + ' in ' + e(r.from.month) + ' \u2192 ' + e(r.to.word) + ' now</small></div>' +
-            '<span class="v">\u2212' + kg(r.from.rpe - r.to.rpe) + '<small>RPE</small></span></div>';
+            '<span class="v">\u2212' + n1(r.from.rpe - r.to.rpe) + '<small>RPE</small></span></div>';
         }).join('') + '</div></div>' : '') +
       '<div class="pgcard"><div class="pgch"><h3>Working weights</h3></div>' +
       (wwBase ? '<p class="pgsub" id="exWwSub">' + wwSub(wwBase, name, false) + '</p><div id="exWw" data-base="' + wwBase.kg + '">' + wwRows(name, wwBase) + '</div>' +
-        '<p class="pgnote">Each weight is the nearest 0.5 kg that gives a whole number of reps for your 1RM, so a row can sit a step or two off its percentage.</p>' :
+        '<p class="pgnote">Each weight is the nearest weight step that gives a whole number of reps for your 1RM, so a row can sit a step or two off its percentage.</p>' :
         '<p class="pgsub">Log a session and the percentages of your best 1RM appear here.</p>') + '</div>' +
       '<div class="pgcard"><div class="pgch"><h3>Goal</h3></div><div id="exGoal"></div></div>' +
       '<div class="pgcard"><div class="pgch"><h3>Rep maxes</h3></div><p class="pgsub">Heaviest weight you’ve lifted for at least that many reps.</p><div id="exReps"></div></div>' +      '<div class="pgcard"><div class="pgch"><h3>Recent sessions</h3></div><div id="exSess"></div></div>');
@@ -797,35 +803,36 @@ function exerciseSheet(name) {
       if (perKg) lab = 'Estimated 1RM ÷ bodyweight';
       var perDb = window.GymCore && GymCore.perDumbbell && GymCore.perDumbbell(name);
       if (perDb && (isE1 || exMetric === 'heavy')) lab += ' (per dumbbell)';
-      var unit = exMetric === 'reps' ? ' reps' : ' kg';
+      var unit = exMetric === 'reps' ? ' reps' : ' ' + U();
       // one bodyweight per session: the weigh-in nearest it (14 days), else today's weight (approx)
       var B = perKg && window.GymCore && GymCore.perBodyweight
         ? GymCore.perBodyweight(V, weighIns, {name: name, bodyweight: bw, days: 14}) : [];
       var pts = perKg
         ? B.map(function (p) { return {x: new Date(p.date + 'T12:00:00').getTime(), y: p.ratio, pr: p.pr,
-            label: niceDate(p.date) + ' · ' + kg(p.bw) + ' kg' + (p.approx ? ' (today)' : '')}; })
-        : V.map(function (s) { return {x: s.x, y: s[exMetric], pr: isE1 && s.pr, label: niceDate(s.date)}; });
+            label: niceDate(p.date) + ' · ' + kg(p.bw) + ' ' + U() + (p.approx ? ' (today)' : '')}; })
+        : V.map(function (s) { return {x: s.x, y: exMetric === 'reps' ? s.reps : cvv(s[exMetric]), pr: isE1 && s.pr, label: niceDate(s.date)}; });   // weights in the shown unit
       var refs = [];
       if (isE1 && std && pts.length) {
         var ys = pts.map(function (p) { return p.y; });
         var rungs = perKg ? std.ratios.map(function (l) { return {level: l.level, kg: l.v}; }) : std.levels;
-        refs = refBand(rungs, Math.min.apply(null, ys), Math.max.apply(null, ys)).map(function (l) {
-          return {y: l.kg, label: l.level + ' ' + (perKg ? (Math.round(l.kg * 100) / 100) + '×' : kg(l.kg))};
+        var f = perKg ? 1 : cvv(1);                     // ys are in the shown unit, the rungs in kg
+        refs = refBand(rungs, Math.min.apply(null, ys) / f, Math.max.apply(null, ys) / f).map(function (l) {
+          return {y: perKg ? l.kg : cvv(l.kg), label: l.level + ' ' + (perKg ? (Math.round(l.kg * 100) / 100) + '×' : kg(l.kg))};
         });
       }
       var empty = exRange === 'all' ? 'No sessions yet.' : 'No sessions in this period.';
-      if (perKg && !pts.length && !(bw > 0) && !weighIns.length) empty = 'Log your bodyweight to see strength per kg.';
+      if (perKg && !pts.length && !(bw > 0) && !weighIns.length) empty = 'Log your bodyweight to see strength per bodyweight.';
       if (exTable) {
-        if (perKg) Charts.table(q('exChart'), ['Date', 'Bodyweight (kg)', '1RM ÷ bodyweight'], B.slice().reverse().map(function (p) {
+        if (perKg) Charts.table(q('exChart'), ['Date', 'Bodyweight (' + U() + ')', '1RM ÷ bodyweight'], B.slice().reverse().map(function (p) {
           return [niceDate(p.date) + (p.approx ? ' (today)' : ''), kg(p.bw), p.ratio.toFixed(2) + '×'];
         }));
-        else Charts.table(q('exChart'), ['Date', lab], pts.slice().reverse().map(function (p) { return [p.label + (p.pr ? ' 🏆' : ''), kg(p.y) + unit]; }));
+        else Charts.table(q('exChart'), ['Date', lab], pts.slice().reverse().map(function (p) { return [p.label + (p.pr ? ' 🏆' : ''), n1(p.y) + unit]; }));
       }
       else if (perKg) Charts.line(q('exChart'), {points: pts, unit: '×', yFmt: function (v) { return String(Math.round(v * 100) / 100); }, refs: refs,
         emptyText: pts.length ? 'Needs at least two sessions in this period.' : empty});
       else if (exMetric === 'volume' || exMetric === 'reps')
         Charts.bars(q('exChart'), {items: pts.map(function (p, i) { return {x: p.x, y: p.y, tip: p.label, now: i === pts.length - 1}; }), unit: unit, emptyText: empty});
-      else Charts.line(q('exChart'), {points: pts, unit: ' kg', yFmt: function (v) { return kg(v); }, refs: refs,
+      else Charts.line(q('exChart'), {points: pts, unit: ' ' + U(), yFmt: function (v) { return n1(v); }, refs: refs,
         emptyText: pts.length ? 'Needs at least two sessions in this period.' : empty});
       var N = perKg ? B : V;
       var first = N.length ? (perKg ? B[0].ratio : V[0][exMetric]) : 0, last = N.length ? (perKg ? B[B.length - 1].ratio : V[V.length - 1][exMetric]) : 0;
@@ -836,20 +843,20 @@ function exerciseSheet(name) {
       q('exStd').innerHTML = !isE1 || !std ? '' : perKg
         ? 'Estimated benchmarks in × bodyweight' + (std.approx ? ' (approximate)' : '') +
           (std.sex === 'female' ? ' for women 18–39' : std.sex === 'male' ? ' for men 18–39' : '') +
-          ' at ' + kg(std.bw) + ' kg bodyweight' + (std.loaded ? ', added weight' : '') + (perDb ? ', per dumbbell' : '') + ': ' +
+          ' at ' + kg(std.bw) + ' ' + U() + ' bodyweight' + (std.loaded ? ', added weight' : '') + (perDb ? ', per dumbbell' : '') + ': ' +
           std.ratios.map(function (l) { return e(l.level) + ' <b>' + (Math.round(l.v * 100) / 100) + '×</b>'; }).join(' · ') + '. ' +
           '<button class="pgtab" id="exAboutStd">About these estimates</button>'
         : 'Estimated benchmarks' + (std.approx ? ' (approximate)' : '') +
           (std.sex === 'female' ? ' for women 18–39' : std.sex === 'male' ? ' for men 18–39' : '') +
-          ' at ' + kg(std.bw) + ' kg bodyweight' + (std.loaded ? ', added weight' : '') + (perDb ? ', per dumbbell' : '') + ': ' +
-          std.levels.map(function (l) { return e(l.level) + ' <b>' + kg(l.kg) + '</b>'; }).join(' · ') + ' kg. ' +
+          ' at ' + kg(std.bw) + ' ' + U() + ' bodyweight' + (std.loaded ? ', added weight' : '') + (perDb ? ', per dumbbell' : '') + ': ' +
+          std.levels.map(function (l) { return e(l.level) + ' <b>' + kg(l.kg) + '</b>'; }).join(' · ') + ' ' + U() + '. ' +
           '<button class="pgtab" id="exAboutStd">About these estimates</button>';
       if (q('exAboutStd')) q('exAboutStd').onclick = function () { if (window.estimatesSheet) estimatesSheet(); };
-      q('exProj').innerHTML = isE1 && !perKg && proj ? 'At your recent rate (<b>+' + kg(proj.perMonth) + ' kg</b> a month over your last sessions) you reach <b>' +
-        (proj.level ? e(proj.level) + ', ' : '') + kg(proj.target) + ' kg</b> by <b>' + e(niceDate(dstr(proj.date))) + '</b>.' : '';
+      q('exProj').innerHTML = isE1 && !perKg && proj ? 'At your recent rate (<b>+' + kg(proj.perMonth) + ' ' + U() + '</b> a month over your last sessions) you reach <b>' +
+        (proj.level ? e(proj.level) + ', ' : '') + kg(proj.target) + ' ' + U() + '</b> by <b>' + e(niceDate(dstr(proj.date))) + '</b>.' : '';
       q('exSess').innerHTML = V.slice(-10).reverse().map(function (s) {
         return '<div class="pgrow" style="cursor:default"><div><b>' + e(niceDate(s.date)) + (s.pr ? ' 🏆' : '') + '</b><small>' +
-          e(s.sets.map(function (x) { return (x.w ? kg(x.w) + '×' : '') + x.r; }).join(' · ')) + '</small></div><span class="v">' + kg(s.e1rm) + '<small>kg 1RM</small></span></div>';
+          e(s.sets.map(function (x) { return (x.w ? kg(x.w) + '×' : '') + x.r; }).join(' · ')) + '</small></div><span class="v">' + kg(s.e1rm) + '<small>' + U() + ' 1RM</small></span></div>';
       }).join('') || '<p class="cempty">' + empty + '</p>';
     }
     /* Where each per-kg point's bodyweight came from: the nearest weigh-in, or today's weight (approx). */
@@ -875,7 +882,7 @@ function exerciseSheet(name) {
     };
     var R = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15].filter(function (n) { return repBest[n]; });
     Charts.table(q('exReps'), ['Reps', 'Weight', 'Est. 1RM', 'When'], R.map(function (n) {
-      var b = repBest[n]; return [n + (n === 1 ? ' rep' : ' reps'), kg(b.w) + ' kg', kg(n === 1 ? b.w : b.w * (1 + n / 30)) + ' kg', niceDate(b.date)];
+      var b = repBest[n]; return [n + (n === 1 ? ' rep' : ' reps'), kg(b.w) + ' ' + U(), kg(n === 1 ? b.w : b.w * (1 + n / 30)) + ' ' + U(), niceDate(b.date)];
     }));
     if (wwBase) clip(q('exWw'), '.wwrow', 5, 'exWw');   // long lists start short: 5 rows + Show all
     if (window.Goals && q('exGoal')) window.Goals.renderExercise(q('exGoal'), name, S);   // phase L

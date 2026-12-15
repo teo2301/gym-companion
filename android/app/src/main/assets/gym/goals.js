@@ -37,7 +37,11 @@ function ds(ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad(d.get
 function day(iso) { return new Date(String(iso) + 'T12:00:00').getTime(); }
 function dateOk(d) { return /^\d{4}-\d{2}-\d{2}$/.test(String(d == null ? '' : d)); }
 function round1(v) { return Math.round(v * 10) / 10; }
-function fmtKg(v) { return String(Math.round(num(v) * 10) / 10); }
+// Weights are stored in kg and shown in the chosen unit (Settings → Units).
+function U() { var G = global.GymCore; return G && G.unit ? G.unit() : 'kg'; }
+function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
+function fmtKg(v) { return String(Math.round(cvv(v) * 10) / 10); }   // shown unit, to 0.1
+function r2(v) { return Math.round(v * 100) / 100; }   // a goal's kg keeps 2 decimals, so 225 lb (102.06 kg) reads back as 225
 function niceDate(iso) { var d = new Date(String(iso) + 'T12:00:00'); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
 function esc(t) { return global.esc ? global.esc(t) : String(t == null ? '' : t); }
 
@@ -49,7 +53,7 @@ function clean(list) {
   var by = {};
   (Array.isArray(list) ? list : []).forEach(function (r) {
     if (!r || typeof r.ex !== 'string' || !r.ex.trim()) return;
-    var kg = round1(num(r.kg));
+    var kg = r2(num(r.kg));
     if (!(kg > 0) || kg > 500) return;                      // a typo, not a target
     if (!dateOk(r.by) || !dateOk(r.set)) return;
     var row = {ex: r.ex.trim().slice(0, 60), kg: kg, by: String(r.by), set: String(r.set)};
@@ -126,7 +130,7 @@ function row(goal, pts, now) {
 function label(goal) { return goal.ex; }
 /* "72.5 → 80 kg by 1 Mar" (plain words, arrows allowed: the app already uses them in the coach lines). */
 function detail(goal, st) {
-  return fmtKg(st.start) + ' \u2192 ' + fmtKg(goal.kg) + ' kg by ' + niceDate(goal.by);
+  return fmtKg(st.start) + ' \u2192 ' + fmtKg(goal.kg) + ' ' + U() + ' by ' + niceDate(goal.by);
 }
 /* A starting target for the sheet: 5% above the best e1RM, on the app's 0.5 kg step, at least one step up. */
 function suggest(pts, name) {
@@ -177,7 +181,7 @@ function activeCount(list) { return clean(list).length; }
 function setGoal(list, row, now) {
   now = now == null ? Date.now() : now;
   var rows = clean(list), ex = row && typeof row.ex === 'string' ? row.ex.trim() : '';
-  var kg = round1(num(row && row.kg)), by = String((row && row.by) || '');
+  var kg = r2(num(row && row.kg)), by = String((row && row.by) || '');
   if (!ex) return Promise.resolve({ok: false, error: 'Pick an exercise first', rows: rows});
   if (!(kg > 0)) return Promise.resolve({ok: false, error: 'Enter a target weight', rows: rows});
   if (!dateOk(by)) return Promise.resolve({ok: false, error: 'Pick a date', rows: rows});
@@ -258,7 +262,7 @@ function renderExercise(el, name, pts) {
     }
     var st = status(g, pts);
     el.innerHTML = '<div class="glbig"><b>' + esc(fmtKg(st.best)) + '</b><small>best 1RM now</small>' +
-      '<span>target <b>' + esc(fmtKg(g.kg)) + ' kg</b> by ' + esc(niceDate(g.by)) + '</span></div>' +
+      '<span>target <b>' + esc(fmtKg(g.kg)) + ' ' + U() + '</b> by ' + esc(niceDate(g.by)) + '</span></div>' +
       '<div class="glbar"><i style="width:' + Math.max(2, Math.round(100 * st.pct)) + '%"></i></div>' +
       '<p class="pgsub">' + esc(st.done && st.reached ? 'Done \u00b7 reached ' + niceDate(st.reached) : st.text) +
       (st.daysLeft >= 0 ? ' \u00b7 ' + st.daysLeft + (st.daysLeft === 1 ? ' day' : ' days') + ' left' : '') + '</p>' +
@@ -288,13 +292,13 @@ function sheet(name, pts) {
     if (!(kgv > 0)) { if (global.toast) global.toast('Log a set of ' + name + ' first'); return; }
     var today = ds(Date.now());
     var byv = g ? g.by : ds(Date.now() + 56 * DAY);
-    var step = num(global.GymCore && global.GymCore.step ? global.GymCore.step(name) : 0.5, 0.5) || 0.5;
+    var step = U() === 'lb' ? 2.5 : 0.5;            // the input is in the shown unit
     global.openSheet('<h2 style="margin:0 0 4px;font-size:22px">Goal for ' + esc(name) + '</h2>' +
       '<p class="sub" style="margin-bottom:10px">A target estimated 1RM and a day to reach it by. ' +
-      (st0 ? 'This goal started from ' + esc(fmtKg(st0.start)) + ' kg on ' + esc(niceDate(g.set)) + '. ' : '') +
+      (st0 ? 'This goal started from ' + esc(fmtKg(st0.start)) + ' ' + U() + ' on ' + esc(niceDate(g.set)) + '. ' : '') +
       'At most three goals at a time.</p>' +
       '<label class="glf" for="glKg"><span>Target 1RM</span><input class="txt num" id="glKg" type="number" inputmode="decimal" step="' + step +
-        '" min="' + step + '" max="500" value="' + esc(fmtKg(kgv)) + '" aria-label="Target estimated 1RM in kilograms"></label>' +
+        '" min="' + step + '" max="' + (U() === 'lb' ? 1100 : 500) + '" value="' + esc(fmtKg(kgv)) + '" aria-label="Target estimated 1RM in ' + (U() === 'lb' ? 'pounds' : 'kilograms') + '"></label>' +
       '<label class="glf" for="glBy"><span>By</span><input class="txt num" id="glBy" type="date" min="' + today + '" value="' + esc(byv) + '" aria-label="Date to reach it by"></label>' +
       '<p class="pgsub" id="glHint">Pick a date after today.</p>' +
       '<button class="log" id="glSave" type="button">Save goal</button>' +
@@ -302,7 +306,7 @@ function sheet(name, pts) {
     var saveB = document.getElementById('glSave'), clearB = document.getElementById('glClear');
     if (saveB) saveB.onclick = function () {
       var kgEl = document.getElementById('glKg'), byEl = document.getElementById('glBy');
-      var kgv2 = round1(num(kgEl && kgEl.value)), byv2 = String((byEl && byEl.value) || '');
+      var kgv2 = U() === 'lb' ? r2(num(kgEl && kgEl.value) * 0.45359237) : r2(num(kgEl && kgEl.value)), byv2 = String((byEl && byEl.value) || '');
       if (global.buzz) global.buzz(12);
       setGoal(rows, {ex: name, kg: kgv2, by: byv2}).then(function (res) {
         if (!res.ok) {
@@ -349,7 +353,7 @@ function celebrate(r) {
   if (!global.openSheet) return;
   global.openSheet('<h2 style="margin:0 0 4px;font-size:24px">Goal reached</h2>' +
     '<p class="sub" style="margin-bottom:10px">' + esc(r.goal.ex) + ': an estimated 1RM of <b>' + esc(fmtKg(r.goal.kg)) +
-    ' kg</b>, reached on ' + esc(niceDate(r.st.reached || ds(Date.now()))) + '. It stays here as done \u2014 nothing else changes.</p>' +
+    ' ' + U() + '</b>, reached on ' + esc(niceDate(r.st.reached || ds(Date.now()))) + '. It stays here as done \u2014 nothing else changes.</p>' +
     '<button class="twbtn" id="glDone" type="button">Done</button>');
   var b = document.getElementById('glDone');
   if (b) b.onclick = function () { if (global.closeSheet) global.closeSheet(); };

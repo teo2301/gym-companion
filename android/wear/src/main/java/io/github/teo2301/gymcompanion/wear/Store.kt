@@ -132,6 +132,16 @@ object Store {
     fun log(ex: Int, w: Double, r: Int) = act(JSONObject().put("op", "log").put("ex", ex).put("w", w).put("r", r))
     fun undo(ex: Int) = act(JSONObject().put("op", "undo").put("ex", ex))
     fun select(ex: Int) = act(JSONObject().put("op", "select").put("ex", ex))
+    /** One more set than planned on exercise [ex] (a copy of the last one done); it becomes current. */
+    fun addSet(ex: Int) = act(JSONObject().put("op", "add_set").put("ex", ex))
+    /** Take back a planned set of exercise [ex] that is not done yet (never below one). */
+    fun dropSet(ex: Int) = act(JSONObject().put("op", "drop_set").put("ex", ex))
+    /** Fix logged set [i] of exercise [ex]: weight × reps, or seconds for a timed hold ([sec] > 0). */
+    fun edit(ex: Int, i: Int, w: Double, r: Int, sec: Int = 0) = act(JSONObject().put("op", "edit").put("ex", ex).put("i", i).apply {
+        if (sec > 0) put("sec", sec) else put("w", w).put("r", r)
+    })
+    /** Remove logged set [i] of exercise [ex] (any one, not only the last). */
+    fun delSet(ex: Int, i: Int) = act(JSONObject().put("op", "del_set").put("ex", ex).put("i", i))
     fun restAdd(secs: Int) = act(JSONObject().put("op", "rest_add").put("secs", secs))
     fun restSkip() = act(JSONObject().put("op", "rest_skip"))
     fun finish() = act(JSONObject().put("op", "finish"))
@@ -159,6 +169,13 @@ object Store {
     }
 
     private fun targets(ex: JSONObject) = ex.optJSONArray("target")?.length() ?: 0
+
+    /** [ex] as it was before set [k]: its bests and only the sets logged before it (for the PR check). */
+    private fun prior(ex: JSONObject, k: Int): JSONObject {
+        val dn = ex.getJSONArray("done"); val before = JSONArray()
+        for (j in 0 until k) before.put(dn.getJSONObject(j))
+        return JSONObject().put("best", ex.optJSONObject("best") ?: JSONObject()).put("done", before)
+    }
 
     private fun applyLocal(op: JSONObject) {
         val kind = op.getString("op"); val t = op.getLong("t")
@@ -200,6 +217,50 @@ object Store {
                 s.put("current", i).put("rest_until", JSONObject.NULL)
             }
             "select" -> if (ex != null) s.put("current", i)
+            "add_set" -> if (ex != null && !ex.optBoolean("cardio")) {     // as gymcore.applyOp / gym_api._apply
+                val tg = ex.optJSONArray("target") ?: JSONArray()
+                val dn = ex.getJSONArray("done")
+                if (maxOf(tg.length(), dn.length()) < 20) {
+                    val base = if (dn.length() > 0 && dn.length() >= tg.length()) dn.optJSONObject(dn.length() - 1) else tg.optJSONObject(tg.length() - 1)
+                    fun copy() = (if (base != null) JSONObject().put("w", base.optDouble("w", 0.0)).put("r", base.optInt("r"))
+                                  else JSONObject().put("w", 0.0).put("r", 10))
+                        .also { if (base != null && base.optDouble("sec", 0.0) > 0) it.put("sec", base.opt("sec")) }
+                    while (tg.length() < dn.length()) tg.put(copy())
+                    tg.put(copy()); ex.put("target", tg); s.put("current", i)
+                }
+            }
+            "edit" -> if (ex != null) {                                    // as gymcore.applyOp 'edit'
+                val dn = ex.getJSONArray("done"); val k = op.optInt("i", -1)
+                if (k in 0 until dn.length()) {
+                    val d = dn.getJSONObject(k)
+                    if (op.has("sec")) d.put("w", 0.0).put("r", 0).put("sec", op.getInt("sec").coerceIn(1, 600))
+                    else d.put("w", op.optDouble("w", d.optDouble("w"))).put("r", op.optInt("r", d.optInt("r")))
+                    d.put("pr", markPr(prior(ex, k), d.optDouble("w"), d.optInt("r")) ?: JSONObject.NULL)
+                }
+            }
+            "del_set" -> if (ex != null) {                                 // as gymcore.applyOp 'del_set'
+                val dn = ex.getJSONArray("done"); val k = op.optInt("i", -1)
+                if (k in 0 until dn.length()) {
+                    dn.remove(k)
+                    if (!ex.optBoolean("cardio")) for (j in k until dn.length()) {
+                        val d = dn.getJSONObject(j)
+                        if (!(d.optInt("r") <= 0 && d.optDouble("sec", 0.0) > 0))
+                            d.put("pr", markPr(prior(ex, j), d.optDouble("w"), d.optInt("r")) ?: JSONObject.NULL)
+                    }
+                }
+            }
+            "drop_set" -> if (ex != null) {
+                val tg = ex.optJSONArray("target") ?: JSONArray()
+                val n = ex.getJSONArray("done").length()
+                if (tg.length() > 1 && tg.length() > n) {
+                    tg.remove(tg.length() - 1)
+                    if (s.optInt("current") == i && n >= tg.length()) {      // that completed it: move on, as after a log
+                        ((i + 1 until exs.length()) + (0 until i))
+                            .firstOrNull { exs.getJSONObject(it).getJSONArray("done").length() < targets(exs.getJSONObject(it)) }
+                            ?.let { s.put("current", it) }
+                    }
+                }
+            }
             "rate" -> if (ex != null) {
                 val d = ex.getJSONArray("done").optJSONObject(op.getInt("i"))
                 d?.put("rpe", (Math.round(op.getDouble("rpe").coerceIn(1.0, 10.0) * 2) / 2.0))

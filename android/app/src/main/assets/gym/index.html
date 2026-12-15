@@ -242,6 +242,7 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
 .ghost{width:100%;height:52px;border-radius:16px;border:1.5px dashed var(--line);color:var(--dim);font-weight:650;margin-top:6px}
 .finish{width:100%;height:54px;border-radius:18px;background:var(--card2);color:var(--text);font-weight:750;margin-top:16px}
 .danger{width:100%;height:44px;color:var(--dim2);font-size:14px;margin-top:6px}
+.danger.sure{color:var(--hr)}
 
 /* rest overlay */
 .rest{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-y:auto;
@@ -265,6 +266,9 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
 .rest .btns{display:flex}
 .rest .btns button{height:52px;padding:0 26px;border-radius:18px;background:var(--card2);font-weight:700;margin:0 6px}
 .rest .btns .skip{background:var(--volt);color:#0c0e12}
+.rest .more{min-height:44px;max-width:min(360px,92vw);padding:0 18px;margin:0 0 16px;border-radius:14px;background:transparent;
+  border:1px solid var(--line);color:var(--text);font-weight:650;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rest .more:active{transform:scale(.97)}
 /* how hard was that set (RPE 1-10) + coach tip */
 .rpe{margin:0 0 18px;text-align:center;width:min(350px,92vw)}
 .rpe .q{font-size:13px;color:var(--dim);margin-bottom:8px}
@@ -304,6 +308,8 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
   width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;white-space:normal;text-align:center;line-height:1.28;overflow-wrap:break-word}
 #toast.on{transform:translate(-50%,0)}
 #toast:empty{display:none}
+#toast .tact{min-height:44px;margin:-10px -8px -10px 10px;padding:0 14px;border-radius:12px;font-weight:800;color:inherit;text-decoration:underline;text-underline-offset:3px}
+#toast .tact:active{transform:scale(.96)}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
 .search{width:100%;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;padding:0 14px;margin-bottom:12px}
 .skel{height:76px;border-radius:20px;margin-bottom:10px;background:linear-gradient(90deg,var(--card) 0,var(--card2) 50%,var(--card) 100%);background-size:200% 100%;animation:sh 1.2s infinite}
@@ -518,7 +524,7 @@ textarea.txt{min-height:96px;resize:none}
     <div class="tools"><button id="tHist">📈 History</button><button id="tSwap">⇄ Swap</button><button id="tNote">✎ Note</button></div>
     <div class="sets" id="exSets"></div>
     <div class="steppers">
-      <div class="stp"><div class="cap">kg</div><div class="row"><button id="wMinus">−</button><span class="val num" id="wVal">0</span><button id="wPlus">+</button></div></div>
+      <div class="stp"><div class="cap" data-unit>kg</div><div class="row"><button id="wMinus">−</button><span class="val num" id="wVal">0</span><button id="wPlus">+</button></div></div>
       <div class="stp"><div class="cap">reps</div><div class="row"><button id="rMinus">−</button><span class="val num" id="rVal">0</span><button id="rPlus">+</button></div></div>
     </div>
     <div class="setwarn" id="setWarn" aria-live="polite"></div>
@@ -570,6 +576,7 @@ textarea.txt{min-height:96px;resize:none}
     <div class="t"><b class="num" id="restTime">0:00</b><small id="restOf"></small></div></div>
   <div class="next" id="restNext"></div>
   <div class="rpe" id="restRate"></div>
+  <button class="more" id="restMore" style="display:none"></button>
   <div class="btns"><button id="restAdd">+30s</button><button class="skip" id="restSkip">Skip</button></div>
 </div>
 
@@ -655,7 +662,27 @@ var CIRC = 326.7;
 function $(id) { return document.getElementById(id); }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function buzz(p) { if (navigator.vibrate) navigator.vibrate(p || 10); }
-function fmtW(w) { return (Math.round(w * 100) / 100).toString(); }
+/* Weights are stored in kg; GymCore.setUnit('kg'|'lb') decides what is shown and typed (Settings → Units). */
+function fmtW(w) { return GymCore.wNum(w); }            // the number in the shown unit (kg to 0.01, lb to 0.1)
+function wT(w) { return GymCore.wTxt(w); }              // "82.5 kg" / "135 lb"
+function UL() { return GymCore.unitLabel(); }           // "kg" / "lb"
+function volT(kg) { return GymCore.volUnit(kg).toLocaleString() + ' ' + UL(); }   // a total, whole numbers
+// A typed weight (shown unit) -> kg. Unchanged text keeps the stored kg exactly, so 60 kg shown as 132.3 lb
+// never turns into 60.01 kg just by opening and saving.
+function inW(v, prev) {
+  v = parseFloat(String(v == null ? '' : v).replace(',', '.'));
+  if (!isFinite(v) || v < 0) return NaN;
+  if (prev != null && GymCore.toUnit(prev) === v) return prev;
+  return Math.min(1000, GymCore.fromUnit(v));
+}
+// One +/- press: 0.5 kg, or 2.5 lb on the lb grid (an off-grid weight first snaps to the next grid line).
+function stepW(kg, dir) {
+  if (GymCore.unit() !== 'lb') return Math.max(0, Math.round((kg + dir * 0.5) * 100) / 100);
+  var n = GymCore.toUnit(kg) / 2.5, k = Math.abs(n - Math.round(n)) < 1e-6 ? Math.round(n) + dir : (dir > 0 ? Math.ceil(n) : Math.floor(n));
+  return Math.max(0, GymCore.fromUnit(k * 2.5));
+}
+// Static captions marked data-unit follow the setting (the live stepper's "kg").
+function unitLabels() { Array.prototype.forEach.call(document.querySelectorAll('[data-unit]'), function (el) { el.textContent = UL(); }); }
 function perDb(name) { return !!(window.GymCore && GymCore.perDumbbell && GymCore.perDumbbell(name)); }
 function mmss(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
@@ -664,7 +691,7 @@ function daysAgo(d) {
   var n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d + 'T00:00:00').getTime()) / 864e5);
   return n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago';
 }
-function setTxt(s) { return s.sec > 0 ? s.sec + ' s' : (s.w ? fmtW(s.w) + ' kg × ' : '') + s.r; }
+function setTxt(s) { return s.sec > 0 ? s.sec + ' s' : (s.w ? wT(s.w) + ' × ' : '') + s.r; }
 function setsTxt(a) { return a.map(setTxt).join(' · '); }
 function isTimedEx(e) { return !!(e && (e.timed || (window.GymCore && GymCore.isTimed(e.name)))); }
 
@@ -706,9 +733,43 @@ function poll() {
 var clockSkew = 0;
 function apply(st) {
   if (st.server_time) clockSkew = st.server_time - Date.now();
-  if (st.version === version && live) return;
+  if (st.version === version && live) { autoSaveStale(); return; }   // unchanged: still check for a workout left open
   version = st.version; live = st.session;
   render();
+  autoSaveStale();
+}
+/* Save as you go. Every set is stored the moment it is logged; a workout left open for 3 h with no new set is
+ * finished for you (it ends at your last set, not when you reopen the app) and lands in your history, so
+ * forgetting Finish never loses a session. An open workout with nothing logged is simply closed. */
+var autoSaving = false;
+function autoSaveStale() {
+  if (autoSaving || !live || live.finished || !Store || !window.GymCore || !GymCore.staleLive) return;
+  var st = GymCore.staleLive(live, now());
+  if (!st) return;
+  autoSaving = true;
+  var was = {routine: live.routine, id: live.id};
+  var ops = st.sets ? [{op: 'finish', id: uid(), t: st.end}, {op: 'close', id: uid(), t: st.end}]
+    : [{op: 'discard', id: uid(), t: now()}];
+  Store.op({ops: ops}).then(function (res) {
+    summaryShownFor = null; apply(res);
+    if (!st.sets) { toast('Closed an empty workout that was left open'); return; }
+    if (IS_PUBLIC && window.Backup && Backup.snapshotAfterFinish) Backup.snapshotAfterFinish();
+    if (window.Social) Social.sync(true);
+    loadPlan(); loadProgress();
+    autoSavedSheet(was, st);
+  }).catch(function () {}).then(function () { autoSaving = false; });
+}
+function autoSavedSheet(was, st) {
+  var end = new Date(st.end), today = new Date().toDateString() === end.toDateString();
+  var when = (today ? 'today' : end.toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'short'})) +
+    ' at ' + ('0' + end.getHours()).slice(-2) + ':' + ('0' + end.getMinutes()).slice(-2);
+  openSheet('<h2 style="margin:0 0 6px;font-size:24px">Workout saved for you</h2>' +
+    '<p class="sub">' + esc(was.routine || 'Your workout') + ' was still open, so it is now in your history: ' + st.sets +
+    (st.sets === 1 ? ' set' : ' sets') + ', ending ' + when + ', a minute after your last set.</p>' +
+    '<button class="log" id="asOk">OK</button>' +
+    (IS_PUBLIC && was.id ? '<button class="finish" id="asEdit">Check or edit it</button>' : ''));
+  $('asOk').onclick = function () { buzz(); closeSheet(); };
+  if ($('asEdit')) $('asEdit').onclick = function () { buzz(); closeSheet(); workoutEditor(was.id); };
 }
 function now() { return Date.now() + clockSkew; }
 
@@ -966,7 +1027,7 @@ function wireChoiceRow(kind, box, onChange) {
   row.onclick = function (e) {
     var id = e.target && e.target.getAttribute('data-' + kind); if (!id) return;
     buzz(); box.value = id; markChoice(kind, id);
-    if (kind === 'sex' && $('onBw')) $('onBw').placeholder = 'Bodyweight kg (optional, e.g. ' + (id === 'female' ? '65' : '75') + ')';
+    if (kind === 'sex' && $('onBw')) $('onBw').placeholder = 'Bodyweight ' + UL() + ' (optional, e.g. ' + (GymCore.unit() === 'lb' ? (id === 'female' ? '145' : '165') : (id === 'female' ? '65' : '75')) + ')';
     if (onChange) onChange(id);
   };
 }
@@ -1065,8 +1126,8 @@ var HELP_TOPICS = [
     '<li><b>Body</b> on Progress shows your weight, or the waist, chest, arm or thigh in cm with the same chart and table. Tap <b>Log measurements</b> to add today’s (all optional; logging again the same day updates it). ' +
     'Measurements stay on this device and are never shared.</li>' +
     '<li>An exercise’s <b>Working weights</b> table lists the weight at 95% down to 50% of your best 1RM (last 8 weeks, else ever) with the reps that weight should give.</li>' +
-    '<li>When you rate sets, an exercise can show <b>Feels easier</b>: the same weight (within 0.5 kg) rated easier than it felt at least four weeks ago, like “Hard in Oct → Moderate now”. Your wrap-up can mention it too.</li>' +
-    '<li>On an exercise’s 1RM chart the <b>kg / ÷ bodyweight</b> toggle reads each point as strength per kg of bodyweight, using the weigh-in nearest that session; a session with no weigh-in within 14 days uses today’s weight and says so. ' +
+    '<li>When you rate sets, an exercise can show <b>Feels easier</b>: the same weight (within one weight step) rated easier than it felt at least four weeks ago, like “Hard in Oct → Moderate now”. Your wrap-up can mention it too.</li>' +
+    '<li>On an exercise’s 1RM chart the <b>weight / ÷ bodyweight</b> toggle reads each point as strength per unit of bodyweight, using the weigh-in nearest that session; a session with no weigh-in within 14 days uses today’s weight and says so. ' +
     '<b>Strength by muscle</b> sums this up in one line, with the same lift’s ratio a few months back when you logged it then.</li>' +
     '<li>Your <b>Trophy wall</b> (from Progress, or My profile) lists your all-time bests: heaviest lift, best estimate for each main lift, most reps in a set, longest workout, biggest week, longest streak and busiest month. ' +
     'Each tile says when it happened; tap one to open that exercise, or the workouts inside that week or month.</li>' +
@@ -1116,6 +1177,8 @@ var HELP_TOPICS = [
     '<li>Install the watch app from the Sollevo download page.</li></ul>'],
   ['Backups and export',
     '<ul><li><b>Download backup (JSON)</b> saves everything. Restore it on any device. Make one before changing phone.</li>' +
+    '<li><b>Saved as you go.</b> Every set is stored on the phone the moment you log it, so closing the app or losing signal loses nothing. If you forget to tap Finish, the workout is finished for you after 3 hours without a new set: it ends a minute after your last set and goes into your history. Discard can be undone for a few seconds.</li>' +
+    '<li><b>Weight units</b> (top of Settings): kilograms or pounds. It changes what you see and type everywhere, the watch too, and the coach rounds to 2.5 lb (warm-ups to 5 lb, a 45 lb bar). Your workouts are always kept in kg, so you can switch back and forth without changing anything; the CSV stays in kg like other apps.</li>' +
     '<li><b>Download workouts (CSV)</b> gives a spreadsheet of your workouts that opens in any spreadsheet app.</li></ul>'],
   ['Settings explained',
     '<ul><li><b>Theme and colours:</b> pick a theme, or set your own colours for buttons, text, background and cards.</li>' +
@@ -1285,7 +1348,7 @@ function wDay(w) {
 function workoutRow(w) {
   var b = document.createElement('button'); b.className = 'wcard';
   b.innerHTML = '<div class="t"><b>' + esc(w.title) + '</b><small>' + esc(wDay(w)) + ' \u00b7 ' + w.total_sets + ' sets \u00b7 ' +
-    (w.total_volume_kg || 0).toLocaleString() + ' kg</small></div><span class="act' + (w.editable ? '' : ' ro') + '">' +
+    volT(w.total_volume_kg || 0) + '</small></div><span class="act' + (w.editable ? '' : ' ro') + '">' +
     (w.editable ? '\u270e Edit' : 'View') + '</span>';
   b.onclick = function () { buzz(); workoutEditor(w.id); };
   return b;
@@ -1411,12 +1474,12 @@ function workoutEditor(id, opts) {
               ' aria-label="Set tag: ' + tag + ' (tap to change)">' + cellTxt + '</button>';
             var timed = GymCore.isTimed(e.name);
             if (ro) return '<div class="wset">' + lab + '<span class="u" style="flex:1;color:var(--text)">' +
-              (timed ? (x.sec || 0) + ' s' : fmtW(x.w) + ' kg \u00d7 ' + x.r) + '</span></div>';
+              (timed ? (x.sec || 0) + ' s' : wT(x.w) + ' \u00d7 ' + x.r) + '</span></div>';
             if (timed) return '<div class="wset">' + stag +
               '<input class="txt num" type="number" inputmode="numeric" min="0" max="600" data-k="sec" data-e="' + i + '" data-s="' + j + '" value="' + (x.sec || '') + '"><span class="u">sec</span>' +
               '<button data-a="dset" data-e="' + i + '" data-s="' + j + '" aria-label="Remove set">\u2715</button></div>';
             return '<div class="wset">' + stag +
-              '<input class="txt num" type="number" inputmode="decimal" step="0.5" min="0" data-k="w" data-e="' + i + '" data-s="' + j + '" value="' + fmtW(x.w) + '"><span class="u">kg</span>' +
+              '<input class="txt num" type="number" inputmode="decimal" step="any" min="0" data-k="w" data-e="' + i + '" data-s="' + j + '" value="' + fmtW(x.w) + '"><span class="u">' + UL() + '</span>' +
               '<input class="txt num" type="number" inputmode="numeric" min="0" data-k="r" data-e="' + i + '" data-s="' + j + '" value="' + x.r + '"><span class="u">reps</span>' +
               '<button data-a="dset" data-e="' + i + '" data-s="' + j + '" aria-label="Remove set">\u2715</button></div>';
           }).join('') + (ro ? '' : '<button class="wadd" data-a="aset" data-e="' + i + '">' + (isCardioEx(e) ? '+ Add interval' : '+ Add set') + '</button>') + '</div>';
@@ -1431,6 +1494,7 @@ function workoutEditor(id, opts) {
       var x = ex[+t.getAttribute('data-e')].sets[+t.getAttribute('data-s')];
       if (k === 'mode') x.mode = t.value;
       else if (k === 'min') x.sec = Math.round((parseFloat(t.value) || 0) * 60);
+      else if (k === 'w') { var wv = inW(t.value, x.w); x.w = isFinite(wv) ? wv : 0; }   // typed in the shown unit
       else { x[k] = parseFloat(t.value) || 0; if (k === 'kcal') x.kcalSet = t.value !== ''; }
     };
     $('wBody').onchange = $('wBody').oninput;          // <select> on older WebKit only fires change
@@ -1665,7 +1729,7 @@ function renderHome() {
   $('hellosub').textContent = plan.routines.length + ' routines · built from your ' + (IS_PUBLIC ? 'lifts' : 'history');
   if (sug) {
     $('heroBox').innerHTML = '<div class="hero"><div class="tagrow"><span class="tag">Up next</span><button class="hedit" id="editSug">✎ Edit</button></div><h2>' + esc(sug.name) + '</h2>' +
-      '<p>' + sug.exercises.length + (sug.exercises.length === 1 ? ' exercise' : ' exercises') + (sug.last_date ? ' · last done ' + daysAgo(sug.last_date) : ' · not done yet') + (sug.last_volume ? ' · ' + sug.last_volume.toLocaleString() + ' kg moved' : '') + '</p>' +
+      '<p>' + sug.exercises.length + (sug.exercises.length === 1 ? ' exercise' : ' exercises') + (sug.last_date ? ' · last done ' + daysAgo(sug.last_date) : ' · not done yet') + (sug.last_volume ? ' · ' + volT(sug.last_volume) + ' moved' : '') + '</p>' +
       '<button class="go" id="goSug">Start ' + esc(sug.name) + '</button></div>';
     $('goSug').onclick = function () { buzz(15); start(sug.name); };
     $('editSug').onclick = function () { buzz(); editor(sug); };
@@ -1794,16 +1858,19 @@ function render() {
   stps[1].querySelector('.cap').textContent = timedEx ? 'sec' : 'reps';
   var tg = ex.target || [], total = Math.max(tg.length, ex.done.length + 1), html = '';
   var wu = ex.warmup || [], wd = ex.warm_done || [];
-  function val(x) { return x.sec ? x.sec + ' s' : (x.w ? fmtW(x.w) + ' kg × ' : '') + x.r; }
+  function val(x) { return x.sec ? x.sec + ' s' : (x.w ? wT(x.w) + ' × ' : '') + x.r; }
   function tval(x) { return timedEx ? ((x.sec || 30) + ' s') : val(x); }   // a stale rep target on a timed hold reads as seconds
   if (wu.length && !ex.done.length) {
     html += '<div class="wlab">WARM-UP · TAP WHEN DONE</div>';
     wu.forEach(function (w, k) {
       html += '<div class="set warm' + (wd.indexOf(k) >= 0 ? ' wd' : '') + '" data-w="' + k + '"><span class="n">W' + (k + 1) + '</span><span class="v num">' +
-        (w.w ? fmtW(w.w) + ' kg × ' : '') + w.r + '</span></div>';
+        (w.w ? wT(w.w) + ' × ' : '') + w.r + '</span></div>';
     });
     html += '<div class="wlab" style="margin-top:10px">WORKING SETS</div>';
   }
+  // × on the last planned set not done yet takes it back (op drop_set); never below one set
+  var dropAt = tg.length > 1 && tg.length > ex.done.length ? tg.length - 1 : -1;
+  var dropX = '<button class="x" data-drop="1" aria-label="Remove this set">×</button>';
   for (var i = 0; i < total; i++) {
     var d = ex.done[i], t2 = tg[i] || tg[tg.length - 1] || {w: 0, r: 0};
     if (d) {
@@ -1816,11 +1883,12 @@ function render() {
       if (d.pr && !shownPRs[key]) { shownPRs[key] = 1; if (d.t > now() - 10000) celebrate(ex.name, d); }
     } else if (i === ex.done.length) {
       html += '<div class="set cur" data-pct="1"' + (timedEx ? ' data-timed="1"' : '') + '><span class="n">' + (i + 1) + '</span><span class="v num">' + tval(t2) +
-        '<small>target</small></span><span class="pcth">%</span></div>';
+        '<small>target</small></span><span class="pcth">%</span>' + (i === dropAt ? dropX : '') + '</div>';
     } else if (i < tg.length) {
-      html += '<div class="set todo"><span class="n">' + (i + 1) + '</span><span class="v num">' + tval(t2) + '</span></div>';
+      html += '<div class="set todo"><span class="n">' + (i + 1) + '</span><span class="v num">' + tval(t2) + '</span>' + (i === dropAt ? dropX : '') + '</div>';
     }
   }
+  html += '<button class="wadd" data-addset="1">+ Add set</button>';
   if (ex.tip && ex.done.length < tg.length) html += '<div class="tip"><span class="ic">↗</span><span>' + esc(ex.tip) + '</span></div>';
   $('exSets').innerHTML = html;
   Array.prototype.forEach.call($('exSets').querySelectorAll('[data-rate]'), function (row) {
@@ -1831,10 +1899,15 @@ function render() {
   });
   var u = $('exSets').querySelector('[data-undo]');
   if (u) u.onclick = function () { buzz(); op({op: 'undo', ex: idx}); };
+  var dx = $('exSets').querySelector('[data-drop]');
+  if (dx) dx.onclick = function (ev) { ev.stopPropagation(); buzz(); op({op: 'drop_set', ex: idx}).catch(function () { toast('Offline — try again'); }); };
+  $('exSets').querySelector('[data-addset]').onclick = function () {
+    buzz(8); op({op: 'add_set', ex: idx}).catch(function () { toast('Offline — try again'); });
+  };
   var pc = $('exSets').querySelector('[data-pct]');   // target weight -> the % of max table (phase I)
   if (pc && timedEx) pc.removeAttribute('data-pct');
   if (pc && !timedEx) pc.onclick = function (ev) {
-    if (ev.target.closest('[data-undo]')) return;
+    if (ev.target.closest('[data-undo]') || ev.target.closest('[data-drop]')) return;
     buzz(8);
     if (!(window.Progress && Progress.weights)) return;
     Progress.weights(ex.name, {pick: function (w) { if (draft.ex === idx) { draft.w = w; showDraft(); } }});
@@ -1894,8 +1967,8 @@ function stepper(id, fn) {
   el.addEventListener('click', function () { if (!('ontouchstart' in window)) fn(); });
 }
 function curTimed() { return isTimedEx(curEx()); }
-stepper('wPlus', function () { var e = curEx(); draft.w = Math.round((draft.w + (e ? e.step : 0.5)) * 100) / 100; showDraft(); });
-stepper('wMinus', function () { var e = curEx(); draft.w = Math.max(0, Math.round((draft.w - (e ? e.step : 0.5)) * 100) / 100); showDraft(); });
+stepper('wPlus', function () { draft.w = stepW(draft.w, 1); showDraft(); });
+stepper('wMinus', function () { draft.w = stepW(draft.w, -1); showDraft(); });
 stepper('rPlus', function () { var d = curTimed() ? 5 : 1; draft.r = Math.min(curTimed() ? 600 : 100, draft.r + d); showDraft(); });
 stepper('rMinus', function () { var d = curTimed() ? 5 : 1; draft.r = Math.max(curTimed() ? 5 : 0, draft.r - d); showDraft(); });
 
@@ -1905,7 +1978,7 @@ function typeIn(id, isW) {
   el.addEventListener('click', function () {
     if (el.querySelector('input')) return;
     var cur = isW ? draft.w : draft.r, inp = document.createElement('input');
-    inp.type = 'number'; inp.min = '0'; inp.step = isW ? '0.5' : '1';
+    inp.type = 'number'; inp.min = '0'; inp.step = isW ? 'any' : '1';
     inp.inputMode = isW ? 'decimal' : 'numeric'; inp.value = isW ? fmtW(cur) : cur;
     el.textContent = ''; el.style.fontSize = '24px'; el.appendChild(inp); inp.focus(); inp.select();
     var done = false;
@@ -1913,7 +1986,7 @@ function typeIn(id, isW) {
       if (done) return; done = true;
       var v = parseFloat(String(inp.value).replace(',', '.'));
       if (keep && isFinite(v) && v >= 0) {
-        if (isW) draft.w = Math.round(Math.min(v, 1000) * 100) / 100;
+        if (isW) draft.w = inW(v, cur);
         else draft.r = Math.min(curTimed() ? 600 : 100, Math.round(v));
       }
       el.textContent = ''; showDraft();
@@ -1957,15 +2030,29 @@ $('addEx').onclick = function () {
   fill(''); $('exSearch').oninput = function () { fill(this.value); };
 };
 $('finishBtn').onclick = function () {
-  openSheet('<h2 style="margin:0 0 6px;font-size:24px">Finish workout?</h2><p class="sub">It will be saved to your gym history and the dashboard rebuilt.</p>' +
+  openSheet('<h2 style="margin:0 0 6px;font-size:24px">Finish workout?</h2><p class="sub">Your sets are already saved as you go. Finishing adds the workout to your history' +
+    (IS_PUBLIC ? '' : ' and rebuilds the dashboard') + '; if you forget, it is finished for you after 3 hours without a new set.</p>' +
     '<button class="log" id="fYes">Finish & save</button><button class="danger" id="fNo">Keep going</button>');
   $('fYes').onclick = function () { buzz([20, 60, 20]); closeSheet(); op({op: 'finish'}); };
   $('fNo').onclick = closeSheet;
 };
 $('discardBtn').onclick = function () {
-  openSheet('<h2 style="margin:0 0 6px;font-size:24px">Discard this workout?</h2><p class="sub">Nothing will be saved.</p>' +
+  var undo = IS_PUBLIC && Store && Store.reopenLive;
+  openSheet('<h2 style="margin:0 0 6px;font-size:24px">Discard this workout?</h2><p class="sub">It won\u2019t go into your history.' +
+    (undo ? ' You can undo this for a few seconds.' : '') + '</p>' +
     '<button class="log" id="dYes" style="background:#ff5a6e;color:#fff;box-shadow:none">Discard</button><button class="danger" id="dNo">Cancel</button>');
-  $('dYes').onclick = function () { closeSheet(); op({op: 'discard'}); };
+  $('dYes').onclick = function () {
+    var copy = live && !live.finished ? JSON.parse(JSON.stringify(live)) : null;   // kept in memory for Undo
+    closeSheet();
+    op({op: 'discard'}).then(function () {
+      if (!undo || !copy) return;
+      toastAction('Workout discarded', 'Undo', function () {
+        Store.reopenLive(copy).then(function (r) {
+          if (r && r.ok) { apply(r.state); toastOk('Workout back'); } else toast('Another workout has started');
+        });
+      });
+    });
+  };
   $('dNo').onclick = closeSheet;
 };
 
@@ -1975,10 +2062,17 @@ function showRest() {
   var R = $('rest');
   if (!R.classList.contains('on')) { R.classList.add('on'); }
   var ex = curEx(), t = nextTarget(ex);
-  $('restNext').innerHTML = 'Next up<b>' + esc(ex.name) + ' · ' + (t.w ? fmtW(t.w) + ' kg × ' : '') + t.r + '</b>';
+  $('restNext').innerHTML = 'Next up<b>' + esc(ex.name) + ' · ' + (t.w ? wT(t.w) + ' × ' : '') + t.r + '</b>';
   $('restOf').textContent = 'of ' + mmss(live.rest_total || 0);
   var L = lastLogged(), rk = L ? L.ei + ':' + L.di + ':' + L.d.rpe + ':' + live.current + ':' + curEx().done.length : '';
   if (rk !== restRateKey) { restRateKey = rk; $('restRate').innerHTML = L ? rateBlock(L, true) : ''; wireRate($('restRate'), L, true); }
+  // that was the last planned set of an exercise: one tap adds another (op add_set) and brings it back up next
+  var more = $('restMore'), fin = L && L.di === L.ex.done.length - 1 && L.ex.done.length >= (L.ex.target || []).length;
+  more.style.display = fin ? '' : 'none';
+  if (fin) {
+    more.textContent = '+1 set · ' + L.ex.name.replace(/ \(.*\)$/, '');
+    more.onclick = function () { buzz(8); op({op: 'add_set', ex: L.ei}).catch(function () { toast('Offline — try again'); }); };
+  }
   if (!restRaf) tickRest();
 }
 /* ---------- coach: rate how hard a set felt (RPE 1-10); phone only, the result syncs to the watch */
@@ -1998,7 +2092,7 @@ var EFFORT = ['', 'Easy', 'Moderate', 'Hard', 'Very hard', 'Max'];
 function effortOf(rpe) { return rpe == null || rpe === '' ? null : Math.max(1, Math.min(5, Math.round(Number(rpe)) - 5)); }
 function rateBlock(L, onRest) {
   var v = L.d.rpe, e = effortOf(v), timed = isTimedEx(L.ex), h = '<div class="q">How hard was <b>' +
-    (timed ? (L.d.sec || 0) + ' s' : (L.d.w ? fmtW(L.d.w) + ' kg × ' : '') + L.d.r) + '</b>' +
+    (timed ? (L.d.sec || 0) + ' s' : (L.d.w ? wT(L.d.w) + ' × ' : '') + L.d.r) + '</b>' +
     (onRest ? '' : ' (' + esc(L.ex.name) + ')') + '?</div><div class="row r5">';
   for (var n = 1; n <= 5; n++) h += '<button class="num' + (e === n ? ' on' : '') + '" data-v="' + n + '" aria-label="' + n + ' ' + EFFORT[n] + '"><b>' + n + '</b><small>' + EFFORT[n] + '</small></button>';
   h += '</div>';
@@ -2028,7 +2122,7 @@ function wireRate(box, L, onRest) {
       var tip = GymCore.coachTip(L.ex, L.di, L.d.rpe, coachCtx()); if (!tip) return;
       buzz(); draft.ex = L.ei; draft.n = L.ex.done.length; draft.w = tip.w; draft.r = tip.r; showDraft();
       tipApplied = L.ei + ':' + L.di + ':' + tip.w + ':' + tip.r; box.innerHTML = rateBlock(L, onRest);
-      if ($('rest').classList.contains('on')) $('restNext').innerHTML = 'Next up<b>' + esc(L.ex.name) + ' · ' + (tip.w ? fmtW(tip.w) + ' kg × ' : '') + tip.r + '</b>';
+      if ($('rest').classList.contains('on')) $('restNext').innerHTML = 'Next up<b>' + esc(L.ex.name) + ' · ' + (tip.w ? wT(tip.w) + ' × ' : '') + tip.r + '</b>';
     }
   };
 }
@@ -2039,20 +2133,27 @@ function rateSheet(ei, di) {
   var timed = isTimedEx(e), w = L.d.w, r = timed ? (L.d.sec || 0) : L.d.r, step = e.step || 0.5;
   openSheet('<h2 style="margin:0 0 4px;font-size:22px">Set ' + (di + 1) + ' \u00b7 ' + esc(e.name) + '</h2>' +
     '<div class="setedit">' +
-    (timed ? '' : '<div class="stp"><div class="cap">kg</div><div class="row"><button data-k="w" data-d="-1">\u2212</button><input class="txt num" id="seW" type="number" inputmode="decimal" step="0.5" min="0" value="' + fmtW(w) + '"><button data-k="w" data-d="1">+</button></div></div>') +
+    (timed ? '' : '<div class="stp"><div class="cap">' + UL() + '</div><div class="row"><button data-k="w" data-d="-1">\u2212</button><input class="txt num" id="seW" type="number" inputmode="decimal" step="any" min="0" value="' + fmtW(w) + '"><button data-k="w" data-d="1">+</button></div></div>') +
     '<div class="stp"><div class="cap">' + (timed ? 'sec' : 'reps') + '</div><div class="row"><button data-k="r" data-d="-1">\u2212</button><input class="txt num" id="seR" type="number" inputmode="numeric" min="0" value="' + r + '"><button data-k="r" data-d="1">+</button></div></div>' +
     '</div><button class="log" id="seSave" style="display:none">Save change</button>' +
-    '<div class="rpe" id="sheetRate" style="width:100%;margin:12px 0 4px"></div>');
+    '<div class="rpe" id="sheetRate" style="width:100%;margin:12px 0 4px"></div>' +
+    '<button class="danger" id="seDel">Remove set</button>');
+  $('seDel').onclick = function () {               // two taps: the first asks, the second removes (op del_set)
+    var b = $('seDel');
+    if (!b.classList.contains('sure')) { buzz(8); b.classList.add('sure'); b.textContent = 'Tap again to remove set ' + (di + 1); return; }
+    buzz([10, 40, 10]); closeSheet();
+    op({op: 'del_set', ex: ei, i: di}).then(function () { toastOk('Set removed'); }).catch(function () { toast('Could not remove'); });
+  };
   function read() {
-    var nw = timed ? 0 : parseFloat(String($('seW').value).replace(',', '.')), nr = parseInt($('seR').value, 10);
-    return {w: !timed && isFinite(nw) && nw >= 0 ? Math.round(Math.min(nw, 1000) * 100) / 100 : w,
+    var nw = timed ? 0 : inW($('seW').value, w), nr = parseInt($('seR').value, 10);
+    return {w: !timed && isFinite(nw) && nw >= 0 ? nw : w,
       r: isFinite(nr) && nr >= 0 ? Math.min(nr, timed ? 600 : 100) : r};
   }
   function dirty() { var v = read(); $('seSave').style.display = v.w !== w || v.r !== r ? '' : 'none'; }
   $('sheetBody').querySelector('.setedit').onclick = function (ev) {
     var b = ev.target.closest('button[data-k]'); if (!b) return;
     var k = b.getAttribute('data-k'), d = +b.getAttribute('data-d'), v = read();
-    if (k === 'w') $('seW').value = fmtW(Math.max(0, Math.round((v.w + d * step) * 100) / 100));
+    if (k === 'w') $('seW').value = fmtW(stepW(v.w, d));
     else $('seR').value = Math.max(timed ? 5 : 0, v.r + (timed ? d * 5 : d));
     buzz(6); dirty();
   };
@@ -2060,7 +2161,7 @@ function rateSheet(ei, di) {
   $('seR').oninput = dirty;
   $('seSave').onclick = function () {
     var v = read();
-    if (!(v.r > 0)) { toast(timed ? 'Seconds must be at least 1 (use \u21ba to remove a set)' : 'Reps must be at least 1 (use \u21ba to remove a set)'); return; }
+    if (!(v.r > 0)) { toast(timed ? 'Seconds must be at least 1 (Remove set below takes it out)' : 'Reps must be at least 1 (Remove set below takes it out)'); return; }
     buzz([10, 40, 10]);
     op(timed ? {op: 'edit', ex: ei, i: di, w: 0, r: 0, sec: v.r}
              : {op: 'edit', ex: ei, i: di, w: v.w, r: v.r}).then(function () { toastOk('Set updated'); }).catch(function () { toast('Could not save'); });
@@ -2110,7 +2211,7 @@ function restNextText() {
   var ex = curEx();
   if (!ex) return '';
   var t = nextTarget(ex);
-  return ex.name + ' · ' + (t.w ? fmtW(t.w) + ' kg × ' : '') + t.r;
+  return ex.name + ' · ' + (t.w ? wT(t.w) + ' × ' : '') + t.r;
 }
 function syncRestAlarm() {
   if (!window.RestAlarm) return;
@@ -2129,7 +2230,7 @@ document.addEventListener('visibilitychange', function () {
 setInterval(function () {
   if (!live || live.finished) return;
   var v = 0; live.exercises.forEach(function (e) { e.done.forEach(function (d) { v += d.w * d.r; }); });
-  $('wClock').textContent = mmss((now() - live.started) / 1000) + ' · ' + Math.round(v).toLocaleString() + ' kg';
+  $('wClock').textContent = mmss((now() - live.started) / 1000) + ' · ' + volT(v);
 }, 1000);
 
 /* ---------- PR celebration */
@@ -2165,7 +2266,7 @@ function renderSummary() {
   $('sSub').textContent = IS_PUBLIC ? 'Saved on this phone · download a backup below' : 'Saved to your history · dashboard updating';
   var dv = s.last_volume ? Math.round(100 * (s.volume - s.last_volume) / s.last_volume) : null;
   var stats = [
-    ['Time', s.minutes, ' min'], ['Volume', s.volume, ' kg', dv === null ? '' : (dv >= 0 ? '▲ ' : '▼ ') + Math.abs(dv) + '% vs last', dv !== null && dv < 0],
+    ['Time', s.minutes, ' min'], ['Volume', GymCore.volUnit(s.volume), ' ' + UL(), dv === null ? '' : (dv >= 0 ? '▲ ' : '▼ ') + Math.abs(dv) + '% vs last', dv !== null && dv < 0],
     ['Sets', s.sets, ''], ['PRs', (s.prs || []).length, '']];
   if (s.cardio) stats.push(['Cardio', s.cardio.minutes, ' min'], ['Burned', s.cardio.kcal, ' kcal']);
   if (s.hr_avg) stats.push(['Avg HR', s.hr_avg, ' bpm'], ['Max HR', s.hr_max, ' bpm']);
@@ -2176,7 +2277,7 @@ function renderSummary() {
   }).join('');
   $('sPrs').innerHTML = (s.prs || []).map(function (p, i) {
     return '<div class="trophy" style="animation-delay:' + (800 + i * 120) + 'ms"><span class="e">🏆</span><div><b>' + esc(p.ex) + '</b><small class="num">' +
-      fmtW(p.w) + ' kg × ' + p.r + ' · ' + (p.kind === 'weight' ? 'heaviest ever' : p.kind === 'reps' ? 'Rep PR' : 'best estimated 1RM') + '</small></div></div>';
+      wT(p.w) + ' × ' + p.r + ' · ' + (p.kind === 'weight' ? 'heaviest ever' : p.kind === 'reps' ? 'Rep PR' : 'best estimated 1RM') + '</small></div></div>';
   }).join('');
   if (window.Evaluate) Evaluate.mount($('workoutEval'), live);          // phase W: the calm read of this session
   if (window.NextPlan) NextPlan.mount($('nextPlan'), live.exercises);   // phase N: the coach's plan for next time
@@ -2259,10 +2360,10 @@ function renderBody() {
       var x = P[m];
       if (!x) return '<b>' + esc(mname(m)) + '</b> <small>· no benchmark lift logged</small>' + injBtn(m);
       return '<b>' + esc(mname(m)) + ': ' + x.level + '</b> <small>· ' + esc(x.lift) + ' ' + fmtW(x.w) + '×' + x.r + ' (e1RM ' + fmtW(x.e1rm) + (perDb(x.lift) ? ', per dumbbell' : '') + ')' +
-        (x.next_level ? ' · ' + x.next_level + ' at +' + fmtW(x.kg_to_next) + ' kg' + (perDb(x.lift) ? ' per dumbbell' : '') : ' · top tier') + (x.approx ? ' · approx standard' : '') + '</small>' + injBtn(m);
+        (x.next_level ? ' · ' + x.next_level + ' at +' + wT(x.kg_to_next) + (perDb(x.lift) ? ' per dumbbell' : '') : ' · top tier') + (x.approx ? ' · approx standard' : '') + '</small>' + injBtn(m);
     });
     $('bodyLegend').innerHTML = legend([[TIER_COL[0], 'Beginner'], [TIER_COL[1], 'Novice'], [TIER_COL[2], 'Intermediate'], [TIER_COL[3], 'Advanced'], [TIER_COL[4], 'Elite']]);
-    $('bodyInfo').innerHTML = '<small>Best lift per muscle vs strength standards for ' + (prog ? prog.bodyweight : '–') + ' kg · tap a muscle</small>';
+    $('bodyInfo').innerHTML = '<small>Best lift per muscle vs strength standards for ' + (prog ? wT(prog.bodyweight) : '–') + ' · tap a muscle</small>';
     injDraw();
     return;
   }
@@ -2458,6 +2559,14 @@ function swapSheet(idx, name) {
 $('tHist').onclick = function () { buzz(); historySheet(curEx().name); };
 $('tSwap').onclick = function () { buzz(); swapSheet(live.current, curEx().name); };
 $('tNote').onclick = function () { buzz(); noteSheet(curEx().name, curEx().note); };
+/* A toast with one action (Undo). It stays a little longer than a plain one; the button is a real 44 px target. */
+function toastAction(msg, label, fn) {
+  var t = $('toast');
+  t.innerHTML = esc(msg) + ' <button type="button" class="tact">' + esc(label) + '</button>';
+  t.classList.add('on'); clearTimeout(toast.h);
+  t.querySelector('.tact').onclick = function () { buzz(); t.classList.remove('on'); fn(); };
+  toast.h = setTimeout(function () { t.classList.remove('on'); }, 7000);
+}
 function toastOk(m) { var t = $('toast'); t.style.background = ACCENT; toast(m); setTimeout(function () { t.style.background = ''; }, 3200); }
 
 /* ---------- routine editor */
@@ -2628,7 +2737,7 @@ function renderLifter(score, lv, label) {
   if (label) { $('lvNext').innerHTML = label; return; }
   var nextTierLv = (ti + 1) * 10 + 1, w = prog.weakest && prog.muscles[prog.weakest];
   $('lvNext').innerHTML = (ti < 4 ? 'Next tier <b>' + prog.levels[ti + 1] + '</b> at Lv ' + nextTierLv : 'Max tier reached') +
-    (w ? '<br>Weakest link: <b>' + esc(mname(prog.weakest)) + '</b> · +' + fmtW(w.kg_to_next) + ' kg ' + (perDb(w.lift) ? 'per dumbbell, ' : '') + esc(w.lift.replace(/ \(.*\)/, '')) + ' → ' + esc(w.next_level || '') : '');
+    (w ? '<br>Weakest link: <b>' + esc(mname(prog.weakest)) + '</b> · +' + wT(w.kg_to_next) + ' ' + (perDb(w.lift) ? 'per dumbbell, ' : '') + esc(w.lift.replace(/ \(.*\)/, '')) + ' → ' + esc(w.next_level || '') : '');
 }
 $('lifterFig').onclick = function () {
   buzz([20, 60, 20]); var f = $('lifterFig'); f.classList.remove('flex'); void f.offsetWidth; f.classList.add('flex');
@@ -2731,13 +2840,13 @@ function customExerciseSheet(name, done) {
       '<option value="machine">Machine</option><option value="cable">Cable</option><option value="bodyweight">Bodyweight</option></select>' +
     '<select class="txt" id="cxPrimary"><option value="">Main muscle…</option>' + opts + '</select>' +
     '<input class="txt" id="cxSecond" placeholder="Secondary muscles (comma separated)" autocomplete="off">' +
-    '<div class="tools"><input class="txt num" id="cxW" type="number" min="0" step="0.5" placeholder="Reference max kg (optional)" style="margin:0">' +
+    '<div class="tools"><input class="txt num" id="cxW" type="number" min="0" step="0.5" placeholder="Reference max ' + UL() + ' (optional)" style="margin:0">' +
       '<input class="txt num" id="cxR" type="number" min="1" max="50" value="5" style="margin:0"></div>' +
     '<button class="log" id="cxSave">Save exercise</button>');
   $('cxSave').onclick = function () {
     var nm = $('cxName').value.trim();
     if (!nm) { toast('Give the exercise a name'); return; }
-    var w = parseFloat($('cxW').value) || 0, r = parseInt($('cxR').value, 10) || 5;
+    var w = inW($('cxW').value) || 0, r = parseInt($('cxR').value, 10) || 5;
     var sec = $('cxSecond').value.split(',').map(function (s) { return s.trim().toLowerCase().replace(/\s+/g, '_'); })
       .filter(function (s) { return s && GymCore.MUSCLES[s]; });
     var payload = {name: nm, equipment: $('cxEquip').value, primary: $('cxPrimary').value ? [$('cxPrimary').value] : [],
@@ -2752,17 +2861,18 @@ function onboardSheet() {
     'Bent Over Row (Barbell)', 'Lat Pulldown - Close Grip (Cable)', 'Leg Press Horizontal (Machine)'];
   var rows = lifts.map(function (n) {
     return '<div class="erow"><b>' + esc(n.replace(/ \(.*\)/, '')) + '</b>' +
-      '<input class="txt num cxw" data-ex="' + esc(n) + '" type="number" min="0" step="0.5" placeholder="kg" style="width:86px;margin:0">' +
+      '<input class="txt num cxw" data-ex="' + esc(n) + '" type="number" min="0" step="any" placeholder="' + UL() + '" style="width:86px;margin:0">' +
       '<input class="txt num cxr" data-ex="' + esc(n) + '" type="number" min="1" value="5" style="width:56px;margin:0 0 0 4px"></div>';
   }).join('');
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">Set your starting level</h2>' +
-    '<p class="sub" style="margin-bottom:10px">Enter a recent working set (kg × reps) for each lift you know. Leave the rest blank. ' +
+    '<p class="sub" style="margin-bottom:10px">Enter a recent working set (' + UL() + ' × reps) for each lift you know. Leave the rest blank. ' +
     'This sets your character level — no fake workout history is created. Levels are rough estimates, not a test.</p>' +
+    choiceRow('units', 'Weight units', UNITS, GymCore.unit()) +
     (IS_PUBLIC ? choiceRow('sex', 'How should we calibrate estimates?', SEXES, null) +
       choiceRow('goal', 'What are you training for?', GOALS, 'general') : '') +
     toneRow() +
     '<div class="label" style="margin:2px 0 4px">About you (all optional, stays on this phone)</div>' +
-    '<input class="txt num" id="onBw" type="number" min="30" max="250" step="0.1" placeholder="Bodyweight kg (optional)" value="">' +
+    '<input class="txt num" id="onBw" type="number" min="30" max="250" step="0.1" placeholder="Bodyweight ' + UL() + ' (optional)" value="">' +
     (IS_PUBLIC ? '<input class="txt num" id="onHt" type="number" min="100" max="250" step="1" placeholder="Height cm (optional)" value="">' +
       favSelect('onFav', null) : '') +
     rows + '<button class="log" id="onSave">Create my routines</button>' +
@@ -2772,13 +2882,24 @@ function onboardSheet() {
   wireToneRow();
   var sexBox = {value: null}, goalBox = {value: 'general'};
   wireChoiceRow('sex', sexBox); wireChoiceRow('goal', goalBox);
+  function unitText() {                            // the sheet's own "kg"/"lb" follow the choice
+    Array.prototype.forEach.call($('sheetBody').querySelectorAll('.cxw'), function (inp) { inp.placeholder = UL(); });
+    $('onBw').placeholder = 'Bodyweight ' + UL() + ' (optional)';
+    var p = $('sheetBody').querySelector('p.sub'); if (p) p.innerHTML = p.innerHTML.replace(/\((kg|lb) ×/, '(' + UL() + ' ×');
+  }
+  wireChoiceRow('units', {value: GymCore.unit()}, function (id) { setUnits(id).then(unitText); });
+  // First run with nothing chosen yet: US English starts in pounds, everyone else in kilograms
+  Store.get('units').then(function (u) {
+    if (u || !/^en-US$/i.test(navigator.language || '')) return;
+    markChoice('units', 'lb'); setUnits('lb').then(unitText);
+  }, function () {});
   $('onSave').onclick = function () {
     var maxes = {};
     Array.prototype.forEach.call($('sheetBody').querySelectorAll('.cxw'), function (inp) {
-      var w = parseFloat(inp.value), name = inp.getAttribute('data-ex');
+      var w = inW(inp.value), name = inp.getAttribute('data-ex');
       if (w > 0) maxes[name] = {w: w, r: parseInt(inp.parentNode.querySelector('.cxr').value, 10) || 5};
     });
-    Store.onboard({bodyweight: parseFloat($('onBw').value) || 0, height: $('onHt') ? parseFloat($('onHt').value) || 0 : 0, favLift: $('onFav') ? $('onFav').value : '', maxes: maxes, sex: sexBox.value, goal: goalBox.value}).then(function () {
+    Store.onboard({bodyweight: inW($('onBw').value) || 0, height: $('onHt') ? parseFloat($('onHt').value) || 0 : 0, favLift: $('onFav') ? $('onFav').value : '', maxes: maxes, sex: sexBox.value, goal: goalBox.value}).then(function () {
       closeSheet(); toastOk('Ready — edit or add routines anytime'); loadPlan(); loadProgress();
     }).catch(function () { toast('Could not save setup'); });
   };
@@ -2905,18 +3026,32 @@ function applyStoredHomeCards() {
     }).catch(function () {});
   });
 }
+var UNITS = [{id: 'kg', name: 'Kilograms (kg)'}, {id: 'lb', name: 'Pounds (lb)'}];
+/* Settings → Weight units. Only what is shown and typed changes: workouts, backups, the CSV and friends' data
+ * stay in kg, so switching back and forth never rewrites anything. The coach re-plans in the new unit. */
+function setUnits(u) {
+  GymCore.setUnit(u); unitLabels();
+  return Store.set('units', GymCore.unit()).catch(function () {}).then(function () {
+    if (window.Progress && Progress.invalidate) Progress.invalidate();
+    loadPlan(); loadProgress();
+    if (live && !live.finished && typeof showDraft === 'function') showDraft();
+    if (window.render) render();
+    if (window.GymWatch && GymWatch.poke) GymWatch.poke();   // the watch re-reads the plan, which carries the unit
+  });
+}
 function settingsSheet() {
   var ABOUT = IS_PUBLIC || !!(Store && Store.remote);   // owner (server-linked) mode keeps these on the phone too, for the friends profile
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">Settings & backup</h2>' +
     '<p class="sub" style="margin-bottom:12px">' + (IS_PUBLIC ? 'All data stays on this phone. Back up before changing device.' : 'Your data lives on your private server. Download a copy anytime.') + '</p>' +
     '<button class="finish" id="setHelp" style="margin:0 0 10px">\u2753 How to use the app</button>' +
+    choiceRow('units', 'Weight units', UNITS, GymCore.unit()) +
     toneRow() + clothesBlock() + bgRow() + charRow() + themeRow() + colorRow() +
     choiceRow('weekcard', 'This week card on Home', SHOW_HIDE, null) +
     choiceRow('focuscard', 'Focus card on Home', SHOW_HIDE, null) +
     (IS_PUBLIC ? choiceRow('sex', 'How should we calibrate estimates?', SEXES, null) +
     choiceRow('goal', 'What are you training for?', GOALS, null) : '') +
     (ABOUT ? '<div class="label" style="margin:10px 0 4px">About you (optional, stays on this phone)</div>' +
-    '<input class="txt num" id="setBw" type="number" inputmode="decimal" min="25" max="300" step="0.1" placeholder="Weight kg (optional)">' +
+    '<input class="txt num" id="setBw" type="number" inputmode="decimal" min="25" max="300" step="0.1" placeholder="Weight ' + UL() + ' (optional)">' +
     '<input class="txt num" id="setHt" type="number" min="100" max="250" step="1" placeholder="Height cm (optional)">' +
     favSelect('setFav', null) +
     '<div class="sub" style="margin:2px 0 4px;font-size:12.5px">Show on my friends profile (off by default; only friends you added can see it):</div>' +
@@ -2933,6 +3068,13 @@ function settingsSheet() {
     (IS_PUBLIC ? '<p class="sub" id="setAbout" style="margin:10px 0 0;font-size:13px"><a href="https://teo2301.github.io/gym-companion/download.html" target="_blank" rel="noopener" style="color:var(--accent-text)">About, what\u2019s new &amp; download</a>' +
       ' \u00b7 <a href="https://teo2301.github.io/gym-companion/privacy.html" target="_blank" rel="noopener" style="color:var(--accent-text)">Privacy</a></p>' : ''));
   wireToneRow(); wireClothes(); wireBgRow(); wireCharRow(); wireThemeRow(); wireColorRow(); wireCycleRow();
+  wireChoiceRow('units', {value: GymCore.unit()}, function (id) {
+    setUnits(id).then(function () {
+      Store.get('bodyweight').then(function (v) { if (v > 0 && $('setBw')) $('setBw').value = Math.round(GymCore.toUnit(v) * 10) / 10; });
+      if ($('setBw')) $('setBw').placeholder = 'Weight ' + UL() + ' (optional)';
+      toastOk(id === 'lb' ? 'Weights now in pounds' : 'Weights now in kilograms');
+    });
+  });
   ['weekcard', 'focuscard'].forEach(function (kind) {
     var box = {value: null};
     Store.get(kind).then(function (v) { markChoice(kind, v === 'hide' ? 'hide' : 'show'); });
@@ -2965,12 +3107,12 @@ function settingsSheet() {
     Array.prototype.forEach.call($('shareBodyRow').querySelectorAll('button'), function (b) { sb[b.getAttribute('data-sb')] = b.classList.contains('on'); });
     Store.set('shareBody', sb).then(function () { if (window.Social && Social.joined && Social.joined()) Social.sync(true); });
   };
-  Store.get('bodyweight').then(function (v) { if (v > 0) $('setBw').value = v; });
+  Store.get('bodyweight').then(function (v) { if (v > 0) $('setBw').value = Math.round(GymCore.toUnit(v) * 10) / 10; });
   Store.get('height').then(function (v) { if (v) $('setHt').value = v; });
   Store.get('favLift').then(function (v) { if (v) $('setFav').value = v; });
   $('setBw').onchange = function () {
-    var v = Math.round(parseFloat($('setBw').value) * 10) / 10;
-    if (!(v >= 25 && v <= 300)) { toast('Enter a weight between 25 and 300 kg'); return; }
+    var v = Math.round(inW($('setBw').value) * 10) / 10;     // typed in the shown unit, kept in kg
+    if (!(v >= 25 && v <= 300)) { toast('Enter a weight between ' + wT(25) + ' and ' + wT(300)); return; }
     // on-phone app: a weigh-in (also drives the levels); server-linked app: kept on the phone for the friends profile
     (Store.canLogBodyweight && Store.logBodyweight ? Store.logBodyweight(v) : Store.set('bodyweight', v)).then(function () {
       toastOk('Weight saved');
@@ -3031,6 +3173,9 @@ function settingsSheet() {
 tickClock();
 GymStore.create({}).then(function (s) {
   Store = s; IS_PUBLIC = Store.mode === 'public'; window.Store = Store; window.IS_PUBLIC = IS_PUBLIC;
+  // the weight unit comes first: the plan, the coach lines and every screen read it
+  return Store.get('units').catch(function () { return null; }).then(function (u) { GymCore.setUnit(u); unitLabels(); return s; });
+}).then(function (s) {
   if (window.GymWatch) GymWatch.attach(Store);   // Android app only: keeps the paired watch in step
   if (window.Backup) Backup.init(Store);
   updateHello();

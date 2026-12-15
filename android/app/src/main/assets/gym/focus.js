@@ -280,7 +280,7 @@ function render(el, result, opts) {
     row('🌿', main, x.setsPerWeek + ' sets a week for the last 3 weeks');
   });
   result.stalled.forEach(function (x) {
-    row('⏸️', x.exercise + ' has held around ' + x.weight + ' kg',
+    row('⏸️', x.exercise + ' has held around ' + (global.GymCore && global.GymCore.wTxt ? global.GymCore.wTxt(x.weight) : x.weight + ' kg'),
       opts.readOnly || result.readOnly ? 'Steady progress, just taking a moment.' : 'Try one more rep at the same weight before going heavier.');
   });
   result.ratios.forEach(function (x) {

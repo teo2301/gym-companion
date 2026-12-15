@@ -47,8 +47,10 @@ import kotlin.math.roundToInt
  *   Summary   -> time, volume, sets, PRs, heart rate
  * Everything mirrors the phone page (/gym/) live through the server; works offline too.
  */
+private const val LB = 0.45359237   // kg per pound
+
 class MainActivity : ComponentActivity() {
-    private enum class Screen { HOME, EVOLUTION, EXERCISE, RATE, REST, LIST, CONFIRM, SUMMARY }
+    private enum class Screen { HOME, EVOLUTION, EXERCISE, RATE, REST, LIST, CONFIRM, SUMMARY, EDIT }
 
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var root: FrameLayout
@@ -102,7 +104,31 @@ class MainActivity : ComponentActivity() {
         shownKey = ""; render()
     }
 
-    override fun onPause() { super.onPause(); Store.unlisten(onStore); Store.stopLoop() }
+    override fun onPause() { super.onPause(); Store.unlisten(onStore); Store.stopLoop(); ui.removeCallbacks(clockTick) }
+
+    // ---- workout clock: time since the workout started, at the top of the set / rest / edit screens
+    private var clockView: TextView? = null
+    private fun elapsed(): String {
+        val st = session()?.optLong("started") ?: return ""
+        val sec = maxOf(0L, (Store.now() - st) / 1000)
+        val h = sec / 3600; val m = (sec / 60) % 60; val ss = sec % 60
+        if (ambient) return if (h > 0) "%d h %02d".format(h, m) else "$m min"     // the dimmed screen updates once a minute
+        return if (h > 0) "%d:%02d:%02d".format(h, m, ss) else "%d:%02d".format(m, ss)
+    }
+    private fun addClock(cy: Float) {
+        val v = tv(elapsed(), 10f, C.DIM, true).apply { contentDescription = "Workout time" }
+        clockView = v
+        place(v, .5f, cy, .4f)
+        ui.removeCallbacks(clockTick); if (!ambient) ui.postDelayed(clockTick, 1000 - Store.now() % 1000)
+    }
+    private val clockTick: Runnable = object : Runnable {
+        override fun run() {
+            val v = clockView ?: return
+            if (ambient || !v.isAttachedToWindow) return
+            v.text = elapsed()
+            ui.postDelayed(this, 1000 - Store.now() % 1000)
+        }
+    }
 
     // =================================================================== rendering
     private fun session() = Store.session
@@ -120,6 +146,7 @@ class MainActivity : ComponentActivity() {
             s == null -> Screen.HOME
             s.optBoolean("finished") -> Screen.SUMMARY
             screen == Screen.LIST || screen == Screen.CONFIRM -> screen
+            screen == Screen.EDIT && editSet() != null -> Screen.EDIT
             rateFor != null && !ambient && rateTarget() != null -> Screen.RATE
             restLeft() > 0 -> Screen.REST
             else -> Screen.EXERCISE
@@ -141,6 +168,7 @@ class MainActivity : ComponentActivity() {
             Screen.LIST -> buildList()
             Screen.CONFIRM -> buildConfirm()
             Screen.SUMMARY -> buildSummary()
+            Screen.EDIT -> buildEdit()
         }
         if (changedScreen && !ambient) enter(content)
         checkPr()
@@ -200,12 +228,21 @@ class MainActivity : ComponentActivity() {
             val col = when (Store.sync) { Store.Sync.OK -> C.OK; Store.Sync.PENDING -> C.PR; Store.Sync.OFFLINE -> C.HR; else -> C.DIM2 }
             val d = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(col) } }
             val s = (W * 0.022f).toInt()
+            val clock = clockView?.takeIf { it.parent === content }
+            if (clock != null) {
+                // the workout clock owns the top centre: the dot sits just left of it, on the same line
+                val tw = clock.paint.measureText(clock.text.toString())
+                val top = (clock.layoutParams as FrameLayout.LayoutParams).topMargin + (clock.lineHeight - s) / 2
+                content.addView(d, FrameLayout.LayoutParams(s, s).apply { leftMargin = (W / 2 - tw / 2 - s * 1.8f).toInt(); topMargin = top })
+                return
+            }
             content.addView(d, FrameLayout.LayoutParams(s, s).apply { leftMargin = W / 2 - s / 2; topMargin = (W * 0.045f).toInt() })
             return
         }
         // Something is queued: say how much and why, and let a tap push it again.
         val why = if (Store.phoneReachable()) "phone app closed" else "no phone"
         val chip = pill("$n waiting · $why", C.CARD2, C.VOLT, 9f) { buzz(25); Store.resend() }
+        clockView?.takeIf { it.parent === content }?.visibility = View.INVISIBLE   // the chip takes the clock's spot for now
         val px = (W * 0.045f).toInt()
         chip.setPadding(px, (W * 0.012f).toInt(), px, (W * 0.012f).toInt())
         content.addView(chip, FrameLayout.LayoutParams(-2, -2).apply {
@@ -215,7 +252,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun fmt(w: Double) = if (w == w.toLong().toDouble()) w.toLong().toString() else ("%.2f".format(w)).trimEnd('0').trimEnd('.')
-    private fun setStr(o: JSONObject) = (if (o.optDouble("w") > 0) fmt(o.optDouble("w")) + "×" else "") + o.optInt("r") +
+    // Weights stay in kg (ops, plan, live state); the phone's Settings → Units decides what is shown ("units" in the plan).
+    private val isLb get() = Store.plan?.optString("units") == "lb"
+    private fun uL() = if (isLb) "lb" else "kg"
+    private fun fw(kg: Double) = fmt(if (isLb) Math.round(kg / LB * 10) / 10.0 else kg)
+    private fun vol(kg: Int) = if (isLb) Math.round(kg / LB).toInt() else kg
+    private fun setStr(o: JSONObject) = (if (o.optDouble("w") > 0) fw(o.optDouble("w")) + "×" else "") + o.optInt("r") +
         (if (o.has("rpe") && !o.isNull("rpe")) "@" + fmt(o.optDouble("rpe")) else "")   // @8 = rated RPE 8 on the phone
     private fun setsStr(a: JSONArray?, max: Int = 4): String {
         if (a == null) return ""
@@ -396,9 +438,10 @@ class MainActivity : ComponentActivity() {
             dW = t.optDouble("w"); dR = t.optInt("r"); dFor = key
         }
 
+        addClock(.05f)
         if (ambient) {
             place(tv(ex.getString("name"), 13f, Color.WHITE, false, 2), .5f, .26f, .7f)
-            place(tv("${fmt(dW)} kg × $dR", 22f, Color.WHITE), .5f, .45f, .8f)
+            place(tv("${fw(dW)} ${uL()} × $dR", 22f, Color.WHITE), .5f, .45f, .8f)
             place(tv(if (warmK >= 0) "Warm-up ${warmK + 1}" else "Set ${minOf(done.length() + 1, nTarget)} of $nTarget", 11f, C.DIM2), .5f, .62f, .8f)
             return
         }
@@ -425,9 +468,9 @@ class MainActivity : ComponentActivity() {
 
         // weight × reps: the highlighted one follows the bezel
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER or Gravity.BOTTOM }
-        wView = tv(fmt(dW), 34f, Color.WHITE, true)
+        wView = tv(fw(dW), 34f, Color.WHITE, true)
         rView = tv(dR.toString(), 34f, Color.WHITE, true)
-        val kg = tv(" kg", 11f, C.DIM).apply { setPadding(0, 0, 0, 14) }
+        val kg = tv(" " + uL(), 11f, C.DIM).apply { setPadding(0, 0, 0, 14) }
         val x = tv("  ×  ", 16f, C.DIM2).apply { setPadding(0, 0, 0, 10) }
         row.addView(wView); row.addView(kg); row.addView(x); row.addView(rView)
         place(row, .5f, .355f, .9f)
@@ -447,7 +490,9 @@ class MainActivity : ComponentActivity() {
         // coach tip from the phone's RPE rating ("Felt easy · try 102.5 kg next set") beats last session's numbers
         val tip = if (warmK < 0 && done.length() < nTarget) ex.optString("tip", "") else ""
         val alsoLast = tip.isEmpty() && showDone && last != null && last.length() > 0
-        place(tv(hint, 10f, C.DIM), .5f, if (alsoLast || tip.isNotEmpty()) .53f else .555f, .74f)
+        place(tv(if (showDone) "$hint  ✎" else hint, 10f, C.DIM).apply {
+            if (showDone) setOnClickListener { haptic(it); openEdit(idx, done.length() - 1) }   // fix a logged set
+        }, .5f, if (alsoLast || tip.isNotEmpty()) .53f else .555f, .74f)
         // while logging, last session's numbers stay on screen so each set has something to beat
         if (alsoLast) place(tv("last: " + setsStr(last, 3), 8.5f, C.DIM2), .5f, .598f, .74f)
         if (tip.isNotEmpty()) place(tv("↗ $tip", 8.5f, C.ACCENT_TEXT, false, 2), .5f, .598f, .5f)
@@ -545,6 +590,86 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    // =================================================================== EDIT (fix a logged set)
+    private var editEx = -1; private var editI = -1          // which logged set is open
+    private var eW = 0.0; private var eR = 0; private var eTimed = false; private var eFor = ""
+    private var delArmed = false                             // ⌫ asks once, removes on the second tap
+    private var editSave: TextView? = null
+
+    private fun editSet(): JSONObject? =
+        session()?.getJSONArray("exercises")?.optJSONObject(editEx)?.optJSONArray("done")?.optJSONObject(editI)
+
+    private fun openEdit(ex: Int, i: Int) { editEx = ex; editI = i; eFor = ""; go(Screen.EDIT) }
+    private fun closeEdit() { editEx = -1; editI = -1; eFor = ""; go(Screen.EXERCISE) }
+
+    private fun editChanged(d: JSONObject) =
+        if (eTimed) eR != d.optInt("sec") else (Math.abs(eW - d.optDouble("w")) > 1e-9 || eR != d.optInt("r"))
+
+    private fun paintEditSave() {
+        val d = editSet() ?: return; val b = editSave ?: return
+        val on = editChanged(d)
+        b.text = if (on) "✓" else "↩"
+        (b.background as? GradientDrawable)?.setColor(if (on) C.VOLT else C.CARD2)
+        b.setTextColor(if (on) C.ON_ACCENT else Color.WHITE)
+    }
+
+    private fun buildEdit() {
+        content.removeAllViews()
+        val d = editSet() ?: return
+        val ex = session()!!.getJSONArray("exercises").getJSONObject(editEx)
+        val n = ex.getJSONArray("done").length()
+        val key = "$editEx:$editI:${d.optLong("t")}"
+        if (key != eFor) {
+            eTimed = d.optInt("r") <= 0 && d.optDouble("sec", 0.0) > 0
+            eW = d.optDouble("w"); eR = if (eTimed) d.optInt("sec") else d.optInt("r")
+            eFor = key; delArmed = false; focusWeight = !eTimed
+        }
+        addClock(.05f)
+        if (ambient) { place(tv("Edit set ${editI + 1}", 16f, Color.WHITE), .5f, .42f, .8f); return }
+        place(tv("EDIT SET ${editI + 1}/$n", 10f, C.VOLT, true).apply { letterSpacing = 0.12f }, .5f, .13f, .7f)
+        place(tv(ex.getString("name").replace(Regex(" \\(.*\\)"), ""), 11f, C.DIM, false, 1), .5f, .2f, .64f)
+
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER or Gravity.BOTTOM }
+        wView = tv(fw(eW), 34f, Color.WHITE, true)
+        rView = tv(eR.toString(), 34f, Color.WHITE, true)
+        if (eTimed) {
+            row.addView(rView); row.addView(tv(" s", 11f, C.DIM).apply { setPadding(0, 0, 0, 14) })
+        } else {
+            row.addView(wView); row.addView(tv(" " + uL(), 11f, C.DIM).apply { setPadding(0, 0, 0, 14) })
+            row.addView(tv("  ×  ", 16f, C.DIM2).apply { setPadding(0, 0, 0, 10) }); row.addView(rView)
+            wView.setOnClickListener { focusWeight = true; haptic(it); paintFocus() }
+            rView.setOnClickListener { focusWeight = false; haptic(it); paintFocus() }
+        }
+        place(row, .5f, .3f, .9f)
+        paintFocus()
+        place(tv("turn the bezel · tap kg or reps", 8.5f, C.DIM2), .5f, .47f, .7f)
+
+        // ‹ › : the other logged sets of this exercise
+        if (editI > 0) place(circleBtn("‹", C.CARD, Color.WHITE, 16f) { editI--; eFor = ""; shownKey = ""; render() }, .2f, .55f, .13f, .13f)
+        if (editI < n - 1) place(circleBtn("›", C.CARD, Color.WHITE, 16f) { editI++; eFor = ""; shownKey = ""; render() }, .8f, .55f, .13f, .13f)
+
+        // ✓ save (↩ back while nothing changed) · ⌫ remove: tap twice
+        val save = circleBtn("↩", C.CARD2, Color.WHITE, 24f) {
+            val cur = editSet()
+            if (cur != null && editChanged(cur)) {
+                buzz(40)
+                if (eTimed) Store.edit(editEx, editI, 0.0, 0, eR) else Store.edit(editEx, editI, eW, eR)
+            }
+            closeEdit()
+        }
+        editSave = save
+        place(save, .5f, .78f, .25f, .25f)
+        save.elevation = 8f
+        val delHint = tv("", 9f, C.HR)
+        place(delHint, .5f, .625f, .7f)
+        place(circleBtn("⌫", C.CARD, Color.WHITE, 15f) {
+            if (!delArmed) { delArmed = true; buzz(20); delHint.text = "tap ⌫ again to remove this set"; return@circleBtn }
+            buzz(120); Store.delSet(editEx, editI); closeEdit()
+        }, .22f, .70f, .15f, .15f)
+        place(circleBtn("✕", C.CARD, Color.WHITE, 15f) { closeEdit() }, .78f, .70f, .15f, .15f)
+        paintEditSave()
+    }
+
     // =================================================================== RATE (effort after a set)
     private var rateFor: Pair<Int, Int>? = null      // (exercise index, set index) waiting for a rating
     private var rateVal = 3                          // effort 1-5; saved as RPE rateVal + 5
@@ -584,7 +709,7 @@ class MainActivity : ComponentActivity() {
         rateRing.setProgress(rateVal / 5f, 0)
         place(tv("HOW HARD?", 10f, C.DIM, true).apply { letterSpacing = 0.2f }, .5f, .13f, .6f)
         val w = d.optDouble("w")
-        place(tv((if (w > 0) fmt(w) + " kg × " else "") + d.optInt("r") + " · " +
+        place(tv((if (w > 0) fw(w) + " " + uL() + " × " else "") + d.optInt("r") + " · " +
             ex.getString("name").replace(Regex(" \\(.*\\)"), ""), 10f, C.DIM2, false, 1), .5f, .2f, .66f)
         rateNum = tv(rateVal.toString(), 54f, Color.WHITE, true)
         place(rateNum, .5f, .27f, .5f)
@@ -631,6 +756,7 @@ class MainActivity : ComponentActivity() {
     private fun buildRest() {
         content.removeAllViews()
         val ex = curEx() ?: return
+        addClock(.08f)
         if (ambient) {
             val until = session()!!.getLong("rest_until")
             place(tv("REST UNTIL", 10f, C.DIM2), .5f, .3f, .8f)
@@ -646,12 +772,32 @@ class MainActivity : ComponentActivity() {
         place(restText, .5f, .27f, .8f)
         val t = target(ex)
         place(tv("next  " + ex.getString("name").replace(Regex(" \\(.*\\)"), ""), 11f, C.DIM, false, 1), .5f, .52f, .66f)
-        place(tv("${if (t.optDouble("w") > 0) fmt(t.optDouble("w")) + " kg × " else ""}${t.optInt("r")}", 15f, Color.WHITE, true), .5f, .60f, .7f)
-        ex.optString("note", "").takeIf { it.isNotEmpty() }?.let { place(tv("✎ $it", 9.5f, C.VOLT, false, 1), .5f, .685f, .62f) }
+        place(tv("${if (t.optDouble("w") > 0) fw(t.optDouble("w")) + " " + uL() + " × " else ""}${t.optInt("r")}", 15f, Color.WHITE, true), .5f, .60f, .7f)
+        val fin = finishedJustNow(session()!!)
+        if (fin != null) {
+            // that was the last planned set: one more of it (takes the note's spot; the note is on the set screen)
+            val name = session()!!.getJSONArray("exercises").getJSONObject(fin).getString("name").replace(Regex(" \\(.*\\)"), "")
+            place(pill("+1 set · $name", C.CARD, Color.WHITE, 11f) { buzz(30); Store.addSet(fin) }, .5f, .685f, .56f, .1f)
+        } else ex.optString("note", "").takeIf { it.isNotEmpty() }?.let { place(tv("✎ $it", 9.5f, C.VOLT, false, 1), .5f, .685f, .62f) }
         place(pill("+30", C.CARD2, Color.WHITE) { Store.restAdd(30) }, .33f, .80f, .24f, .13f)
         place(pill("Skip", C.VOLT, C.ON_ACCENT) { Store.restSkip() }, .67f, .80f, .24f, .13f)
         place(circleBtn("≡", C.CARD, Color.WHITE, 15f) { go(Screen.LIST) }, .5f, .925f, .13f, .13f)
         ui.removeCallbacks(restTick); restRing.postOnAnimation(restTick)
+    }
+
+    /** Exercise whose newest set (the latest in the workout) was its last planned one, else null. */
+    private fun finishedJustNow(s: JSONObject): Int? {
+        val exs = s.getJSONArray("exercises")
+        var best = -1; var bestT = -1L
+        for (i in 0 until exs.length()) {
+            val e = exs.getJSONObject(i); if (e.optBoolean("cardio")) continue
+            val d = e.getJSONArray("done"); if (d.length() == 0) continue
+            val t = d.getJSONObject(d.length() - 1).optLong("t")
+            if (t >= bestT) { bestT = t; best = i }
+        }
+        if (best < 0) return null
+        val e = exs.getJSONObject(best)
+        return if (e.getJSONArray("done").length() >= maxOf(e.optJSONArray("target")?.length() ?: 0, 1)) best else null
     }
 
     // =================================================================== LIST
@@ -665,7 +811,7 @@ class MainActivity : ComponentActivity() {
         val mins = ((Store.now() - s.getLong("started")) / 60000).toInt()
         val sum = Store.summary(s)
         col.addView(tv(s.getString("routine"), 15f, Color.WHITE, true))
-        col.addView(tv("$mins min · ${"%,d".format(sum.optInt("volume"))} kg", 10f, C.DIM))
+        col.addView(tv("$mins min · ${"%,d".format(vol(sum.optInt("volume")))} ${uL()}", 10f, C.DIM))
         for (i in 0 until exs.length()) {
             val e = exs.getJSONObject(i); val n = e.getJSONArray("done").length(); val t = maxOf(e.optJSONArray("target")?.length() ?: 0, 1)
             val rowv = LinearLayout(this).apply {
@@ -679,6 +825,19 @@ class MainActivity : ComponentActivity() {
             txt.addView(tv(e.getString("name"), 12f, if (n >= t) C.DIM else Color.WHITE, true).apply { gravity = Gravity.START })
             txt.addView(tv("$n/$t sets", 9.5f, C.DIM).apply { gravity = Gravity.START })
             rowv.addView(txt, LinearLayout.LayoutParams(0, -2, 1f))
+            // − : drop a planned set not done yet (stays on the list) · + : one more set (a copy of the last one), then back to it
+            if (!e.optBoolean("cardio")) {
+                val canDrop = t > 1 && t > n
+                val minus = circleBtn("−", C.CARD2, if (canDrop) Color.WHITE else C.DIM2, 16f) {
+                    if (canDrop) { buzz(30); Store.dropSet(i); go(Screen.LIST) }
+                }
+                minus.contentDescription = "Remove a planned set from ${e.getString("name")}"
+                minus.alpha = if (canDrop) 1f else 0.5f
+                rowv.addView(minus, LinearLayout.LayoutParams((W * 0.12f).toInt(), (W * 0.12f).toInt()).apply { leftMargin = 6 })
+                val plus = circleBtn("+", C.CARD2, Color.WHITE, 16f) { buzz(30); Store.addSet(i); go(Screen.EXERCISE) }
+                plus.contentDescription = "Add a set to ${e.getString("name")}"
+                rowv.addView(plus, LinearLayout.LayoutParams((W * 0.12f).toInt(), (W * 0.12f).toInt()).apply { leftMargin = 6 })
+            }
             col.addView(rowv, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
             if (i == s.optInt("current") && i > 0) scroll.post { scroll.scrollTo(0, maxOf(0, rowv.top - (W * 0.3f).toInt())) }
             rowv.alpha = 0f; rowv.animate().alpha(1f).setStartDelay(30L * i).setDuration(250).start()
@@ -696,7 +855,7 @@ class MainActivity : ComponentActivity() {
         content.removeAllViews()
         place(tv("Finish & save?", 16f, Color.WHITE, true), .5f, .28f, .8f)
         val sum = Store.summary(session()!!)
-        place(tv("${plural(sum.optInt("sets"), "set")} · ${"%,d".format(sum.optInt("volume"))} kg", 11f, C.DIM), .5f, .40f, .8f)
+        place(tv("${plural(sum.optInt("sets"), "set")} · ${"%,d".format(vol(sum.optInt("volume")))} ${uL()}", 11f, C.DIM), .5f, .40f, .8f)
         place(circleBtn("✓", C.VOLT, C.ON_ACCENT, 24f) { buzz(120); screen = Screen.SUMMARY; Store.finish() }, .62f, .66f, .22f, .22f)
         place(circleBtn("✕", C.CARD2, Color.WHITE, 18f) { go(Screen.LIST) }, .36f, .66f, .18f, .18f)
     }
@@ -724,7 +883,7 @@ class MainActivity : ComponentActivity() {
         col.addView(tv(s.getString("routine") + " done", 14f, Color.WHITE, true, 2), gap(0.03f))
 
         val prs = sum.optJSONArray("prs")?.length() ?: 0
-        val lines = mutableListOf("${sum.optInt("minutes")}" to "min", "%,d".format(sum.optInt("volume")) to "kg", "${sum.optInt("sets")}" to (if (sum.optInt("sets") == 1) "set" else "sets"))
+        val lines = mutableListOf("${sum.optInt("minutes")}" to "min", "%,d".format(vol(sum.optInt("volume"))) to uL(), "${sum.optInt("sets")}" to (if (sum.optInt("sets") == 1) "set" else "sets"))
         if (prs > 0) lines.add("$prs" to if (prs == 1) "PR" else "PRs")
         if (!sum.isNull("hr_avg")) lines.add("${sum.optInt("hr_avg")}" to "avg bpm")
         lines.forEachIndexed { i, (v, u) ->
@@ -835,6 +994,25 @@ class MainActivity : ComponentActivity() {
     }
 
     // =================================================================== bezel
+    /** One bezel click on a weight. Slow turns move one step (0.5 kg); a fast spin (ticks < 70 ms apart, 3+ in a
+     *  row) jumps 2.5 kg and lands on a 2.5 multiple, so big changes don't take 80 clicks. */
+    private fun stepWeight(w: Double, dir: Int, ex: JSONObject): Double {
+        val now = SystemClock.uptimeMillis()
+        fastTicks = if (now - lastTick < 70) fastTicks + 1 else 0
+        lastTick = now
+        val step = ex.optDouble("step", 0.5).let { if (it <= 0) 0.5 else it }
+        return if (isLb) {
+            // lb: 2.5 lb a click (10 lb on a fast spin) on the lb grid; an off-grid weight snaps first
+            val g = if (fastTicks >= 3) 10.0 else 2.5
+            val n = w / LB / g
+            val k = if (Math.abs(n - Math.round(n)) < 1e-6) Math.round(n) + dir.toDouble() else if (dir > 0) ceil(n) else floor(n)
+            maxOf(0.0, Math.round(k * g * LB * 100) / 100.0)
+        } else if (fastTicks >= 3 && step < 2.5) {
+            val snapped = if (dir > 0) floor(w / 2.5 + 1e-9) * 2.5 + 2.5 else ceil(w / 2.5 - 1e-9) * 2.5 - 2.5
+            maxOf(0.0, snapped)
+        } else maxOf(0.0, ((w + dir * step) * 100).roundToInt() / 100.0)
+    }
+
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
         if (ev.action == MotionEvent.ACTION_SCROLL && ev.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
             val dir = if (-ev.getAxisValue(MotionEvent.AXIS_SCROLL) > 0) 1 else -1
@@ -842,20 +1020,19 @@ class MainActivity : ComponentActivity() {
                 Screen.EXERCISE -> {
                     val ex = curEx() ?: return true
                     if (focusWeight) {
-                        // slow turns move one step (0.5 kg); a fast spin (ticks < 70 ms apart, 3+ in a row)
-                        // jumps 2.5 kg and lands on a 2.5 multiple, so big changes don't take 80 clicks
-                        val now = SystemClock.uptimeMillis()
-                        fastTicks = if (now - lastTick < 70) fastTicks + 1 else 0
-                        lastTick = now
-                        val step = ex.optDouble("step", 0.5).let { if (it <= 0) 0.5 else it }
-                        dW = if (fastTicks >= 3 && step < 2.5) {
-                            val snapped = if (dir > 0) floor(dW / 2.5 + 1e-9) * 2.5 + 2.5 else ceil(dW / 2.5 - 1e-9) * 2.5 - 2.5
-                            maxOf(0.0, snapped)
-                        } else maxOf(0.0, ((dW + dir * step) * 100).roundToInt() / 100.0)
-                        bumpView(wView, fmt(dW), dir > 0)
+                        dW = stepWeight(dW, dir, ex); bumpView(wView, fw(dW), dir > 0)
                     } else {
                         dR = (dR + dir).coerceIn(0, 100); bumpView(rView, dR.toString(), dir > 0)
                     }
+                    window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    return true
+                }
+                Screen.EDIT -> {
+                    val ex = session()?.getJSONArray("exercises")?.optJSONObject(editEx) ?: return true
+                    if (eTimed) { eR = (eR + dir * 5).coerceIn(5, 600); bumpView(rView, eR.toString(), dir > 0) }
+                    else if (focusWeight) { eW = stepWeight(eW, dir, ex); bumpView(wView, fw(eW), dir > 0) }
+                    else { eR = (eR + dir).coerceIn(1, 100); bumpView(rView, eR.toString(), dir > 0) }
+                    paintEditSave()
                     window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     return true
                 }

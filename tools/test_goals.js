@@ -57,7 +57,7 @@ const messy = [
 const clean = Goals.clean(messy);
 eq(clean.length, 2, 'one row per lift, junk dropped');
 eq(clean.map(r => r.ex), [BENCH, ROW], 'oldest goal first');
-eq(clean[1].kg, 92.5, 'target rounded to 0.1 kg');
+eq(clean[1].kg, 92.46, 'target kept to 0.01 kg (so a pound target such as 225 lb = 102.06 kg reads back exactly)');
 eq(clean[1].set, '2026-11-30', 'the newest goal for a lift wins');
 eq(Goals.clean([{ex: BENCH, kg: 100, by: '2027-03-01', set: '2026-10-27', celebrated: '2026-12-01'}])[0].celebrated,
   '2026-12-01', 'the celebration date survives a read');

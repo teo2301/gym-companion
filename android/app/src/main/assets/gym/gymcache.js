@@ -64,7 +64,8 @@ function sig(sessions) {
 }
 
 function remember(tag, key, make) {
-  var k = tag + '|' + key;
+  // the weight unit is part of every key: insight lines are worded in kg or lb (GymCore.setUnit)
+  var G = global.GymCore, k = tag + '|' + key + '|' + (G && G.unit ? G.unit() : 'kg');
   if (Object.prototype.hasOwnProperty.call(hits, k)) return hits[k];
   var v = make();
   hits[k] = v;
