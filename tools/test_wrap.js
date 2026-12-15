@@ -18,7 +18,8 @@ const code = fs.readFileSync(path.join(SRC, 'gymcore.js'), 'utf8');
 const win = {};
 new Function('window', code)(win);            // gymcore.js ends with (function (global) {...})(window)
 const G = win.GymCore;
-const wrap = G.wrap;
+const seenWraps = [];                         // every wrap-up built below, for the Italian check at the end
+const wrap = function (o) { const r = G.wrap(o); if (r && r.available) seenWraps.push(r); return r; };
 
 let fails = 0;
 function ok(cond, msg) { if (!cond) { fails++; console.log('FAIL ' + msg); } }
@@ -472,5 +473,34 @@ ok(readyTexts > CARD_COPY.length, 'r: scanned ready rows from real scenarios (' 
 /* ---------- review-friendly summary ---------- */
 console.log('wrap: ' + a.label + ' \u00b7 ' + a.totals.workouts + ' workouts, ' + a.totals.sets + ' sets, ' +
   a.totals.volume + ' kg \u00b7 good=[' + ids(a.good).join(',') + '] focus=[' + ids(a.improve).join(',') + ']');
+/* ---------- every insight the fixtures produced, shown in Italian (wrap.js builds it from x.data) ---------- */
+{
+  const w2 = {navigator: {languages: ['it-IT']}, localStorage: {getItem: () => null, setItem() {}}, GymCore: G,
+    esc: t => String(t), mname: m => m};
+  global.document = {getElementById: () => null};
+  for (const f of ['i18n.js', 'lang.js', 'wrap.js'])
+    new Function('window', 'I18n', 'localStorage', fs.readFileSync(path.join(SRC, f), 'utf8'))(w2, w2.I18n, w2.localStorage);
+  w2.I18n.use('it');
+  const idsSeen = {};
+  seenWraps.forEach(function (r) {
+    r.good.concat(r.improve).forEach(function (x) {
+      const t = w2.Wrap._ins(x, r);
+      idsSeen[x.id] = 1;
+      ok(t.text && t.text !== x.text && !/[{}]/.test(t.text) && t.title && !/^ins\./.test(t.title),
+        'Italian insight ' + x.id + ' (' + r.kind + '): ' + t.title + ' / ' + t.text);
+    });
+  });
+  const wk = {kind: 'week', totals: {workouts: 3}}, mo = {kind: 'month', totals: {workouts: 9}};
+  [[{id: 'effort', title: 'Feels easier', text: 'x', data: {name: 'Bench Press (Barbell)', weight: 60, reps: 8, from: {date: '2026-10-05', rpe: 9}, to: {date: '2026-12-01', rpe: 7}}}, wk, /Panca piana \(bilanciere\).*60\u00a0?kg/],
+   [{id: 'ratings', title: 'Best rated', text: 'x', data: {count: 4, avg: 4.25, best: {title: 'Push', date: '2026-12-02', stars: 5}}}, wk, /Push.*5 su 5.*4 sessioni.*4,3/],
+   [{id: 'volume_up', title: 'More volume', text: 'x', data: {pct: 12}}, mo, /12% in più del mese scorso/],
+   [{id: 'showed_up', title: 'You showed up', text: 'x', data: {workouts: 1}}, wk, /1 volta questa settimana/],
+   [{id: 'pull_push', title: 'Push / pull', text: 'x', data: {push: 14, pull: 6}}, mo, /6 serie di trazione contro 14.*ogni settimana il prossimo mese/],
+   [{id: 'cardio', title: 'Cardio too', text: 'x', data: {minutes: 45}}, wk, /45 minuti di cardio oltre ai pesi/]
+  ].forEach(function (c) { const t = w2.Wrap._ins(c[0], c[1]); ok(c[2].test(t.text), 'Italian ' + c[0].id + ': ' + t.text); });
+  ok(Object.keys(idsSeen).length >= 10, 'the fixtures cover most insights (' + Object.keys(idsSeen).sort().join(' ') + ')');
+  if (process.argv.indexOf('-v') > 0) console.log(Object.keys(idsSeen).sort().join(' '));
+}
+
 console.log(fails ? 'WRAP TESTS FAILED (' + fails + ')' : 'WRAP TESTS OK');
 process.exit(fails ? 1 : 0);

@@ -89,8 +89,54 @@ function setHead() {
 
 /* ---------- cards ---------- */
 function insightRow(x, cls) {
+  var t = insText(x, D);
   return '<div class="wrins ' + cls + '"><div class="wric" aria-hidden="true">' + e(x.icon) + '</div>' +
-    '<div class="wrt"><b>' + e(x.title) + '</b><span>' + e(x.text) + '</span></div></div>';
+    '<div class="wrt"><b>' + e(t.title) + '</b><span>' + e(t.text) + '</span></div></div>';
+}
+/* The engine writes each insight in English (shared with gym_api.py and test_wrap.out) and hands over its numbers
+ * in x.data; other languages build the sentence from those (ins.<id>.*), English shows the engine's own words.
+ * i18n-keys: ins.cardio.title ins.cardio.text ins.cardioToo.title ins.cardioToo.text ins.restart.title ins.restart.text
+   ins.prs.title ins.prs.one ins.prs.many ins.effort.title ins.effort.text ins.ratings.title ins.ratings.text
+   ins.consistency.title ins.consistency.above ins.consistency.wellAbove ins.consistency.on ins.streak.title ins.streak.text
+   ins.volume_up.title ins.volume_up.text ins.level_up.title ins.level_up.text ins.balanced.title ins.balanced.text
+   ins.showed_up.title ins.showed_up.text ins.frequency.title ins.frequency.text ins.legs.title ins.legs.text
+   ins.pull_push.title ins.pull_push.pull ins.pull_push.push ins.stalled.title ins.stalled.text ins.weakest.title
+   ins.weakest.text ins.recovery.title ins.recovery.text ins.none.title ins.none.text */
+function insText(x, d) {
+  if (EN() || !x || !x.id) return {title: x.title, text: x.text};
+  var a = x.data || {}, k = (d && d.kind) || 'week', id = x.id, w = function (v) { return kg(v) + '\u00a0' + U(); };
+  if (id === 'cardio' && !(d && d.totals && d.totals.workouts === 0)) id = 'cardioToo';
+  var short = function (iso) { return /^\d{4}-\d{2}-\d{2}$/.test(String(iso)) ? I18n.date(new Date(iso + 'T12:00:00'), {day: 'numeric', month: 'short'}) : String(iso || ''); };
+  var G = window.GymCore, v = {k: k};
+  if (id === 'prs') {
+    var b = a.best || {}, lead = EX(b.ex) + ' ' + w(b.w) + ' \u00d7 ' + b.r;
+    return {title: T('ins.prs.title', {n: a.count}), text: T(a.count === 1 ? 'ins.prs.one' : 'ins.prs.many', {n: a.count, lead: lead})};
+  }
+  if (id === 'cardio' || id === 'cardioToo') v.min = a.minutes;
+  if (id === 'effort') {
+    v.name = EX(a.name); v.w = w(a.weight); v.reps = a.reps;
+    v.a = EF(G.effortWord(a.from && a.from.rpe)); v.b = EF(G.effortWord(a.to && a.to.rpe));
+    v.m = a.from && a.from.date ? I18n.date(new Date(a.from.date + 'T12:00:00'), {month: 'short'}) : '';
+  }
+  if (id === 'ratings') { var r = a.best || {}; v.title = r.title; v.day = short(r.date); v.stars = r.stars; v.n = a.count; v.avg = I18n.num(a.avg, {minimumFractionDigits: 1, maximumFractionDigits: 1}); }
+  if (id === 'consistency') {
+    var key = a.workouts > a.usual ? (a.usual >= 1 ? 'above' : 'wellAbove') : 'on';
+    return {title: T('ins.consistency.title'), text: T('ins.consistency.' + key, {n: a.workouts, usual: nm(a.usual)})};
+  }
+  if (id === 'streak') v.n = a.weeks;
+  if (id === 'volume_up') v.p = a.pct;
+  if (id === 'level_up') { v.a = a.start; v.b = a.end; }
+  if (id === 'showed_up') v.n = a.workouts;
+  if (id === 'frequency') v.n = Math.max(1, Math.round(a.usual));
+  if (id === 'legs') { v.legs = Math.round(a.legs); v.total = Math.round(a.total); }
+  if (id === 'pull_push') {
+    return {title: T('ins.pull_push.title'), text: T(a.push > a.pull ? 'ins.pull_push.pull' : 'ins.pull_push.push',
+      {k: k, push: Math.round(a.push), pull: Math.round(a.pull)})};
+  }
+  if (id === 'stalled') { v.name = EX(a.name); v.w = w(a.weight > 0 ? a.weight : a.e1rm); }
+  if (id === 'weakest') v.m = window.mname ? window.mname(a.muscle).toLowerCase() : a.muscle;
+  if (!window.I18n.exists('ins.' + id + '.text')) return {title: x.title, text: x.text};   // an insight added later: English until translated
+  return {title: T('ins.' + id + '.title'), text: T('ins.' + id + '.text', v)};
 }
 /* "Ready to go up": lifts the coach's own target() would add weight to next time (engine `ready_up`).
  * Ramps (40x12, 50x10, 60x8) show the top set and that every set moves up by the same step. */
@@ -288,6 +334,6 @@ function init() {
 }
 init();
 
-window.Wrap = {open: open, close: leave, refreshTile: refreshTile,
+window.Wrap = {open: open, close: leave, refreshTile: refreshTile, _ins: insText,
   invalidate: function () { var s = q('wrap'); if (!(s && s.classList.contains('on'))) D = null; }};
 })();

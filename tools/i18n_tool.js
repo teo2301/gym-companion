@@ -180,7 +180,9 @@ var AI_SCREENS = {common: 'used on many screens', nav: 'tab bar and search', hom
     '"{p}" is a period label (1M, 3M, 6M, 1A = one year, Tutto); "1RM" stays 1RM',
   level: 'strength level names, from weakest to strongest (Beginner, Novice, Intermediate, Advanced, Elite)',
   goals: 'lift goals: a target estimated 1RM by a date; shown on Home, in the exercise sheet and a small form',
-  wrap: 'the weekly / monthly / yearly wrap-up screen (an encouraging summary of the period)'};
+  wrap: 'the weekly / monthly / yearly wrap-up screen (an encouraging summary of the period)',
+  ins: 'wrap-up highlights ("what went well", "focus for next week"): a short title, then one encouraging sentence. ' +
+    '{k} is the period (week / month / year); {name} is an exercise name and {m} a muscle, of either gender, so nothing agrees with them'};
 var LANG_NAMES = {it: 'Italian'};
 /** Items carry a short area (the key's first part); what each area is goes once into the instructions (areaNotes). */
 function aiItems(keys, en, d) { return keys.map(function (k) { return {key: k, area: k.split('.')[0], en: en[k], tr: d[k]}; }); }
