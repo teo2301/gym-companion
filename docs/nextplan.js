@@ -60,7 +60,7 @@ function render(el, result) {
     n.textContent = p.name;
     var v = document.createElement('span');
     v.className = 'npv';
-    v.textContent = p.text;
+    v.textContent = global.I18n ? global.I18n.tx(p.text, 'coach.') : p.text;   // engine text is English; shown translated
     r.appendChild(n); r.appendChild(v);
     return r;
   }

@@ -1854,7 +1854,7 @@ def run_units(pw, engine: str, device: str, url: str) -> list[str]:
     w = page.evaluate("Store.live(-1).then(function (st) { return st.session.exercises[st.session.current].done[0].w; })")
     if w != 61.23:
         problems.append(f"a 135 lb set stored as {w!r} kg, expected 61.23")
-    if "135 lb" not in page.inner_text("#exSets"):
+    if "135 lb" not in page.inner_text("#exSets").replace("\xa0", " "):   # weights keep a no-break space before the unit
         problems.append(f"the logged set should read 135 lb: {page.inner_text('#exSets')!r}")
     tap(page, "#restSkip") if page.locator("#rest.on").count() else None
     tap(page, "#finishBtn"); page.wait_for_selector("#fYes", state="visible", timeout=5000); tap(page, "#fYes")
@@ -2070,6 +2070,36 @@ def run_i18n(pw, engine: str, device: str, url: str) -> list[str]:
         page.click('#langRow [data-lang="auto"]')
     page.wait_for_selector("#tabbar", state="visible", timeout=10000)
     expect("#tabProgress .tl", "Progressi", "back to the phone's language on Automatica")
+    ctx.close()
+
+    # the live workout in Italian: labels, the coach line, rating a set, the rest screen; decimal commas
+    ctx = browser.new_context(**dev, service_workers="allow", locale="it-IT")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(f"i18n workout pageerror: {e}"))
+    page.on("console", lambda m: problems.append(f"i18n workout console: {m.text}") if m.text.startswith("i18n ") else None)
+    page.goto(url)
+    page.wait_for_selector("#onSave", state="visible", timeout=15000)
+    page.fill('.cxw[data-ex="Bench Press (Barbell)"]', "62.5")
+    tap(page, "#onSave")
+    page.wait_for_function("document.getElementById('lvNum').textContent.trim() !== '–'", timeout=10000)
+    page.wait_for_timeout(1500); tap(page, "#lvup")
+    tap(page, "#goSug"); page.wait_for_selector("#work.on", timeout=10000); page.wait_for_timeout(400)
+    expect("#logBtn", "Registra serie", "Italian log button")
+    w0 = page.inner_text("#wVal").strip()
+    page.evaluate("draft.w += 0.5; showDraft()"); page.wait_for_timeout(200)   # +0.5 kg: the shown number gets a decimal comma
+    if "," not in page.inner_text("#wVal") or "." in page.inner_text("#wVal"):
+        problems.append(f"Italian weights should use a decimal comma: {w0!r} -> {page.inner_text('#wVal')!r}")
+    if "obiettivo" not in page.inner_text("#exSets"):
+        problems.append("the current set should read 'obiettivo'")
+    page.screenshot(path=SHOTS / f"i18n_{engine}_work_it.png", full_page=True)
+    page.click("#logBtn"); page.wait_for_selector("#rest.on", timeout=5000); page.wait_for_timeout(300)
+    if not page.inner_text("#restRate").strip().startswith("Quanto è stata dura"):
+        problems.append(f"the rate question should be Italian: {page.inner_text('#restRate')[:60]!r}")
+    page.click('#restRate [data-v="5"]'); page.wait_for_timeout(400)
+    page.screenshot(path=SHOTS / f"i18n_{engine}_rest_it.png")
+    missed = page.evaluate("I18n.missed()")
+    if missed:
+        problems.append(f"coach text with no Italian template: {missed}")
     browser.close()
     print(f"  {engine}: i18n ok" if not problems else f"  {engine}: i18n problems {len(problems)}")
     return problems

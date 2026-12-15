@@ -197,7 +197,86 @@ function apply(root) {
   }
 }
 
-function add(id, dict) { dicts[id] = dict || {}; cache = {}; }
+/* ---------- phrases: English text built elsewhere, shown translated
+ * The coach lines come from the workout engine (gymcore.js) and from the private server (gym_api.py), which must
+ * agree word for word, and some are stored with the workout. So they stay English at the source and are
+ * translated here, on screen: the text is split at " · ", each piece (or run of pieces) is matched against the
+ * English templates under a key prefix ("coach."), and the values found are put into the same key in the current
+ * language. Numbers in values follow the locale (2.5 kg -> 2,5 kg). A piece with no template stays English and
+ * is remembered in I18n.missed (the tests run the engine through every rule and require it to stay empty). */
+var pats = {}, missed = {};
+function rxEsc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+/** A template -> its variants as [{re: source, names: [arg per capture group]}] (plural branches expanded). */
+function variants(tree) {
+  var out = [{re: '', names: [], lit: 0}];
+  tree.forEach(function (n) {
+    var add2;
+    if (typeof n === 'string') add2 = [{re: rxEsc(n), names: [], lit: n.length}];
+    else if (n.hash) add2 = [{re: '(\\d+(?:\\.\\d+)?)', names: ['#'], lit: 0}];
+    else if (!n.k || n.k === 'number') add2 = [{re: '((?:(?! \u00b7 ).)+?)', names: [n.v], lit: 0}];   // a value never spans a " · "
+    else if (n.k === 'plural') {
+      add2 = [];
+      Object.keys(n.o).forEach(function (sel) {
+        variants(n.o[sel]).forEach(function (v) {
+          var fixed = /^=\d+$/.test(sel);
+          add2.push({re: v.re, lit: v.lit, names: v.names.map(function (x) { return x === '#' ? n.v : x; }), eq: fixed ? Number(sel.slice(1)) : null, pv: n.v});
+        });
+      });
+    } else throw new Error('phrase templates support {x} and plural only');
+    var next = [];
+    out.forEach(function (a) { add2.forEach(function (b) {
+      next.push({re: a.re + b.re, lit: a.lit + b.lit, names: a.names.concat(b.names), fix: (a.fix || []).concat(b.eq != null ? [[b.pv, b.eq]] : [])});
+    }); });
+    out = next;
+  });
+  return out;
+}
+function patterns(prefix) {
+  if (pats[prefix]) return pats[prefix];
+  var en = dicts.en || {}, list2 = [];
+  Object.keys(en).forEach(function (k) {
+    if (k.indexOf(prefix) !== 0) return;
+    variants(parse(en[k])).forEach(function (v) {
+      list2.push({key: k, rx: new RegExp('^' + v.re + '$', 'i'), names: v.names, fix: v.fix, weight: v.lit});
+    });
+  });
+  list2.sort(function (a, b) { return b.weight - a.weight; });   // the most literal text first: "+1 rep at {w}" before "+{w}"
+  return (pats[prefix] = list2);
+}
+function value(s) {
+  if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+  var m = /^(-?\d+(?:\.\d+)?)( ?[a-z%]+)$/i.exec(s);          // "2.5 kg", "30 s"
+  return m ? fmtNum(Number(m[1])) + m[2].replace(' ', '\u00a0') : s;   // and never split "20,5 kg" over two lines
+}
+function matchPiece(text, prefix) {
+  var p = patterns(prefix), i, m, args, j;
+  for (i = 0; i < p.length; i++) {
+    if (!(m = p[i].rx.exec(text))) continue;
+    args = {};
+    for (j = 0; j < p[i].names.length; j++) args[p[i].names[j]] = value(m[j + 1]);
+    (p[i].fix || []).forEach(function (f) { args[f[0]] = f[1]; });
+    return {key: p[i].key, args: args};
+  }
+  return null;
+}
+function tx(text, prefix) {
+  if (text == null || text === '') return text;
+  text = String(text);
+  if (cur === 'en') return text;
+  var parts = text.split(' · '), out = [], i = 0, j, hit;
+  while (i < parts.length) {
+    hit = null;
+    for (j = parts.length; j > i && !hit; j--) {
+      var piece = parts.slice(i, j).join(' · '), mm = matchPiece(piece, prefix);
+      if (mm) { hit = t(mm.key, mm.args); if (/^[A-Z]/.test(piece)) hit = hit.charAt(0).toUpperCase() + hit.slice(1); i = j; }
+    }
+    if (!hit) { missed[prefix + parts[i]] = 1; hit = parts[i]; i++; }
+    out.push(hit);
+  }
+  return out.join(' · ');
+}
+
+function add(id, dict) { dicts[id] = dict || {}; cache = {}; pats = {}; }
 function setLang(p) {
   pref = p === 'auto' || known(p) ? p : 'auto';
   try { if (g.localStorage) g.localStorage.setItem(LS_KEY, pref); } catch (e) {}
@@ -215,7 +294,7 @@ use(pref === 'auto' ? detect() : pref);
 
 g.I18n = {
   t: t, h: h, exists: exists, apply: apply, add: add,
-  num: fmtNum, date: date, time: time, list: list,
+  num: fmtNum, date: date, time: time, list: list, tx: tx, missed: function () { return Object.keys(missed); },
   lang: function () { return cur; }, pref: function () { return pref; }, setLang: setLang, use: use,
   locale: locale, langs: function () { return LANGS.slice(); }, detect: detect, parse: parse,
   dict: function (id) { return dicts[id || cur] || {}; }

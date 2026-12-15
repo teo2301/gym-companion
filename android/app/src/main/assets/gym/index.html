@@ -665,12 +665,15 @@ function $(id) { return document.getElementById(id); }
 /* Translations (i18n.js): tr() for text, trh() for HTML (values escaped). Keys live in lang/<code>.json. */
 function tr(k, v) { return I18n.t(k, v); }
 function trh(k, v) { return I18n.h(k, v); }
+// coach lines stay English at the source (engine + server parity, stored with the workout); translated on screen
+function coachTx(s) { return I18n.tx(s, 'coach.'); }
 I18n.apply(document);
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function buzz(p) { if (navigator.vibrate) navigator.vibrate(p || 10); }
 /* Weights are stored in kg; GymCore.setUnit('kg'|'lb') decides what is shown and typed (Settings → Units). */
 function fmtW(w) { return GymCore.wNum(w); }            // the number in the shown unit (kg to 0.01, lb to 0.1)
-function wT(w) { return GymCore.wTxt(w); }              // "82.5 kg" / "135 lb"
+function wT(w) { return I18n.num(Number(GymCore.wNum(w))) + '\u00a0' + UL(); }   // no line break inside "20,5 kg"   // "82.5 kg" / "82,5 kg" / "135 lb"
+function fmtWd(w) { return I18n.num(Number(GymCore.wNum(w))); }   // shown, not typed: 82,5 in Italian
 function UL() { return GymCore.unitLabel(); }           // "kg" / "lb"
 function volT(kg) { return GymCore.volUnit(kg).toLocaleString() + ' ' + UL(); }   // a total, whole numbers
 // A typed weight (shown unit) -> kg. Unchanged text keeps the stored kg exactly, so 60 kg shown as 132.3 lb
@@ -1787,12 +1790,12 @@ function openSheet(html) { $('sheetBody').innerHTML = html; $('sheetBg').classLi
 function closeSheet() { $('sheetBg').classList.remove('on'); $('sheet').classList.remove('on'); }
 $('sheetBg').onclick = closeSheet;
 function preview(r) {
-  openSheet('<h2 style="margin:0 0 4px;font-size:26px">' + esc(r.name) + '</h2><p class="sub" style="margin-bottom:10px">' + r.exercises.length + ' exercises · today\'s targets</p>' +
-    '<div class="bodycard small" style="margin-bottom:8px"><div id="pMap"></div><div class="legend">' + legend([[ACCENT, 'Main'], [ACCENT_DIM, 'Supporting']]) + '</div></div>' +
+  openSheet('<h2 style="margin:0 0 4px;font-size:26px">' + esc(r.name) + '</h2><p class="sub" style="margin-bottom:10px">' + trh('preview.sub', {n: r.exercises.length}) + '</p>' +
+    '<div class="bodycard small" style="margin-bottom:8px"><div id="pMap"></div><div class="legend">' + legend([[ACCENT, tr('preview.main')], [ACCENT_DIM, tr('preview.supporting')]]) + '</div></div>' +
     r.exercises.map(function (e) {
-      return '<div class="prow"><div>' + esc(e.name) + (e.warmup && e.warmup.length ? '<br><small style="color:var(--dim)">+ ' + e.warmup.length + ' warm-up sets</small>' : '') +
-        '</div><span class="num">' + setsTxt(e.target) + '<br>' + esc(e.why) + '</span></div>';
-    }).join('') + '<button class="log" id="pStart" style="margin-top:18px">Start workout</button><button class="finish" id="pEdit" style="margin-top:10px">✎ Edit routine</button>');
+      return '<div class="prow"><div>' + esc(e.name) + (e.warmup && e.warmup.length ? '<br><small style="color:var(--dim)">' + trh('preview.warmups', {n: e.warmup.length}) + '</small>' : '') +
+        '</div><span class="num">' + setsTxt(e.target) + '<br>' + esc(coachTx(e.why)) + '</span></div>';
+    }).join('') + '<button class="log" id="pStart" style="margin-top:18px">' + trh('preview.start') + '</button><button class="finish" id="pEdit" style="margin-top:10px">' + trh('preview.edit') + '</button>');
   drawMap($('pMap'), exFills(r.exercises));
   $('pStart').onclick = function () { buzz(15); closeSheet(); start(r.name); };
   $('pEdit').onclick = function () { buzz(); editor(r); };
@@ -1800,22 +1803,22 @@ function preview(r) {
 /* Quick cardio: start a cardio workout on a machine, or add it to the workout that's running */
 function cardioSheet() {
   var machines = (plan && plan.exercises || []).filter(function (x) { return x.cardio; });
-  if (!machines.length) { toast('Loading\u2026 try again in a second'); return; }
-  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Cardio</h2><p class="sub" style="margin-bottom:12px">' +
-    (live && !live.finished ? 'Adds it to your current workout.' : 'Starts a cardio workout. Add weights too if you like.') + '</p><div class="list" id="cdPick"></div>');
+  if (!machines.length) { toast(tr('common.loadingRetry')); return; }
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + trh('cardio.title') + '</h2><p class="sub" style="margin-bottom:12px">' +
+    (live && !live.finished ? trh('cardio.addsToCurrent') : trh('cardio.startsNew')) + '</p><div class="list" id="cdPick"></div>');
   machines.forEach(function (x) {
     var b = document.createElement('button'); b.className = 'it';
-    b.innerHTML = '<div><b>' + esc(x.name) + '</b><small>Timer \u00b7 speed \u00b7 distance \u00b7 calories</small></div>';
+    b.innerHTML = '<div><b>' + esc(x.name) + '</b><small>' + trh('cardio.machineHint') + '</small></div>';
     b.onclick = function () {
       buzz(); closeSheet();
       var info = JSON.parse(JSON.stringify(x)); info.done = [];
       (live && !live.finished ? op({op: 'add_ex', name: x.name}) : op({op: 'start', routine: 'Cardio', exercises: [info]}))
-        .then(function () { show('work'); if (window.render) render(); }).catch(function () { toast('Offline \u2014 try again'); });
+        .then(function () { show('work'); if (window.render) render(); }).catch(function () { toast(tr('common.offlineRetry')); });
     };
     $('cdPick').appendChild(b);
   });
 }
-function start(name) { op({op: 'start', routine: name}).then(function () { show('work'); if (window.render) render(); }).catch(function () { toast('Offline — try again'); }); }
+function start(name) { op({op: 'start', routine: name}).then(function () { show('work'); if (window.render) render(); }).catch(function () { toast(tr('common.offlineRetry')); }); }
 
 /* ---------- workout */
 function curEx() { return live && live.exercises[live.current]; }
@@ -1837,19 +1840,19 @@ function render() {
   }
   $('exGrp').textContent = ex.group || '';
   var ssi = (window.GymCore && GymCore.supersetInfo) ? GymCore.supersetInfo(live.exercises, idx) : null;
-  if (ssi) $('exGrp').textContent = 'Superset ' + ssi.letter + ' \u00b7 ' + ssi.index + ' of ' + ssi.count;   // phase G
+  if (ssi) $('exGrp').textContent = tr('work.superset', {l: ssi.letter, i: ssi.index, n: ssi.count});   // phase G
   $('exGrp').className = 'grp' + (ssi ? ' ssline' : '');
   $('exName').textContent = ex.name;
-  $('exLast').textContent = ex.cardio ? 'Cardio \u00b7 timer or log it afterwards' :
-    ex.last && ex.last.length ? 'Last time: ' + setsTxt(ex.last) : 'First time logging this';
-  $('exWhy').textContent = ex.cardio ? '' : '↗ ' + (ex.why || 'target');
+  $('exLast').textContent = ex.cardio ? tr('work.cardioHint') :
+    ex.last && ex.last.length ? tr('work.lastTime', {sets: setsTxt(ex.last)}) : tr('work.firstTime');
+  $('exWhy').textContent = ex.cardio ? '' : '↗ ' + coachTx(ex.why || 'target');
   var stepRow = document.querySelector('#exCard .steppers');
   var mu = ex.muscles || {primary: [], secondary: []};
   $('exChips').innerHTML = mu.primary.map(function (m) { return '<span class="chip">' + esc(mname(m)) + '</span>'; }).join('') +
     mu.secondary.map(function (m) { return '<span class="chip s">' + esc(mname(m)) + '</span>'; }).join('');
   var soreM = (!ex.cardio && window.Injury) ? Injury.chipFor(mu.primary) : null;   // phase H: quiet sore chip
-  if (soreM) $('exChips').innerHTML += '<button class="chip sore" type="button" data-sore="1">Sore: ' +
-    esc(mname(soreM).toLowerCase()) + ' \u00b7 Swap</button>';
+  if (soreM) $('exChips').innerHTML += '<button class="chip sore" type="button" data-sore="1">' +
+    trh('work.soreSwap', {m: mname(soreM).toLowerCase()}) + '</button>';
   var soreBtn = $('exChips').querySelector('[data-sore]');
   if (soreBtn) soreBtn.onclick = function () { buzz(8); swapSheet(idx, ex.name); };
   $('exNote').innerHTML = (ex.note ? '<div class="note">' + esc(ex.note) + '</div>' : '') +
@@ -1858,44 +1861,44 @@ function render() {
     stepRow.style.display = 'none'; Cardio.render(ex, idx);
   } else {
   if (window.Cardio) Cardio.hide();
-  stepRow.style.display = ''; $('logBtn').textContent = 'Log set';
+  stepRow.style.display = ''; $('logBtn').textContent = tr('work.logSet');
   var stps = stepRow.querySelectorAll('.stp');
   stps[0].style.display = timedEx ? 'none' : '';
-  stps[1].querySelector('.cap').textContent = timedEx ? 'sec' : 'reps';
+  stps[1].querySelector('.cap').textContent = timedEx ? tr('common.sec') : tr('common.reps');
   var tg = ex.target || [], total = Math.max(tg.length, ex.done.length + 1), html = '';
   var wu = ex.warmup || [], wd = ex.warm_done || [];
   function val(x) { return x.sec ? x.sec + ' s' : (x.w ? wT(x.w) + ' × ' : '') + x.r; }
   function tval(x) { return timedEx ? ((x.sec || 30) + ' s') : val(x); }   // a stale rep target on a timed hold reads as seconds
   if (wu.length && !ex.done.length) {
-    html += '<div class="wlab">WARM-UP · TAP WHEN DONE</div>';
+    html += '<div class="wlab">' + trh('work.warmupTap') + '</div>';
     wu.forEach(function (w, k) {
       html += '<div class="set warm' + (wd.indexOf(k) >= 0 ? ' wd' : '') + '" data-w="' + k + '"><span class="n">W' + (k + 1) + '</span><span class="v num">' +
         (w.w ? wT(w.w) + ' × ' : '') + w.r + '</span></div>';
     });
-    html += '<div class="wlab" style="margin-top:10px">WORKING SETS</div>';
+    html += '<div class="wlab" style="margin-top:10px">' + trh('work.workingSets') + '</div>';
   }
   // × on the last planned set not done yet takes it back (op drop_set); never below one set
   var dropAt = tg.length > 1 && tg.length > ex.done.length ? tg.length - 1 : -1;
-  var dropX = '<button class="x" data-drop="1" aria-label="Remove this set">×</button>';
+  var dropX = '<button class="x" data-drop="1" aria-label="' + trh('work.removeThisSet') + '">×</button>';
   for (var i = 0; i < total; i++) {
     var d = ex.done[i], t2 = tg[i] || tg[tg.length - 1] || {w: 0, r: 0};
     if (d) {
       var key = idx + ':' + i;
       html += '<div class="set done' + (d.t > Date.now() - 1500 + clockSkew && !shownPRs['n' + key] ? ' new' : '') + '" data-rate="' + i + '"><span class="n">✓</span><span class="v num">' +
-        val(d) + '</span>' + (d.rpe != null ? '<span class="rp">' + EFFORT[effortOf(d.rpe)] + '</span>' : '') + (d.pr ? '<span class="badge">PR</span>' : '') +
+        val(d) + '</span>' + (d.rpe != null ? '<span class="rp">' + esc(EFFORT[effortOf(d.rpe)]) + '</span>' : '') + (d.pr ? '<span class="badge">PR</span>' : '') +
         '<span class="ed" aria-hidden="true">\u270E</span>' +
-        (i === ex.done.length - 1 ? '<button class="x" data-undo="1" aria-label="Undo">↺</button>' : '') + '</div>';
+        (i === ex.done.length - 1 ? '<button class="x" data-undo="1" aria-label="' + trh('common.undo') + '">↺</button>' : '') + '</div>';
       shownPRs['n' + key] = 1;
       if (d.pr && !shownPRs[key]) { shownPRs[key] = 1; if (d.t > now() - 10000) celebrate(ex.name, d); }
     } else if (i === ex.done.length) {
       html += '<div class="set cur" data-pct="1"' + (timedEx ? ' data-timed="1"' : '') + '><span class="n">' + (i + 1) + '</span><span class="v num">' + tval(t2) +
-        '<small>target</small></span><span class="pcth">%</span>' + (i === dropAt ? dropX : '') + '</div>';
+        '<small>' + trh('work.target') + '</small></span><span class="pcth">%</span>' + (i === dropAt ? dropX : '') + '</div>';
     } else if (i < tg.length) {
       html += '<div class="set todo"><span class="n">' + (i + 1) + '</span><span class="v num">' + tval(t2) + '</span>' + (i === dropAt ? dropX : '') + '</div>';
     }
   }
-  html += '<button class="wadd" data-addset="1">+ Add set</button>';
-  if (ex.tip && ex.done.length < tg.length) html += '<div class="tip"><span class="ic">↗</span><span>' + esc(ex.tip) + '</span></div>';
+  html += '<button class="wadd" data-addset="1">' + trh('work.addSet') + '</button>';
+  if (ex.tip && ex.done.length < tg.length) html += '<div class="tip"><span class="ic">↗</span><span>' + esc(coachTx(ex.tip)) + '</span></div>';
   $('exSets').innerHTML = html;
   Array.prototype.forEach.call($('exSets').querySelectorAll('[data-rate]'), function (row) {
     row.onclick = function (e) { if (e.target.closest('[data-undo]')) return; buzz(8); rateSheet(idx, +row.getAttribute('data-rate')); };
@@ -1906,9 +1909,9 @@ function render() {
   var u = $('exSets').querySelector('[data-undo]');
   if (u) u.onclick = function () { buzz(); op({op: 'undo', ex: idx}); };
   var dx = $('exSets').querySelector('[data-drop]');
-  if (dx) dx.onclick = function (ev) { ev.stopPropagation(); buzz(); op({op: 'drop_set', ex: idx}).catch(function () { toast('Offline — try again'); }); };
+  if (dx) dx.onclick = function (ev) { ev.stopPropagation(); buzz(); op({op: 'drop_set', ex: idx}).catch(function () { toast(tr('common.offlineRetry')); }); };
   $('exSets').querySelector('[data-addset]').onclick = function () {
-    buzz(8); op({op: 'add_set', ex: idx}).catch(function () { toast('Offline — try again'); });
+    buzz(8); op({op: 'add_set', ex: idx}).catch(function () { toast(tr('common.offlineRetry')); });
   };
   var pc = $('exSets').querySelector('[data-pct]');   // target weight -> the % of max table (phase I)
   if (pc && timedEx) pc.removeAttribute('data-pct');
@@ -1930,9 +1933,9 @@ function render() {
     b.innerHTML = '<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" style="stroke:var(--line)" stroke-width="3.5"/>' +
       '<circle cx="18" cy="18" r="15" fill="none" stroke="' + (f >= 1 ? '#3ee08f' : ACCENT) + '" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="' +
       (94.2 * (1 - f)) + '" transform="rotate(-90 18 18)" style="transition:stroke-dashoffset .6s"/></svg>' +
-      '<div><b>' + esc(e.name) + '</b><small class="num">' + (e.cardio ? e.done.length + (e.done.length === 1 ? ' interval' : ' intervals') +
+      '<div><b>' + esc(e.name) + '</b><small class="num">' + (e.cardio ? esc(tr('work.intervals', {n: e.done.length})) +
         (e.done.length ? ' · ' + Cardio.mmss(e.done.reduce(function (a, d) { return a + (d.sec || 0); }, 0)) : '') :
-        e.done.length + '/' + tl + ' sets · ' + setsTxt(e.target || [])) + '</small></div>';
+        esc(tr('work.setsDone', {d: e.done.length, n: tl})) + ' · ' + setsTxt(e.target || [])) + '</small></div>';
     b.onclick = function () { buzz(); op({op: 'select', ex: j}); window.scrollTo(0, 0); $('work').scrollTo({top: 0, behavior: 'smooth'}); };
     list.appendChild(b);
   });
@@ -1949,15 +1952,15 @@ function fitVal(el, text) {   // long weights like 102.5 shrink instead of being
   el.style.fontSize = n >= 6 ? '20px' : n === 5 ? '24px' : n === 4 ? '28px' : '';
 }
 function showDraft() {
-  bump($('wVal'), fmtW(draft.w)); bump($('rVal'), draft.r);
-  fitVal($('wVal'), fmtW(draft.w)); fitVal($('rVal'), draft.r);
+  bump($('wVal'), fmtWd(draft.w)); bump($('rVal'), draft.r);
+  fitVal($('wVal'), fmtWd(draft.w)); fitVal($('rVal'), draft.r);
   updateSetWarn();
 }
 function updateSetWarn() {                 // phase V: off-plan jump / short-rest line while setting up the next set
   var el = $('setWarn'), e = curEx();
   if (!el) return;
   var w = e && window.GymCore && GymCore.setCheck ? GymCore.setCheck(e, draft, Date.now()) : null;
-  el.textContent = w ? w.text : '';
+  el.textContent = w ? coachTx(w.text) : '';
   el.style.display = w ? 'block' : 'none';
 }
 function bump(el, v) {
@@ -2068,16 +2071,16 @@ function showRest() {
   var R = $('rest');
   if (!R.classList.contains('on')) { R.classList.add('on'); }
   var ex = curEx(), t = nextTarget(ex);
-  $('restNext').innerHTML = 'Next up<b>' + esc(ex.name) + ' · ' + (t.w ? wT(t.w) + ' × ' : '') + t.r + '</b>';
-  $('restOf').textContent = 'of ' + mmss(live.rest_total || 0);
+  $('restNext').innerHTML = trh('rest.nextUp', {what: ex.name + ' · ' + (t.w ? wT(t.w) + ' × ' : '') + t.r});
+  $('restOf').textContent = tr('rest.of', {t: mmss(live.rest_total || 0)});
   var L = lastLogged(), rk = L ? L.ei + ':' + L.di + ':' + L.d.rpe + ':' + live.current + ':' + curEx().done.length : '';
   if (rk !== restRateKey) { restRateKey = rk; $('restRate').innerHTML = L ? rateBlock(L, true) : ''; wireRate($('restRate'), L, true); }
   // that was the last planned set of an exercise: one tap adds another (op add_set) and brings it back up next
   var more = $('restMore'), fin = L && L.di === L.ex.done.length - 1 && L.ex.done.length >= (L.ex.target || []).length;
   more.style.display = fin ? '' : 'none';
   if (fin) {
-    more.textContent = '+1 set · ' + L.ex.name.replace(/ \(.*\)$/, '');
-    more.onclick = function () { buzz(8); op({op: 'add_set', ex: L.ei}).catch(function () { toast('Offline — try again'); }); };
+    more.textContent = tr('rest.oneMore', {name: L.ex.name.replace(/ \(.*\)$/, '')});
+    more.onclick = function () { buzz(8); op({op: 'add_set', ex: L.ei}).catch(function () { toast(tr('common.offlineRetry')); }); };
   }
   if (!restRaf) tickRest();
 }
@@ -2094,21 +2097,20 @@ function lastLogged() {                      // the newest strength set of this 
 function moreSetsComing(L) { return L.ei === live.current && L.ex.done.length < (L.ex.target || []).length && L.di === L.ex.done.length - 1; }
 /* Effort is picked on a 1-5 scale and saved as RPE 6-10, so the coach, old ratings, the watch and the server keep the
    standard RPE numbers. Older ratings below 6 show as 1. */
-var EFFORT = ['', 'Easy', 'Moderate', 'Hard', 'Very hard', 'Max'];
+var EFFORT = ['', tr('effort.1'), tr('effort.2'), tr('effort.3'), tr('effort.4'), tr('effort.5')];
 function effortOf(rpe) { return rpe == null || rpe === '' ? null : Math.max(1, Math.min(5, Math.round(Number(rpe)) - 5)); }
 function rateBlock(L, onRest) {
-  var v = L.d.rpe, e = effortOf(v), timed = isTimedEx(L.ex), h = '<div class="q">How hard was <b>' +
-    (timed ? (L.d.sec || 0) + ' s' : (L.d.w ? wT(L.d.w) + ' × ' : '') + L.d.r) + '</b>' +
-    (onRest ? '' : ' (' + esc(L.ex.name) + ')') + '?</div><div class="row r5">';
-  for (var n = 1; n <= 5; n++) h += '<button class="num' + (e === n ? ' on' : '') + '" data-v="' + n + '" aria-label="' + n + ' ' + EFFORT[n] + '"><b>' + n + '</b><small>' + EFFORT[n] + '</small></button>';
+  var v = L.d.rpe, e = effortOf(v), timed = isTimedEx(L.ex), what = timed ? (L.d.sec || 0) + ' s' : (L.d.w ? wT(L.d.w) + ' × ' : '') + L.d.r;
+  var h = '<div class="q">' + (onRest ? trh('work.howHard', {set: what}) : trh('work.howHardEx', {set: what, name: L.ex.name})) + '</div><div class="row r5">';
+  for (var n = 1; n <= 5; n++) h += '<button class="num' + (e === n ? ' on' : '') + '" data-v="' + n + '" aria-label="' + n + ' ' + esc(EFFORT[n]) + '"><b>' + n + '</b><small>' + esc(EFFORT[n]) + '</small></button>';
   h += '</div>';
   var tip = v != null && !isTimedEx(L.ex) && window.GymCore ? GymCore.coachTip(L.ex, L.di, v, coachCtx()) : null;
   if (tip) {
     var can = moreSetsComing(L), k = L.ei + ':' + L.di + ':' + tip.w + ':' + tip.r;
-    h += '<div class="tip"><span class="ic">↗</span><span>' + esc(tip.text) + '</span>' +
-      (can ? '<button data-apply="1"' + (tipApplied === k ? ' class="ok">✓ Set' : '>Use ' + (tip.w ? fmtW(tip.w) + ' × ' : '') + tip.r) + '</button>' : '') + '</div>';
+    h += '<div class="tip"><span class="ic">↗</span><span>' + esc(coachTx(tip.text)) + '</span>' +
+      (can ? '<button data-apply="1"' + (tipApplied === k ? ' class="ok">' + trh('work.tipSet') : '>' + trh('work.tipUse', {v: (tip.w ? fmtWd(tip.w) + ' × ' : '') + tip.r})) + '</button>' : '') + '</div>';
   } else if (v != null) {
-    h += '<div class="tip"><span class="ic">✓</span><span>' + (v >= 7 && v <= 8.5 ? 'Right in the sweet spot · same again next set' : 'Logged · keep going') + '</span></div>';
+    h += '<div class="tip"><span class="ic">✓</span><span>' + esc(v >= 7 && v <= 8.5 ? tr('work.sweetSpot') : tr('work.loggedGo')) + '</span></div>';
   }
   return h;
 }
@@ -2128,7 +2130,7 @@ function wireRate(box, L, onRest) {
       var tip = GymCore.coachTip(L.ex, L.di, L.d.rpe, coachCtx()); if (!tip) return;
       buzz(); draft.ex = L.ei; draft.n = L.ex.done.length; draft.w = tip.w; draft.r = tip.r; showDraft();
       tipApplied = L.ei + ':' + L.di + ':' + tip.w + ':' + tip.r; box.innerHTML = rateBlock(L, onRest);
-      if ($('rest').classList.contains('on')) $('restNext').innerHTML = 'Next up<b>' + esc(L.ex.name) + ' · ' + (tip.w ? wT(tip.w) + ' × ' : '') + tip.r + '</b>';
+      if ($('rest').classList.contains('on')) $('restNext').innerHTML = trh('rest.nextUp', {what: L.ex.name + ' · ' + (tip.w ? wT(tip.w) + ' × ' : '') + tip.r});
     }
   };
 }
@@ -2137,18 +2139,18 @@ function rateSheet(ei, di) {
   var e = live.exercises[ei], L = {ei: ei, di: di, d: e.done[di], ex: e};
   if (!L.d || e.cardio) return;
   var timed = isTimedEx(e), w = L.d.w, r = timed ? (L.d.sec || 0) : L.d.r, step = e.step || 0.5;
-  openSheet('<h2 style="margin:0 0 4px;font-size:22px">Set ' + (di + 1) + ' \u00b7 ' + esc(e.name) + '</h2>' +
+  openSheet('<h2 style="margin:0 0 4px;font-size:22px">' + trh('work.setN', {n: di + 1, name: e.name}) + '</h2>' +
     '<div class="setedit">' +
     (timed ? '' : '<div class="stp"><div class="cap">' + UL() + '</div><div class="row"><button data-k="w" data-d="-1">\u2212</button><input class="txt num" id="seW" type="number" inputmode="decimal" step="any" min="0" value="' + fmtW(w) + '"><button data-k="w" data-d="1">+</button></div></div>') +
-    '<div class="stp"><div class="cap">' + (timed ? 'sec' : 'reps') + '</div><div class="row"><button data-k="r" data-d="-1">\u2212</button><input class="txt num" id="seR" type="number" inputmode="numeric" min="0" value="' + r + '"><button data-k="r" data-d="1">+</button></div></div>' +
-    '</div><button class="log" id="seSave" style="display:none">Save change</button>' +
+    '<div class="stp"><div class="cap">' + (timed ? trh('common.sec') : trh('common.reps')) + '</div><div class="row"><button data-k="r" data-d="-1">\u2212</button><input class="txt num" id="seR" type="number" inputmode="numeric" min="0" value="' + r + '"><button data-k="r" data-d="1">+</button></div></div>' +
+    '</div><button class="log" id="seSave" style="display:none">' + trh('work.saveChange') + '</button>' +
     '<div class="rpe" id="sheetRate" style="width:100%;margin:12px 0 4px"></div>' +
-    '<button class="danger" id="seDel">Remove set</button>');
+    '<button class="danger" id="seDel">' + trh('work.removeSet') + '</button>');
   $('seDel').onclick = function () {               // two taps: the first asks, the second removes (op del_set)
     var b = $('seDel');
-    if (!b.classList.contains('sure')) { buzz(8); b.classList.add('sure'); b.textContent = 'Tap again to remove set ' + (di + 1); return; }
+    if (!b.classList.contains('sure')) { buzz(8); b.classList.add('sure'); b.textContent = tr('work.tapAgainRemove', {n: di + 1}); return; }
     buzz([10, 40, 10]); closeSheet();
-    op({op: 'del_set', ex: ei, i: di}).then(function () { toastOk('Set removed'); }).catch(function () { toast('Could not remove'); });
+    op({op: 'del_set', ex: ei, i: di}).then(function () { toastOk(tr('work.setRemoved')); }).catch(function () { toast(tr('common.couldNotRemove')); });
   };
   function read() {
     var nw = timed ? 0 : inW($('seW').value, w), nr = parseInt($('seR').value, 10);
@@ -2167,10 +2169,10 @@ function rateSheet(ei, di) {
   $('seR').oninput = dirty;
   $('seSave').onclick = function () {
     var v = read();
-    if (!(v.r > 0)) { toast(timed ? 'Seconds must be at least 1 (Remove set below takes it out)' : 'Reps must be at least 1 (Remove set below takes it out)'); return; }
+    if (!(v.r > 0)) { toast(timed ? tr('work.secAtLeast1') : tr('work.repsAtLeast1')); return; }
     buzz([10, 40, 10]);
     op(timed ? {op: 'edit', ex: ei, i: di, w: 0, r: 0, sec: v.r}
-             : {op: 'edit', ex: ei, i: di, w: v.w, r: v.r}).then(function () { toastOk('Set updated'); }).catch(function () { toast('Could not save'); });
+             : {op: 'edit', ex: ei, i: di, w: v.w, r: v.r}).then(function () { toastOk(tr('work.setUpdated')); }).catch(function () { toast(tr('common.couldNotSave')); });
     closeSheet();
   };
   $('sheetRate').innerHTML = rateBlock(L, true); wireRate($('sheetRate'), L, true);

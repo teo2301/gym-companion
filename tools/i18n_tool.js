@@ -82,7 +82,7 @@ function appSources() {
 }
 /** Keys used in code: tr('k'), trh('k'), I18n.t('k'), I18n.h('k'), data-i18n="k", data-i18n-html="k", data-i18n-attr. */
 function usedKeys() {
-  var used = {}, dyn = [];
+  var used = {}, dyn = [], prefixes = {};
   appSources().forEach(function (f) {
     var s = fs.readFileSync(path.join(SRC, f), 'utf8'), m;
     var re = /\b(?:tr|trh|I18n\.t|I18n\.h)\(\s*(['"])([^'"]+)\1/g;
@@ -94,7 +94,13 @@ function usedKeys() {
     // keys built at run time must be listed: /* i18n-keys: a.b a.c */
     var re4 = /i18n-keys:\s*([^*]+)\*\//g;
     while ((m = re4.exec(s))) m[1].trim().split(/\s+/).forEach(function (k) { used[k] = f; });
+    // phrase families: I18n.tx(text, 'coach.') uses every key under that prefix
+    var re5 = /\btx\([^'"\n)]*,\s*(['"])([\w]+\.)\1\s*\)/g;
+    while ((m = re5.exec(s))) prefixes[m[2]] = f;
     if (/(?<!function )\b(?:tr|trh)\(\s*[^'"\s)]/.test(s)) dyn.push(f);
+  });
+  Object.keys(prefixes).forEach(function (pre) {
+    Object.keys(readJson(path.join(LANG_DIR, BASE_LANG + '.json'))).forEach(function (k) { if (k.indexOf(pre) === 0 && !used[k]) used[k] = prefixes[pre]; });
   });
   return {used: used, dynamic: dyn};
 }
@@ -156,7 +162,11 @@ function reviewState(id) {
 /* ---------- the automated review (an LLM reading the Italian, glossary in hand) */
 var AI_SCREENS = {common: 'used on many screens', nav: 'tab bar and search', home: 'Home screen', work: 'live workout screen',
   done: 'workout finished screen', rest: 'rest timer between sets', wrap: 'monthly/yearly wrap-up story', lvup: 'level-up overlay',
-  live: 'small "workout in progress" strip', settings: 'Settings sheet', profile: 'profile and first-run setup'};
+  live: 'small "workout in progress" strip', settings: 'Settings sheet', profile: 'profile and first-run setup',
+  coach: 'coach advice during a workout: a short piece; the app joins pieces with " · " into one line, e.g. ' +
+    '"Felt hard · add 2.5 kg" or "Too heavy · drop to 60 kg and aim for 8 reps". Keep pieces short; lower-case ones sit mid-line',
+  effort: 'answer buttons to "How hard was that set?" (a set = serie, feminine)', preview: 'routine preview sheet before starting',
+  cardio: 'quick cardio sheet'};
 var LANG_NAMES = {it: 'Italian'};
 function aiInstructions(id, manual) {
   var glossary = '';
