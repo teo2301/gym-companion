@@ -70,6 +70,12 @@ var RPES = [null, 5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 });
 add('new exercise'); add('cardio'); add('target');   // set by the session start (gymcore + gym_api) and the screen
 
+// swap (phase X): a never-done exercise swapped in gets "estimated from <lift> · adjust after the first set"
+['kg', 'lb'].forEach(function (unit) {
+  G.setUnit(unit);
+  add(G.swapStart({name: 'Squat (Barbell)', done: [], target: [{w: 100, r: 5}], last: [{w: 100, r: 5}]}, G.newExercise('Leg Press (Machine)'), []).why);
+});
+G.setUnit('kg');
 var all = Object.keys(lines);
 assert.ok(all.length > 40, 'the engine produced a broad set of lines (' + all.length + ')');
 ['it'].forEach(function (id) {

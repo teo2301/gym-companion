@@ -6,7 +6,7 @@
 'use strict';
 
 var DB_NAME = 'gym-companion';
-var KEYS = ['bodyweight', 'lastLv', 'lastBackupAt', 'onboarded', 'seedBests', 'routines', 'notes', 'custom', 'snapshot', 'skinTone', 'charBody', 'charHair', 'charHairColor', 'charTop', 'charTopColor', 'charBottom', 'charBottomColor', 'charBg', 'socialToken', 'socialMe', 'bwLog', 'bodyLog', 'userName', 'namePrompted', 'deletedWorkouts', 'sex', 'goal', 'height', 'favLift', 'shareBody', 'recoveryKey', 'seenAchievements', 'injuries', 'liftGoals', 'soloChallenges', 'workoutRatings', 'checkins', 'units', 'lang'];
+var KEYS = ['bodyweight', 'lastLv', 'lastBackupAt', 'onboarded', 'seedBests', 'routines', 'notes', 'custom', 'snapshot', 'skinTone', 'charBody', 'charHair', 'charHairColor', 'charTop', 'charTopColor', 'charBottom', 'charBottomColor', 'charBg', 'socialToken', 'socialMe', 'bwLog', 'bodyLog', 'userName', 'namePrompted', 'deletedWorkouts', 'sex', 'goal', 'height', 'favLift', 'shareBody', 'recoveryKey', 'seenAchievements', 'injuries', 'liftGoals', 'soloChallenges', 'workoutRatings', 'checkins', 'units', 'lang', 'imports', 'importMap'];
 var LS_KEYS = {
   bodyweight: 'gymBodyweight', lastLv: 'gymLv', lastBackupAt: 'gymLastBackupAt',
   onboarded: 'gymOnboarded', seedBests: 'gymSeedBests', routines: 'gymRoutines',
@@ -18,7 +18,7 @@ var LS_KEYS = {
   sex: 'gymSex', goal: 'gymGoal', cycle: 'gymCycle', height: 'gymHeight', favLift: 'gymFavLift', shareBody: 'gymShareBody',
   recoveryKey: 'gymRecoveryKey', injuries: 'gymInjuries', bodyLog: 'gymBodyLog', checkins: 'gymCheckins',
   liftGoals: 'gymLiftGoals', soloChallenges: 'gymSoloChallenges', workoutRatings: 'gymWorkoutRatings',
-  restAlert: 'gymRestAlert', units: 'gymUnits', lang: 'gymLang'
+  restAlert: 'gymRestAlert', units: 'gymUnits', lang: 'gymLang', imports: 'gymImports', importMap: 'gymImportMap'
 };
 var UPPER = ['chest', 'front_delts', 'side_delts', 'rear_delts', 'triceps', 'biceps', 'lats', 'upper_back', 'traps', 'forearms', 'abs', 'obliques'];
 var LOWER = ['quads', 'hamstrings', 'glutes', 'calves', 'adductors', 'lower_back'];
@@ -366,6 +366,37 @@ function makePublic(c) {
     });
   };
   store.live = function () { return kvGet('live').then(stateOut); };
+  /* Import (phase Z): workouts from another app, each tagged with the import's id so the whole import can be
+   * undone in one go (for 30 days the Settings sheet offers it). Device only: never on the owner's server. */
+  store.importWorkouts = function (list, label) {
+    var id = 'imp-' + uid(), now = Date.now();
+    var put = asArray(list).map(function (x) {
+      var s = {id: uid(), title: String(x.title || 'Workout').slice(0, 60), start: num(x.start), end: num(x.end) || num(x.start),
+        date_str: x.date_str, exercises: x.exercises, savedAt: now, addedAt: now, import_id: id};
+      if (x.exNotes) s.exNotes = x.exNotes;
+      return sessionPut(s);
+    });
+    return Promise.all(put).then(function () { return kvGet('imports'); }).then(function (l) {
+      l = asArray(l).filter(function (x) { return x && now - num(x.at) < 400 * 864e5; });
+      l.push({id: id, at: now, n: put.length, label: String(label || '').slice(0, 40)});
+      return kvSet('imports', l);
+    }).then(saved).then(function () { return {ok: true, id: id, n: put.length}; });
+  };
+  store.imports = function () {
+    return kvGet('imports').then(function (l) {
+      return asArray(l).filter(function (x) { return x && x.id && Date.now() - num(x.at) < 30 * 864e5; });
+    });
+  };
+  store.undoImport = function (id) {
+    return sessionsAll().then(function (all) {
+      var gone = asArray(all).filter(function (s) { return s && s.import_id === id; });
+      return Promise.all(gone.map(function (s) { return sessionDelete(s.id); })).then(function () {
+        return kvGet('imports');
+      }).then(function (l) {
+        return kvSet('imports', asArray(l).filter(function (x) { return x && x.id !== id; }));
+      }).then(saved).then(function () { return {ok: true, n: gone.length}; });
+    });
+  };
   /* Undo a discard: put the workout back exactly as it was, but only while no other workout has started
    * (never clobber a live one, the same rule as op 'start'). On-phone only: the server archives discards. */
   store.reopenLive = function (session) {
@@ -439,6 +470,7 @@ function makePublic(c) {
       if (ss.length) {      // routine exercises that were never done aren't part of it
         var row = {name: name, sets: ss};
         if (ssMap[name]) row.ss = ssMap[name];      // phase G: superset letter for the bracket in the editor
+        if (n.notes && n.notes[name]) row.note = n.notes[name];   // phase W: that day's note, editable
         exs.push(row);
       }
     });
@@ -481,6 +513,15 @@ function makePublic(c) {
     });
     return ex;
   }
+  /* {exercise: today's note} from an edit payload, only for exercises that kept a set (phase W) */
+  function noteMap(edit, ex) {
+    var out = {};
+    asArray(edit && edit.exercises).forEach(function (e) {
+      var n = String((e && e.name) || '').trim().slice(0, 80), t = core().cleanNote(e && e.note);
+      if (n && t && ex[n]) out[n] = t;
+    });
+    return out;
+  }
   function cleanNote(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, 300); }
   function minutesOf(v) { var m = Math.round(num(v, -1)); return m >= 0 && m <= 600 ? m : null; }
   function saved() { return refreshCache(c).then(function () { return store.snapshot(); }); }
@@ -504,6 +545,8 @@ function makePublic(c) {
       });
       if (Object.keys(sup).length) saved1.supersets = sup;
       else if (raw.supersets) saved1.supersets = clone(raw.supersets);
+      var exn = noteMap(edit, ex);                     // phase W: the editor sends each exercise's note
+      if (Object.keys(exn).length) saved1.exNotes = exn;
       if (note) saved1.note = note;
       if (raw.addedAt) saved1.addedAt = raw.addedAt;
       return sessionPut(saved1).then(saved).then(function () { return {ok: true, id: raw.id}; });
@@ -525,6 +568,7 @@ function makePublic(c) {
     var s = {id: uid(), title: String(o.title || '').trim().slice(0, 60) || 'Workout', start: start.getTime(),
       end: start.getTime() + mins * 60000, date_str: d, exercises: ex, savedAt: now, addedAt: now};
     var note = cleanNote(o.note); if (note) s.note = note;
+    var exn = noteMap(o, ex); if (Object.keys(exn).length) s.exNotes = exn;   // phase W
     return sessionPut(s).then(saved).then(function () { return {ok: true, id: s.id}; });
   };
   store.deleteWorkout = function (id) {

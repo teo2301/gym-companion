@@ -249,6 +249,8 @@ function keys(o) { return o ? Object.keys(o) : []; }
 function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function fmtKg(x) { return String(r2(num(x))); }
+// A "just today" exercise note (phase W): one line, at most 300 characters (as gym_api._clean_note).
+function cleanNote(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, 300); }
 
 /* ---------- weight units (kg | lb) ----------
  * Everything is STORED in kg (CSV weight_kg, sessions, backups, snapshots, the server). 'lb' only changes what
@@ -760,14 +762,81 @@ function musclesFor(name, custom) {
   for (i = 0; i < RULES.length; i++) if (RULES[i][0].test(n)) return {primary: RULES[i][1].slice(), secondary: RULES[i][2].slice()};
   return {primary: [], secondary: []};
 }
-function alternatives(name, allNames, custom) {
-  var mine = musclesFor(name, custom).primary;
+/* Swap choices (phase X), ranked the same way as gym_api._alternatives: exercises you have done AND the preset
+ * library, cardio only for cardio and holds only for holds. Tier 0 = same main muscle, 1 = the main muscles
+ * overlap, 2 = one's main muscle is the other's secondary. Within a tier: done in the last 8 weeks (opts.recent
+ * = {name: true}), then done before, then never done; then by name. */
+function alternatives(name, allNames, custom, opts) {
+  opts = opts || {};
+  var me = musclesFor(name, custom), mine = me.primary;
   if (!mine.length) return [];
-  return asArray(allNames).filter(function (other) {
-    if (other === name) return false;
-    var p = musclesFor(other, custom).primary;
-    return p.length > 0 && p[0] === mine[0];
+  var recent = opts.recent || {}, done = {}, seen = {}, rows = [], cardio = isCardio(name), timed = isTimed(name);
+  asArray(allNames).forEach(function (n) { done[n] = 1; });
+  asArray(allNames).concat(PRESET_NAMES).forEach(function (o) {
+    if (o === name || seen[o]) return;
+    seen[o] = 1;
+    if (isCardio(o) !== cardio || isTimed(o) !== timed) return;
+    var m = musclesFor(o, custom), p = m.primary;
+    if (!p.length) return;
+    var tier = p[0] === mine[0] ? 0
+      : (p.indexOf(mine[0]) >= 0 || mine.indexOf(p[0]) >= 0) ? 1
+      : (m.secondary.indexOf(mine[0]) >= 0 || me.secondary.indexOf(p[0]) >= 0) ? 2 : -1;
+    if (tier < 0) return;
+    rows.push([tier, recent[o] ? 0 : done[o] ? 1 : 2, o]);
   });
+  rows.sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]) || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0); });
+  return rows.slice(0, opts.max || 40).map(function (r) { return r[2]; });
+}
+/* Equipment of an exercise: a custom exercise's choice, the preset's, else the "(Barbell)" in its name. */
+function equipmentOf(name, custom) {
+  var c = customMap(custom)[name];
+  if (c && c.equipment) return String(c.equipment).toLowerCase().replace(/_/g, ' ');
+  if (has(PRESETS, name) && PRESETS[name].equipment) return PRESETS[name].equipment;
+  var m = /\(([^)]+)\)\s*$/.exec(String(name || '')), t = m ? m[1].toLowerCase() : '';
+  return /smith/.test(t) ? 'smith machine' : /barbell/.test(t) ? 'barbell' : /dumbbell/.test(t) ? 'dumbbell'
+    : /cable/.test(t) ? 'cable' : /machine/.test(t) ? 'machine' : /kettlebell/.test(t) ? 'kettlebell'
+    : /bodyweight|assisted|weighted/.test(t) ? 'bodyweight' : 'other';
+}
+/* A sensible start for a swapped-in exercise you have never done (as gym_api._swap_start): the best set of the
+ * lift it replaces (today's sets first, else its plan) scaled by equipment (dumbbells are per hand), one side vs
+ * both and compound vs isolation, then 10% under that. Same reps. Bodyweight starts with no added weight. */
+var SWAP_K = {barbell: 1, 'ez bar': 0.85, 'trap bar': 1, 'smith machine': 0.95, machine: 0.9, plate: 0.9,
+  cable: 0.6, dumbbell: 0.4, kettlebell: 0.35, other: 0.6};
+var ONE_SIDE = /single|one arm|one-arm|bulgarian|split squat|lunge|pistol|step up/i;
+// swap only: the big movements (machine and cable presses / rows / pulldowns too), so a chest press isn't halved
+var SWAP_BIG = /squat|deadlift|press|row|pull ?up|chin ?up|pull-?down|\bdip|thrust|lunge|good morning|hack/i;
+var SWAP_HINGE = /romanian|stiff.?leg|good morning/i;   // not HINGE: that one is the coach's
+function neverDone(info) { return !(info && info.best && num(info.best.e1rm) > 0) && !asArray(info && info.last).length; }
+function swapStart(from, info, custom) {
+  // the best set to scale from: today's sets, else the lift's best (history or starting level) at today's planned
+  // reps, else its plan, but only if the lift has really been done (a never-done plan is just 20 kg x 10)
+  var to = info.name, k, top = null, reps = 0, best = from.best || {};
+  var tg = asArray(from.target).filter(function (d) { return setW(d) > 0 && setR(d) > 0; });
+  var src = asArray(from.done).filter(function (d) { return !isCardioSet(d) && setW(d) > 0 && setR(d) > 0; });
+  if (!src.length && num(best.w) > 0 && num(best.r) > 0) { top = {w: num(best.w), r: num(best.r)}; reps = tg.length ? setR(tg[0]) : num(best.r); }
+  else if (!src.length && !neverDone(from)) src = tg;
+  for (k = 0; k < src.length; k++) if (!top || e1rm(setW(src[k]), setR(src[k])) > e1rm(setW(top), setR(top))) top = src[k];
+  if (top && !reps) reps = setR(top);
+  var fe = equipmentOf(from.name, custom), te = equipmentOf(to, custom);
+  if (!top || isTimed(to) || isCardio(to) || fe === 'bodyweight') return info;
+  var w = 0, st = step(to);
+  if (te !== 'bodyweight') {
+    var f = (has(SWAP_K, te) ? SWAP_K[te] : 0.6) / (has(SWAP_K, fe) ? SWAP_K[fe] : 0.6);
+    if (ONE_SIDE.test(to) && !ONE_SIDE.test(from.name)) f = f * 0.5;
+    else if (ONE_SIDE.test(from.name) && !ONE_SIDE.test(to)) f = f * 2;
+    if (SWAP_BIG.test(from.name) && !SWAP_BIG.test(to)) f = f * 0.5;
+    else if (!SWAP_BIG.test(from.name) && SWAP_BIG.test(to)) f = f * 1.5;
+    if (/deadlift/i.test(from.name) && !SWAP_HINGE.test(from.name) && SWAP_HINGE.test(to)) f = f * 0.75;      // RDLs run lighter
+    else if (SWAP_HINGE.test(from.name) && /deadlift/i.test(to) && !SWAP_HINGE.test(to)) f = f / 0.75;
+    w = roundTo(e1rm(setW(top), setR(top)) * f * 0.9 / (1 + reps / 30), st);
+    if (w < st) w = r2(st);
+  }
+  var out = clone(info), n = Math.max(1, asArray(info.target).length || 3);
+  out.target = [];
+  for (k = 0; k < n; k++) out.target.push({w: w, r: reps});
+  out.warmup = warmup(to, out.target);
+  out.why = 'estimated from ' + from.name + ' \u00b7 adjust after the first set';
+  return out;
 }
 function classify(name) {
   var n = String(name || '').toLowerCase(), g, i;
@@ -1115,14 +1184,16 @@ function normalizeSession(s) {
   if (!start && s.date_str) start = new Date(s.date_str + 'T00:00:00').getTime() || 0;
   var end = num(has(s, 'end') ? s.end : (has(s, 'ended') ? s.ended : parseAppDate(s.end_time)), 0);
   var title = s.title || s.routine || 'Workout';
-  var ex = {}, name, sets;
+  var ex = {}, name, sets, notes = {};
   if (Array.isArray(s.exercises)) {
     for (var i = 0; i < s.exercises.length; i++) {
       var e = s.exercises[i];
       if (!e || !e.name) continue;
       ex[e.name] = canonSets(e.done || [], e.warm_done || [], e.warmup || [], e.name);
+      if (cleanNote(e.session_note) && !e.cardio) notes[e.name] = cleanNote(e.session_note);   // phase W
     }
   } else {
+    keys(s.exNotes).forEach(function (n) { if (cleanNote(s.exNotes[n])) notes[n] = cleanNote(s.exNotes[n]); });
     for (name in (s.exercises || {})) {
       if (!has(s.exercises, name)) continue;
       ex[name] = canonSets(s.exercises[name], null, null, name);
@@ -1138,7 +1209,7 @@ function normalizeSession(s) {
     id: s.id || null, start: start, end: end,
     date_str: s.date_str || dateStr(new Date(start || Date.now())),
     title: title, day: s.day || new Date(start || Date.now()).toLocaleString('en-GB', {weekday: 'long'}),
-    exercises: ex, total_sets: has(s, 'total_sets') ? num(s.total_sets) : totalSets,
+    exercises: ex, notes: notes, total_sets: has(s, 'total_sets') ? num(s.total_sets) : totalSets,
     total_volume_kg: has(s, 'total_volume_kg') ? num(s.total_volume_kg) : volume,
     duration_min: has(s, 'duration_min') ? num(s.duration_min) : (end && start ? rnd((end - start) / 60000) : 0),
     live: Array.isArray(s.exercises) ? s : null
@@ -2027,14 +2098,15 @@ function exerciseHistory(name, ctx) {
     e = e1rm(setW(top), setR(top)); pr = e > best && best > 0; best = Math.max(best, e);
     pts.push({date: sessions[i].date_str, e1rm: e, w: setW(top), r: setR(top), pr: pr,
       volume: rnd(work.reduce(function (a, x) { return a + setW(x) * setR(x); }, 0)),
-      sets: work.map(function (x) { return {w: setW(x), r: setR(x), rpe: setRpe(x)}; })});   // rpe: phase U effort trend
+      sets: work.map(function (x) { return {w: setW(x), r: setR(x), rpe: setRpe(x)}; }),   // rpe: phase U effort trend
+      note: sessions[i].notes[name] || ''});                                                 // phase W: that day's note
   }
-  var names = {}, all;
-  sessions.forEach(function (s) { Object.keys(s.exercises).forEach(function (n) { names[n] = 1; }); });
+  var names = {}, all, recent = {}, cut = dateStr(new Date(num(ctx.now, Date.now()) - 56 * 864e5));
+  sessions.forEach(function (s) { Object.keys(s.exercises).forEach(function (n) { names[n] = 1; if (s.date_str >= cut) recent[n] = true; }); });
   asArray(ctx.custom).forEach(function (c) { var n = typeof c === 'string' ? c : (c && c.name); if (n) names[n] = 1; });
   all = Object.keys(names).sort();
   return {name: name, sessions: pts, muscles: musclesFor(name, ctx.custom),
-    note: (ctx.notes && ctx.notes[name]) || '', alternatives: alternatives(name, all, ctx.custom)};
+    note: (ctx.notes && ctx.notes[name]) || '', alternatives: alternatives(name, all, ctx.custom, {recent: recent})};
 }
 
 function routineConfig(v) {
@@ -2156,7 +2228,7 @@ function buildPlan(opts) {
       sets = sessions[i].exercises[name];
       if (!isStrength(sets)) continue;
       work = workSets(sets);
-      lastBy[name] = {date: sessions[i].date_str, sets: work};
+      lastBy[name] = {date: sessions[i].date_str, sets: work, note: sessions[i].notes[name] || ''};
       if (!weightsBy[name]) weightsBy[name] = [];
       for (j = 0; j < work.length; j++) {
         x = work[j]; weightsBy[name].push(setW(x));
@@ -2188,7 +2260,8 @@ function buildPlan(opts) {
       rest: COMPOUND.test(n) ? REST_COMPOUND : REST_ACCESSORY,
       best: bestBy[n] || {e1rm: 0, w: 0, r: 0, max_w: 0, reps: {}},
       recent: recentBy[n] || {e1rm: 0, top: 0},
-      group: classify(n), muscles: musclesFor(n, custom), note: notes[n] || ''};
+      group: classify(n), muscles: musclesFor(n, custom), note: notes[n] || '',
+      last_note: last.note || ''};                                   // phase W: last session's "just today" note
   }
   var byTitle = {}, titles = [], k;
   for (i = 0; i < sessions.length; i++) {
@@ -2524,10 +2597,15 @@ function applyOp(state, op, ctx) {
     plan = getPlan();
     info = plan && asArray(plan.exercises).filter(function (e) { return e.name === op.name; })[0];
     info = info || (typeof ctx.newExercise === 'function' ? ctx.newExercise(op.name) : newExercise(op.name, ctx));
-    if (asArray(ex.done).length) { exs.splice(i + 1, 0, clone(info)); s.current = i + 1; }
-    else { info.done = []; exs[i] = clone(info); }
+    info = clone(info);
+    if (neverDone(info)) info = swapStart(ex, info, typeof ctx.custom === 'function' ? ctx.custom() : ctx.custom);   // phase X
+    info.swapped_from = ex.swapped_from || ex.name;     // the done screen offers to keep the swap in the routine
+    if (asArray(ex.done).length) { info.done = []; exs.splice(i + 1, 0, info); s.current = i + 1; }
+    else { info.done = []; exs[i] = info; }
   } else if (kind === 'note') {
     for (k = 0; k < exs.length; k++) if (exs[k].name === op.name) exs[k].note = op.text || '';
+  } else if (kind === 'snote' && ex && !ex.cardio) {            // phase W: a note for today only (as gym_api)
+    ex.session_note = cleanNote(op.text);
   } else if (kind === 'select' && ex) {
     s.current = i;
   } else if (kind === 'rest') {
@@ -2574,7 +2652,7 @@ function csvRows(session) {
       k = 0;
       warm.concat(d.map(function (x) { return {d: x, kind: setTag(x.set_type)}; })).forEach(function (row) {
         var out = {title: title, start_time: s0, end_time: s1, description: 'Sollevo',
-          exercise_title: e.name, superset_id: gids[ssOf(e)] || '', exercise_notes: '', set_index: k++, set_type: row.kind,
+          exercise_title: e.name, superset_id: gids[ssOf(e)] || '', exercise_notes: cleanNote(e.session_note), set_index: k++, set_type: row.kind,
           weight_kg: fmtKg(row.d.w), reps: num(row.d.r), distance_km: '', duration_seconds: '',
           rpe: row.kind !== 'warmup' && row.d.rpe != null && row.d.rpe !== '' ? fmtG(row.d.rpe) : ''};
         if (isCardioSet(row.d)) {       // Hevy-style cardio row, as gym_api._write_csv
@@ -2588,6 +2666,7 @@ function csvRows(session) {
     }
   } else {
     var sup = session.supersets || {};                // edited sessions keep the letters in a small map
+    var exn = session.exNotes || {};                  // ... and today's notes (phase W)
     var names = Object.keys(session.exercises || {});
     gids = supersetIds(names.map(function (n) { return {name: n, ss: sup[n]}; }));
     for (i = 0; i < names.length; i++) {
@@ -2595,7 +2674,7 @@ function csvRows(session) {
       asArray(session.exercises[name]).forEach(function (x) {
         var hold = isTimedSet(x);
         rows.push({title: title, start_time: s0, end_time: s1, description: 'Sollevo',
-          exercise_title: name, superset_id: gids[supersetLetter(sup[name])] || '', exercise_notes: '', set_index: k++,
+          exercise_title: name, superset_id: gids[supersetLetter(sup[name])] || '', exercise_notes: isCardioSet(x) ? '' : cleanNote(exn[name]), set_index: k++,
           set_type: setTag(x.set_type),
           weight_kg: hold ? '' : fmtKg(setW(x)), reps: hold ? '' : setR(x), distance_km: '',
           duration_seconds: hold ? String(setSec(x)) : '', rpe: ''});
@@ -2632,13 +2711,13 @@ global.GymCore = {
   e1rm: e1rm, step: step, goalReps: goalReps, percentTable: percentTable, percentBase: percentBase, target: target, warmup: warmup, rpeOf: rpeOf, effortWord: effortWord, coachTip: coachTip, setCheck: setCheck, usualReps: usualReps, checkinState: checkinState,
   projection: projection, e1rmFit: e1rmFit,
   planSet: planSet, plannedNext: plannedNext,
-  musclesFor: musclesFor, alternatives: alternatives, classify: classify, setPresets: setPresets,
+  musclesFor: musclesFor, alternatives: alternatives, equipmentOf: equipmentOf, swapStart: swapStart, classify: classify, setPresets: setPresets,
   presets: function () { return PRESET_NAMES.slice(); }, exerciseDb: exerciseDb,
   rateLift: rateLift, score: score, muscleLevels: muscleLevels, overall: overall, progress: progress,
   bwRatio: bwRatio, weighInNear: weighInNear, latestWeighIn: latestWeighIn, perBodyweight: perBodyweight, bwStrength: bwStrength,
   bodyWeek: bodyWeek, weekStats: weekStats, history: exerciseHistory, buildPlan: buildPlan,
   effortSets: effortSets, effortTrend: effortTrend,
-  summary: summary, staleLive: staleLive, STALE_MS: STALE_MS, newExercise: newExercise, markPr: markPr, applyOp: applyOp, stats: stats, wrap: wrap,
+  summary: summary, staleLive: staleLive, cleanNote: cleanNote, STALE_MS: STALE_MS, newExercise: newExercise, markPr: markPr, applyOp: applyOp, stats: stats, wrap: wrap,
   insights: insights, weekStart: weekStart,
   isCardio: isCardio, isTimed: isTimed, isTimedSet: isTimedSet, setSec: setSec,
   cardioEntry: cardioEntry, cardioSummary: cardioSummary, cardioNotes: cardioNotes,

@@ -760,7 +760,7 @@ function exerciseSheet(name) {
     var h = hv[0], prog = hv[1], weighIns = Array.isArray(hv[2]) ? hv[2] : [];
     var S = (h.sessions || []).map(function (s) {
       var heavy = 0, reps = 0; (s.sets || []).forEach(function (x) { heavy = Math.max(heavy, x.w); reps += x.r; });
-      return {date: s.date, x: new Date(s.date + 'T12:00:00').getTime(), e1rm: s.e1rm, heavy: heavy, volume: s.volume, reps: reps, pr: s.pr, sets: s.sets || []};
+      return {date: s.date, x: new Date(s.date + 'T12:00:00').getTime(), e1rm: s.e1rm, heavy: heavy, volume: s.volume, reps: reps, pr: s.pr, sets: s.sets || [], note: s.note || ''};   // note: phase W
     });
     var repBest = {};                                   // best weight lifted for at least N reps
     S.forEach(function (s) { s.sets.forEach(function (x) {
@@ -866,7 +866,8 @@ function exerciseSheet(name) {
         target: (proj.level ? LV(proj.level) + ', ' : '') + kg(proj.target) + ' ' + U(), d: niceDate(dstr(proj.date))}) : '';
       q('exSess').innerHTML = V.slice(-10).reverse().map(function (s) {
         return '<div class="pgrow" style="cursor:default"><div><b>' + e(niceDate(s.date)) + (s.pr ? ' 🏆' : '') + '</b><small>' +
-          e(s.sets.map(function (x) { return (x.w ? kg(x.w) + '×' : '') + x.r; }).join(' · ')) + '</small></div><span class="v">' + kg(s.e1rm) + '<small>' + U() + ' 1RM</small></span></div>';
+          e(s.sets.map(function (x) { return (x.w ? kg(x.w) + '×' : '') + x.r; }).join(' · ')) + '</small></div><span class="v">' + kg(s.e1rm) + '<small>' + U() + ' 1RM</small></span></div>' +
+          (s.note ? '<p class="pgsub" style="margin:-2px 2px 8px">' + e(s.note) + '</p>' : '');   // that day's note (phase W)
       }).join('') || '<p class="cempty">' + empty + '</p>';
     }
     /* Where each per-kg point's bodyweight came from: the nearest weigh-in, or today's weight (approx). */

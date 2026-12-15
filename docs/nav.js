@@ -117,7 +117,7 @@ function reg() {
     {id: 'devices', ic: '🔑', title: 'Other devices', keywords: ['device', 'login', 'code', 'another phone', 'computer'], tab: 'me', open: function () { if (global.GymProfile) { global.GymProfile.open(); setTimeout(function () { if (global.Social) global.Social.device && global.Social.device(); scrollTo('devBox'); }, 400); } }},
 
     /* Settings + help */
-    {id: 'settings', ic: '⚙️', title: 'Settings & backup', keywords: ['settings', 'backup', 'restore', 'export', 'csv', 'download', 'about', 'home cards'], tab: 'me', open: function () { openSettingsAnd(); }},
+    {id: 'settings', ic: '⚙️', title: 'Settings & backup', keywords: ['settings', 'backup', 'restore', 'export', 'csv', 'download', 'about', 'home cards', 'import', 'hevy', 'strong', 'fitnotes', 'jefit'], tab: 'me', open: function () { openSettingsAnd(); }},
     {id: 'units', ic: '⚖️', title: 'Units: kg or lb', keywords: ['units', 'kg', 'kilograms', 'lb', 'lbs', 'pounds', 'imperial', 'metric'], tab: 'me', open: function () { openSettingsAnd('unitsRow'); }},
     {id: 'homecards', ic: '🏠', title: 'Home cards', keywords: ['home cards', 'hide cards', 'this week card', 'focus card', 'show', 'hide'], tab: 'me', open: function () { openSettingsAnd('weekcardRow'); }},
     {id: 'theme', ic: '🎨', title: 'Theme & colours', keywords: ['theme', 'colour', 'color', 'dark', 'light', 'accent', 'palette', 'midnight', 'ember', 'bloom', 'violet', 'aurora'], tab: 'me', open: function () { openSettingsAnd('themeRow'); }},

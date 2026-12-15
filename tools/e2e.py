@@ -2023,6 +2023,195 @@ def run_addset(pw, engine: str, device: str, url: str) -> list[str]:
     return problems
 
 
+def run_notes(pw, engine: str, device: str, url: str) -> list[str]:
+    """Exercise notes (phase W): a "just today" note is saved with the workout, shows in History and once
+    as "Last time" next session, is editable in the workout editor, and never replaces the sticky note."""
+    problems: list[str] = []
+    browser = getattr(pw, engine).launch()
+    ctx = browser.new_context(**pw.devices[device], service_workers="allow", locale="en-GB")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(f"notes pageerror: {e}"))
+    page.goto(url)
+    page.wait_for_selector("#onSave", state="visible", timeout=15000)
+    page.fill('.cxw[data-ex="Bench Press (Barbell)"]', "60")
+    tap(page, "#onSave")
+    page.wait_for_function("document.getElementById('lvNum').textContent.trim() !== '–'", timeout=10000)
+    page.wait_for_timeout(1500); tap(page, "#lvup")
+    tap(page, "#goSug"); page.wait_for_selector("#work.on", timeout=10000); page.wait_for_timeout(300)
+    name = page.evaluate("curEx().name")
+    # a sticky note first, then a note for today
+    tap(page, "#tNote"); page.wait_for_selector("#nTxt", state="visible", timeout=5000)
+    page.fill("#nTxt", "Seat 4"); tap(page, "#nSave"); page.wait_for_timeout(600)
+    tap(page, "#tNote"); page.wait_for_selector("#nkindRow", state="visible", timeout=5000)
+    page.click('#nkindRow [data-nkind="today"]')
+    if page.input_value("#nTxt") != "":
+        problems.append("switching to Just today should show today's (empty) note, not the sticky one")
+    page.fill("#nTxt", "Left shoulder clicky"); tap(page, "#nSave"); page.wait_for_timeout(600)
+    txt = page.inner_text("#exNote")
+    if "Seat 4" not in txt or "Today: Left shoulder clicky" not in txt:
+        problems.append(f"under the exercise: the sticky note and today's note should both show: {txt!r}")
+    tap(page, "#logBtn"); page.wait_for_timeout(500)
+    if page.locator("#rest.on").count(): tap(page, "#restSkip")
+    tap(page, "#finishBtn"); page.wait_for_selector("#fYes", state="visible", timeout=5000); tap(page, "#fYes")
+    page.wait_for_selector("#done.on", timeout=10000)
+    csv = page.evaluate("Store.sessions().then(function (s) { return GymCore.csv(s); })")
+    if "Left shoulder clicky" not in csv:
+        problems.append("the CSV should carry today's note in exercise_notes")
+    page.locator("#homeBtn").scroll_into_view_if_needed(); page.click("#homeBtn"); page.wait_for_timeout(600)
+    page.evaluate("historySheet(%r)" % name); page.wait_for_selector("#sheetBody .hnote", timeout=8000)
+    if "Left shoulder clicky" not in page.inner_text("#sheetBody .hnote"):
+        problems.append("History should show the session's note")
+    page.screenshot(path=SHOTS / f"{engine}-notes-history.png")
+    page.evaluate("closeSheet()"); page.wait_for_timeout(300)
+    # next session: shown once as "Last time" until the first set
+    tap(page, "#goSug"); page.wait_for_selector("#work.on", timeout=10000); page.wait_for_timeout(400)
+    page.evaluate("op({op: 'select', ex: live.exercises.findIndex(function (e) { return e.name === %r; })})" % name)
+    page.wait_for_timeout(400)
+    txt = page.inner_text("#exNote")
+    if "Last time: Left shoulder clicky" not in txt or "Seat 4" not in txt:
+        problems.append(f"next session should show 'Last time' under the sticky note: {txt!r}")
+    page.screenshot(path=SHOTS / f"{engine}-notes-lasttime.png")
+    tap(page, "#discardBtn"); page.wait_for_selector("#dYes", state="visible", timeout=5000); tap(page, "#dYes")
+    page.wait_for_timeout(600)
+    # the editor: the note is there and an edit sticks
+    wid = page.evaluate("Store.workouts().then(function (l) { return l[0].id; })")
+    page.evaluate("workoutEditor(%r)" % wid); page.wait_for_selector('#wBody input[data-k="exnote"]', timeout=8000)
+    inp = page.locator('#wBody input[data-k="exnote"]').first
+    if inp.input_value() != "Left shoulder clicky":
+        problems.append(f"the editor should show the note: {inp.input_value()!r}")
+    inp.fill("Shoulder fine after warm-up"); tap(page, "#wSave")
+    page.wait_for_function("!document.getElementById('sheet').classList.contains('on')", timeout=8000)
+    note = page.evaluate("Store.workout(%r).then(function (w) { return (w.exercises.filter(function (e) { return e.note; })[0] || {}).note; })" % wid)
+    if note != "Shoulder fine after warm-up":
+        problems.append(f"an edited note should stick, got {note!r}")
+    browser.close()
+    print(f"  {engine}: notes ok" if not problems else f"  {engine}: notes problems {len(problems)}")
+    return problems
+
+
+def run_swap(pw, engine: str, device: str, url: str) -> list[str]:
+    """Smarter swap (phase X): the busy filter limits the list, a never-done exercise starts from an estimate
+    (not 20 kg x 10), and the done screen offers to keep the swap in the routine."""
+    problems: list[str] = []
+    browser = getattr(pw, engine).launch()
+    ctx = browser.new_context(**pw.devices[device], service_workers="allow", locale="en-GB")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(f"swap pageerror: {e}"))
+    page.goto(url)
+    page.wait_for_selector("#onSave", state="visible", timeout=15000)
+    page.fill('.cxw[data-ex="Squat (Barbell)"]', "100")
+    page.fill('.cxw[data-ex="Bench Press (Barbell)"]', "80")
+    tap(page, "#onSave")
+    page.wait_for_function("document.getElementById('lvNum').textContent.trim() !== '–'", timeout=10000)
+    page.wait_for_timeout(1500); tap(page, "#lvup")
+    tap(page, "#goSug"); page.wait_for_selector("#work.on", timeout=10000); page.wait_for_timeout(300)
+    i = page.evaluate("live.exercises.findIndex(function (e) { return /Squat \\(Barbell\\)/.test(e.name); })")
+    if i < 0:
+        problems.append("the suggested routine should have a barbell squat"); browser.close(); return problems
+    page.evaluate("op({op: 'select', ex: %d})" % i); page.wait_for_timeout(300)
+    routine, before = page.evaluate("[live.routine, live.exercises[%d].target[0].w]" % i)
+    tap(page, "#tSwap"); page.wait_for_selector("#swFilter", state="visible", timeout=5000)
+    page.wait_for_selector("#swList .it", timeout=8000)
+    page.click('#swFilter [data-swf="db"]'); page.wait_for_timeout(300)
+    names = page.evaluate("Array.from(document.querySelectorAll('#swList .it b')).map(function (b) { return b.textContent; })")
+    eqs = page.evaluate("Array.from(document.querySelectorAll('#swList .it b')).map(function (b) { return b.textContent; })"
+                        ".map(function (n) { var e = plan.exercises.filter(function (x) { return exn(x.name) === n; })[0]; return e ? GymCore.equipmentOf(e.name) : '?'; })")
+    if not names or any(e not in ("dumbbell", "kettlebell") for e in eqs):
+        problems.append(f"Dumbbells only should list only dumbbell lifts: {list(zip(names, eqs))}")
+    page.screenshot(path=SHOTS / f"{engine}-swap-filter.png")
+    page.locator("#swList .it").first.click(); page.wait_for_timeout(600)
+    new = page.evaluate("live.exercises[live.current]")
+    if new.get("swapped_from") != page.evaluate("live.exercises[%d].name" % i) and new.get("swapped_from") is None:
+        problems.append("a swapped-in exercise should remember what it replaced")
+    w = (new.get("target") or [{}])[0].get("w")
+    if not w or w == 20 or "estimated from" not in (new.get("why") or ""):
+        problems.append(f"a never-done swap should start from an estimate, got {w} ({new.get('why')!r})")
+    tap(page, "#logBtn"); page.wait_for_timeout(500)
+    if page.locator("#rest.on").count(): tap(page, "#restSkip")
+    tap(page, "#finishBtn"); page.wait_for_selector("#fYes", state="visible", timeout=5000); tap(page, "#fYes")
+    page.wait_for_selector("#done.on", timeout=10000)
+    try:
+        page.wait_for_selector("#sSwap .swkeep .yes", timeout=5000)
+    except Exception:
+        problems.append("the done screen should offer to keep the swap")
+    else:
+        page.screenshot(path=SHOTS / f"{engine}-swap-keep.png")
+        page.locator("#sSwap .swkeep .yes").scroll_into_view_if_needed(); page.click("#sSwap .swkeep .yes"); page.wait_for_timeout(800)
+        got = page.evaluate("Store.plan().then(function (p) { var r = p.routines.filter(function (x) { return x.name === %r; })[0];"
+                            " return r ? r.exercises.map(function (e) { return e.name; }) : []; })" % routine)
+        if new["name"] not in got or any("Squat (Barbell)" == n for n in got):
+            problems.append(f"keeping the swap should put {new['name']!r} in {routine!r} instead of the squat: {got}")
+    browser.close()
+    print(f"  {engine}: swap ok" if not problems else f"  {engine}: swap problems {len(problems)}")
+    return problems
+
+
+def run_import(pw, engine: str, device: str, url: str) -> list[str]:
+    """Import from another app (phase Z): a Strong export through the real file picker, the unit question, a
+    preview with totals, the import itself (in kg), a second import of the same file skips it all, and Undo."""
+    problems: list[str] = []
+    fix = Path(__file__).resolve().parent / "fixtures" / "import"
+    browser = getattr(pw, engine).launch()
+    ctx = browser.new_context(**pw.devices[device], service_workers="allow", locale="en-GB")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(f"import pageerror: {e}"))
+    page.on("dialog", lambda d: d.accept())
+    page.goto(url)
+    page.wait_for_selector("#onSave", state="visible", timeout=15000)
+    tap(page, "#onSkip") if page.locator("#onSkip").count() else None
+    page.wait_for_timeout(800)
+
+    def start_import(name):
+        open_settings(page)
+        page.locator("#setImport").scroll_into_view_if_needed()
+        with page.expect_file_chooser() as fc:
+            page.click("#setImport")
+        fc.value.set_files(str(fix / name))
+        page.wait_for_selector("#impGo", state="visible", timeout=8000)
+
+    start_import("strong.csv")
+    if not page.locator('#impunitRow [data-impunit="lb"]').count():
+        problems.append("a Strong file should ask kg or lb")
+    else:
+        page.click('#impunitRow [data-impunit="lb"]'); page.wait_for_timeout(200)
+    summ = page.inner_text("#impSum")
+    if "2 workouts" not in summ or "7 sets" not in summ:
+        problems.append(f"the preview should count 2 workouts and 7 sets: {summ!r}")
+    page.screenshot(path=SHOTS / f"{engine}-import-preview.png")
+    tap(page, "#impGo")
+    try:
+        page.wait_for_selector("#impOk", state="visible", timeout=10000)
+        tap(page, "#impOk")
+    except Exception:
+        problems.append("after importing, one 'Your history is in' sheet should show")
+    got = page.evaluate("Store.sessions().then(function (l) { return l.filter(function (s) { return s.import_id; }).map(function (s) {"
+                        " return [s.title, (s.exercises['Bench Press (Barbell)'] || []).map(function (x) { return x.weight_kg; })]; }); })")
+    if len(got) != 2 or got[0][1][:2] != [43.09, 61.23]:
+        problems.append(f"the import should hold 2 workouts with 95/135 lb bench in kg: {got}")
+    # the same file again: everything is already there
+    page.wait_for_timeout(300)
+    start_import("strong.csv")
+    page.click('#impunitRow [data-impunit="lb"]'); page.wait_for_timeout(200)
+    summ = page.inner_text("#impSum")
+    if "2 already in Sollevo" not in summ or not page.locator("#impGo[disabled]").count():
+        problems.append(f"importing the same file twice should skip both workouts: {summ!r}")
+    page.evaluate("closeSheet()"); page.wait_for_timeout(300)
+    # Undo from Settings
+    open_settings(page)
+    try:
+        page.wait_for_selector("#setImports .impundo", timeout=5000)
+        page.locator("#setImports .impundo").first.scroll_into_view_if_needed(); page.click("#setImports .impundo")
+        page.wait_for_timeout(800)
+    except Exception:
+        problems.append("Settings should offer to undo the import")
+    left = page.evaluate("Store.sessions().then(function (l) { return l.filter(function (s) { return s.import_id; }).length; })")
+    if left != 0:
+        problems.append(f"undo should remove the imported workouts, {left} left")
+    browser.close()
+    print(f"  {engine}: import ok" if not problems else f"  {engine}: import problems {len(problems)}")
+    return problems
+
+
 def run_i18n(pw, engine: str, device: str, url: str) -> list[str]:
     """Languages: an Italian phone opens in Italian; Settings → Language switches to English and back to
     Automatic (each a reload); no missing-key warnings; tab labels fit at 360 px. Screenshots for the review."""
@@ -2132,6 +2321,9 @@ def main() -> int:
                 problems += run_units(pw, engine, device, url)
                 problems += run_autosave(pw, engine, device, url)
                 problems += run_addset(pw, engine, device, url)
+                problems += run_notes(pw, engine, device, url)
+                problems += run_swap(pw, engine, device, url)
+                problems += run_import(pw, engine, device, url)
                 problems += run_i18n(pw, engine, device, url)
             except Exception as e:  # a timeout means a step never happened
                 where = next((f"line {fr.lineno}: " for fr in reversed(traceback.extract_tb(e.__traceback__)) if fr.filename == __file__), "")

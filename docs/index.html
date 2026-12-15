@@ -346,6 +346,21 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
 .chip{font-size:11.5px;font-weight:700;border-radius:999px;padding:4px 9px;margin:0 5px 5px 0;background:rgba(var(--volt-rgb),.14);color:var(--accent-text)}
 .chip.s{background:var(--card2);color:var(--dim)}
 .note{margin-top:8px;font-size:13.5px;color:#cfd3da;background:var(--bg2);border-radius:12px;padding:9px 11px;border-left:3px solid var(--accent-text)}
+.note.today,.note.last{border-left-color:var(--line)}.note.last{color:var(--dim)}
+.impf{display:flex;align-items:center;gap:10px;margin:6px 0}.impf span{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}
+.impf select{flex:1.2;min-width:0;margin:0;height:44px}
+.impsample{overflow-x:auto;margin:10px 0;border:1px solid var(--line);border-radius:12px}
+.impsample table{border-collapse:collapse;font-size:12px}.impsample th,.impsample td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}
+.impsample th{color:var(--dim)}
+.swkeep{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.swkeep p{margin:0 0 10px;font-size:14px;line-height:1.35}
+.swkb{display:flex;gap:8px}.swkb button{flex:1;min-height:44px;border-radius:12px;font-weight:800;background:var(--card2)}
+.swkb .yes{background:var(--volt);color:#0c0e12}.swkb button:active{transform:scale(.96)}
+.swf{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px;scrollbar-width:none}
+.swf button{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--dim);font-weight:700;font-size:13px}
+.swf button.on{border-color:var(--accent-text);color:var(--accent-text)}
+.swf button:active{transform:scale(.96)}
+.hnote{margin:-4px 2px 8px;font-size:12.5px;color:var(--dim);overflow-wrap:anywhere}
 .tools{display:flex;margin:12px -4px 0}
 .tools button{flex:1;margin:0 4px;height:40px;border-radius:13px;background:var(--card2);font-size:13px;font-weight:700;color:#cfd3da;transition:transform .12s var(--ease)}
 .tools button:active{transform:scale(.95)}
@@ -546,6 +561,7 @@ textarea.txt{min-height:96px;resize:none}
   <p class="sub" id="sSub"></p>
   <div class="big" id="sStats" style="text-align:left"></div>
   <div id="sPrs" style="text-align:left;margin-top:16px"></div>
+  <div id="sSwap" style="text-align:left"></div>
   <div id="workoutEval"></div>
   <div id="nextPlan" style="text-align:left"></div>
   <div id="doneRate" style="text-align:left;max-width:380px;margin:0 auto"></div>
@@ -619,6 +635,7 @@ textarea.txt{min-height:96px;resize:none}
 <script src="character.js"></script>
 <script src="photo.js"></script>
 <script src="gymcore.js"></script>
+<script src="importer.js"></script>
 <script src="gymcache.js"></script>
 <script src="gymstore.js"></script>
 <script src="backupcrypt.js"></script>
@@ -1191,6 +1208,7 @@ var HELP_TOPICS = [
     '<li>Install the watch app from the Sollevo download page.</li></ul>'],
   ['Backups and export',
     '<ul><li><b>Download backup (JSON)</b> saves everything. Restore it on any device. Make one before changing phone.</li>' +
+    '<li>' + trh('help.notes') + '</li><li>' + trh('help.swap') + '</li><li>' + trh('help.import') + '</li>' +
     '<li><b>Saved as you go.</b> Every set is stored on the phone the moment you log it, so closing the app or losing signal loses nothing. If you forget to tap Finish, the workout is finished for you after 3 hours without a new set: it ends a minute after your last set and goes into your history. Discard can be undone for a few seconds.</li>' +
     '<li><b>Weight units</b> (top of Settings): kilograms or pounds. It changes what you see and type everywhere, the watch too, and the coach rounds to 2.5 lb (warm-ups to 5 lb, a 45 lb bar). Your workouts are always kept in kg, so you can switch back and forth without changing anything; the CSV stays in kg like other apps.</li>' +
     '<li><b>Download workouts (CSV)</b> gives a spreadsheet of your workouts that opens in any spreadsheet app.</li></ul>'],
@@ -1434,7 +1452,7 @@ function workoutEditor(id, opts) {
   var isNew = !id;
   if (isNew && !(opts.date && opts.date <= todayStr())) { toast('You can only log workouts on days that have happened'); return; }
   (isNew ? Promise.resolve({title: '', exercises: [], editable: true, date_str: opts.date, duration_min: 60, note: ''}) : Store.workout(id)).then(function (w) {
-    var ex = w.exercises.map(function (e) { return {name: e.name, ss: e.ss || '', sets: e.sets.map(function (x) { return JSON.parse(JSON.stringify(x)); })}; });
+    var ex = w.exercises.map(function (e) { return {name: e.name, ss: e.ss || '', note: e.note || '', sets: e.sets.map(function (x) { return JSON.parse(JSON.stringify(x)); })}; });
     var ro = !w.editable;
     var t0 = '18:00';
     if (isNew && w.date_str === todayStr()) { var nd = new Date(Date.now() - 3600e3); t0 = nd.getDate() === new Date().getDate() ? hhmm(nd) : '00:00'; }
@@ -1496,7 +1514,10 @@ function workoutEditor(id, opts) {
               '<input class="txt num" type="number" inputmode="decimal" step="any" min="0" data-k="w" data-e="' + i + '" data-s="' + j + '" value="' + fmtW(x.w) + '"><span class="u">' + UL() + '</span>' +
               '<input class="txt num" type="number" inputmode="numeric" min="0" data-k="r" data-e="' + i + '" data-s="' + j + '" value="' + x.r + '"><span class="u">reps</span>' +
               '<button data-a="dset" data-e="' + i + '" data-s="' + j + '" aria-label="Remove set">\u2715</button></div>';
-          }).join('') + (ro ? '' : '<button class="wadd" data-a="aset" data-e="' + i + '">' + (isCardioEx(e) ? '+ Add interval' : '+ Add set') + '</button>') + '</div>';
+          }).join('') + (ro ? '' : '<button class="wadd" data-a="aset" data-e="' + i + '">' + (isCardioEx(e) ? '+ Add interval' : '+ Add set') + '</button>') +
+          (isCardioEx(e) ? '' : ro ? (e.note ? '<p class="hnote" style="margin:6px 2px 0">' + esc(e.note) + '</p>' : '')   // phase W
+            : '<input class="txt" type="text" maxlength="300" data-k="exnote" data-e="' + i + '" value="' + esc(e.note) + '" placeholder="' +
+              esc(tr('note.editorPh')) + '" aria-label="' + esc(tr('note.editorAria', {name: exn(e.name)})) + '" style="margin:6px 0 0">') + '</div>';
       }).join('') || '<p class="wro">' + (isNew ? 'Add the exercises you did below (search), then their sets.' : 'No sets left \u2014 add an exercise, or delete the workout.') + '</p>';
     }
     draw();
@@ -1505,6 +1526,7 @@ function workoutEditor(id, opts) {
     if (ro) return;
     $('wBody').oninput = function (e) {
       var t = e.target, k = t.getAttribute('data-k'); if (!k) return;
+      if (k === 'exnote') { ex[+t.getAttribute('data-e')].note = t.value; return; }   // phase W: that day's note
       var x = ex[+t.getAttribute('data-e')].sets[+t.getAttribute('data-s')];
       if (k === 'mode') x.mode = t.value;
       else if (k === 'min') x.sec = Math.round((parseFloat(t.value) || 0) * 60);
@@ -1861,6 +1883,8 @@ function render() {
   var soreBtn = $('exChips').querySelector('[data-sore]');
   if (soreBtn) soreBtn.onclick = function () { buzz(8); swapSheet(idx, ex.name); };
   $('exNote').innerHTML = (ex.note ? '<div class="note">' + esc(ex.note) + '</div>' : '') +
+    (ex.session_note ? '<div class="note today">' + trh('note.todayLine', {text: ex.session_note}) + '</div>'
+      : ex.last_note && !ex.done.length ? '<div class="note last">' + trh('note.lastLine', {text: ex.last_note}) + '</div>' : '') +
     (window.Social && Social.nudge ? Social.nudge(ex.name) : '');     // a friend's "add more weight!" on my last one
   if (ex.cardio && window.Cardio) {                 // cardio: timer panel instead of kg/reps steppers
     stepRow.style.display = 'none'; Cardio.render(ex, idx);
@@ -2271,9 +2295,176 @@ function confetti() {
 
 /* ---------- summary */
 var summaryShownFor = null;
+/* ---------- import from another app (phase Z). Parsing is importer.js; this is the flow:
+ * pick a file -> (map columns, for an unknown CSV) -> one preview sheet: unit, the names that need a decision,
+ * the totals -> import. Nothing is written before the Import button. Device only (not in owner mode). */
+var IMP_FORMATS = {hevy: 'Hevy', strong: 'Strong', fitnotes: 'FitNotes', jefit: 'JEFIT', generic: 'CSV'};
+function importFlow() {
+  Store.pickFile().then(function (text) {
+    if (!text) return;
+    var file = Importer.read(text);
+    if (!file.rows.length) { toast(tr('imp.empty')); return; }
+    if (file.format === 'generic') importMapSheet(file); else importPreview(file, file.mapping);
+  }).catch(function (e) { if (e && e.message !== 'No file selected') toast(tr('imp.readFail')); });
+}
+/* An unknown CSV: say which column is what (guessed from the headers; the first rows show underneath). */
+function importMapSheet(file) {
+  /* i18n-keys: imp.pick imp.none imp.f.date imp.f.title imp.f.exercise imp.f.weight imp.f.reps imp.f.unit imp.f.set imp.f.rpe imp.f.notes */
+  var F = ['date', 'exercise', 'weight', 'reps', 'title', 'unit', 'set', 'rpe', 'notes'], m = file.mapping;
+  var opt = function (k) {
+    return '<option value="">' + esc(tr(k === 'date' || k === 'exercise' || k === 'reps' ? 'imp.pick' : 'imp.none')) + '</option>' +
+      file.headers.map(function (h) { return '<option' + (m[k] === h ? ' selected' : '') + '>' + esc(h) + '</option>'; }).join('');
+  };
+  var sample = file.rows.slice(0, 5).map(function (r) {
+    return '<tr>' + file.headers.map(function (h) { return '<td>' + esc(String(r[h]).slice(0, 24)) + '</td>'; }).join('') + '</tr>';
+  }).join('');
+  openSheet('<h2 style="margin:0 0 4px;font-size:22px">' + trh('imp.mapTitle') + '</h2><p class="sub" style="margin-bottom:10px">' + trh('imp.mapSub') + '</p>' +
+    F.map(function (k) { return '<label class="impf"><span>' + trh('imp.f.' + k) + '</span><select class="txt" data-f="' + k + '">' + opt(k) + '</select></label>'; }).join('') +
+    '<div class="impsample"><table><tr>' + file.headers.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' + sample + '</table></div>' +
+    '<button class="log" id="impNext">' + trh('imp.next') + '</button>');
+  $('impNext').onclick = function () {
+    var mp = {};
+    Array.prototype.forEach.call($('sheetBody').querySelectorAll('select[data-f]'), function (sel) { mp[sel.getAttribute('data-f')] = sel.value || null; });
+    if (!mp.date || !mp.exercise || !mp.reps) { toast(tr('imp.needCols')); return; }
+    buzz(); file.needsUnit = !mp.unit; importPreview(file, mp);
+  };
+}
+function importPreview(file, mapping) {
+  Promise.all([Store.sessions(), Store.get('importMap'), Store.plan()]).then(function (v) {
+    var existing = GymCore.normalizeSessions(v[0] || []), remembered = v[1] || {}, pl = v[2] || {};
+    var known = {};
+    GymCore.presets().forEach(function (n) { known[n] = 1; });
+    existing.forEach(function (s) { Object.keys(s.exercises).forEach(function (n) { known[n] = 1; }); });
+    (pl.exercises || []).forEach(function (e) { known[e.name] = 1; });
+    var src = {};
+    file.rows.forEach(function (r) { var n = mapping.exercise ? String(r[mapping.exercise] || '').trim() : ''; if (n) src[n] = 1; });
+    var match = Importer.matchNames(Object.keys(src), Object.keys(known));
+    var ask = Object.keys(src).filter(function (n) { return !match[n].to && !remembered[n]; }).sort();
+    var unit = file.unit || GymCore.unit();
+    var UNITS2 = [{id: 'kg', name: 'kg'}, {id: 'lb', name: 'lb'}];
+    openSheet('<h2 style="margin:0 0 4px;font-size:22px">' + trh('imp.title', {app: IMP_FORMATS[file.format] || 'CSV'}) + '</h2>' +
+      '<p class="sub" id="impSum" style="margin-bottom:10px"></p>' +
+      (file.needsUnit ? choiceRow('impunit', trh('imp.unitQ'), UNITS2, unit) : '') +
+      (ask.length ? '<div class="label" style="margin:10px 0 4px">' + trh('imp.askTitle', {n: ask.length}) + '</div>' +
+        '<p class="sub" style="margin:0 0 6px;font-size:13px">' + trh('imp.askSub') + '</p>' +
+        ask.map(function (n, i) {
+          var g = match[n].guesses, pick = match[n].score >= 0.35 && g.length ? g[0] : '__own';
+          return '<label class="impf"><span>' + esc(n) + '</span><select class="txt" data-n="' + i + '">' +
+            g.map(function (x) { return '<option value="' + esc(x) + '"' + (x === pick ? ' selected' : '') + '>' + esc(exn(x)) + '</option>'; }).join('') +
+            '<option value="__own"' + (pick === '__own' ? ' selected' : '') + '>' + esc(tr('imp.own')) + '</option></select></label>';
+        }).join('') : '') +
+      '<button class="log" id="impGo" disabled>' + trh('imp.go') + '</button>');
+    var plan2 = null;
+    function names() {
+      var out = {};
+      Object.keys(src).forEach(function (n) { out[n] = remembered[n] || match[n].to || n; });
+      Array.prototype.forEach.call($('sheetBody').querySelectorAll('select[data-n]'), function (sel) {
+        var n = ask[+sel.getAttribute('data-n')]; out[n] = sel.value === '__own' ? n : sel.value;
+      });
+      return out;
+    }
+    function compute() {
+      var nm = names(), list = Importer.sessions(file, {unit: unit, mapping: mapping, names: nm, lang: navigator.language});
+      var d = Importer.dedupe(list, existing), sets = 0, own = 0;
+      d.fresh.forEach(function (s) { Object.keys(s.exercises).forEach(function (n) { sets += s.exercises[n].length; }); });
+      Object.keys(nm).forEach(function (n) { if (nm[n] === n && !known[n]) own++; });
+      plan2 = {fresh: d.fresh, names: nm};
+      var md = {day: 'numeric', month: 'short', year: 'numeric'};
+      var span = d.fresh.length ? I18n.date(d.fresh[0].start, md) + ' \u2013 ' + I18n.date(d.fresh[d.fresh.length - 1].start, md) : '';
+      $('impSum').innerHTML = trh('imp.sum', {n: d.fresh.length, sets: sets, span: span}) +
+        (d.dupes ? ' ' + trh('imp.dupes', {n: d.dupes}) : '') + (own ? ' ' + trh('imp.ownN', {n: own}) : '') +
+        (list.skipped ? ' ' + trh('imp.skipped', {n: list.skipped}) : '');
+      $('impGo').disabled = !d.fresh.length;
+      $('impGo').innerHTML = trh('imp.goN', {n: d.fresh.length});
+    }
+    if (file.needsUnit) wireChoiceRow('impunit', {value: unit}, function (id) { unit = id; compute(); });
+    $('sheetBody').onchange = function (e) { if (e.target.closest('select[data-n]')) compute(); };
+    compute();
+    $('impGo').onclick = function () {
+      if (!plan2 || !plan2.fresh.length) return;
+      buzz([10, 40, 10]); $('impGo').disabled = true;
+      var nm = plan2.names, mine = Object.keys(nm).filter(function (n) { return nm[n] === n && !known[n]; });
+      var chain = Promise.resolve();
+      mine.forEach(function (n) {            // "my own exercise": muscles from the closest preset, one at a time
+        var g = (match[n].guesses || [])[0], mu = g ? GymCore.musclesFor(g) : {primary: [], secondary: []};
+        chain = chain.then(function () {
+          return Store.customExercise({name: n, equipment: GymCore.equipmentOf(n), primary: mu.primary.slice(0, 1),
+            secondary: mu.secondary, ref_max: null});
+        });
+      });
+      var keep = {};
+      Object.keys(remembered).forEach(function (k) { keep[k] = remembered[k]; });
+      ask.forEach(function (n) { keep[n] = nm[n]; });
+      chain.then(function () { return Store.set('importMap', keep); })
+        .then(function () { return Store.importWorkouts(plan2.fresh, IMP_FORMATS[file.format] || 'CSV'); })
+        .then(function (r) {
+          closeSheet();
+          if (window.Progress && Progress.invalidate) Progress.invalidate();
+          loadPlan(); loadProgress();
+          if (window.Achieve && Achieve.refresh) Achieve.refresh();
+          setTimeout(function () {
+            openSheet('<h2 style="margin:0 0 6px;font-size:24px">' + trh('imp.doneTitle') + '</h2><p class="sub">' +
+              trh('imp.doneSub', {n: r.n}) + '</p><button class="log" id="impOk">' + trh('autosave.ok') + '</button>');
+            $('impOk').onclick = function () { buzz(); closeSheet(); };
+          }, 250);
+        }).catch(function () { toast(tr('common.couldNotSave')); $('impGo').disabled = false; });
+    };
+  });
+}
+/* Settings: undo an import from the last 30 days, whole. */
+function importUndoRows(box) {
+  if (!box || !Store.imports) return;
+  Store.imports().then(function (l) {
+    box.innerHTML = l.slice().reverse().map(function (x) {
+      return '<button class="finish impundo" data-imp="' + esc(x.id) + '">' +
+        trh('imp.undo', {app: x.label || 'CSV', d: I18n.date(x.at, {day: 'numeric', month: 'short'}), n: x.n}) + '</button>';
+    }).join('');
+    box.onclick = function (e) {
+      var b = e.target.closest('[data-imp]'); if (!b) return;
+      if (!confirm(tr('imp.undoAsk'))) return;
+      buzz(); b.disabled = true;
+      Store.undoImport(b.getAttribute('data-imp')).then(function (r) {
+        toastOk(tr('imp.undone', {n: r.n})); b.remove();
+        if (window.Progress && Progress.invalidate) Progress.invalidate();
+        loadPlan(); loadProgress();
+      });
+    };
+  });
+}
+
+/* Keep a swap (phase X): for each exercise swapped in today, done at least once, whose original is in this
+ * routine (and the new one isn't), ask once whether the routine should use it from now on. Never automatic. */
+function swapKeepCard(sess) {
+  var box = $('sSwap'); if (!box) return;
+  box.innerHTML = '';
+  var r = plan && (plan.routines || []).filter(function (x) { return x.name === sess.routine; })[0];
+  if (!r || !Store.routine) return;
+  var names = (r.exercises || []).map(function (e) { return e.name; });
+  (sess.exercises || []).forEach(function (e) {
+    var from = e.swapped_from;
+    if (!from || !(e.done || []).length || names.indexOf(from) < 0 || names.indexOf(e.name) >= 0) return;
+    var card = document.createElement('div'); card.className = 'swkeep';
+    card.innerHTML = '<p>' + trh('swap.keepQ', {to: exn(e.name), from: exn(from), routine: sess.routine}) + '</p>' +
+      '<div class="swkb"><button type="button" class="yes">' + trh('swap.keepYes') + '</button>' +
+      '<button type="button" class="no">' + trh('swap.keepNo') + '</button></div>';
+    card.querySelector('.no').onclick = function () { buzz(); card.remove(); };
+    card.querySelector('.yes').onclick = function () {
+      buzz();
+      var list = (r.exercises || []).map(function (x) {
+        return {name: x.name === from ? e.name : x.name, ss: GymCore.supersetLetter(x.ss)};
+      });
+      Store.routine({name: r.name, exercises: list, old_name: r.name}).then(function () {
+        card.innerHTML = '<p>' + trh('swap.kept', {to: exn(e.name), routine: r.name}) + '</p>';
+        loadPlan();
+      }).catch(function () { toast(tr('common.couldNotSave')); });
+    };
+    box.appendChild(card);
+  });
+}
 function renderSummary() {
   var s = live.summary || {};
   if (summaryShownFor === live.id) return; summaryShownFor = live.id;
+  swapKeepCard(live);
   if (IS_PUBLIC && window.Backup) Backup.snapshotAfterFinish();
   if (window.Social) Social.sync(true);
   $('sTitle').textContent = live.routine + ' done';
@@ -2478,7 +2669,8 @@ function historySheet(name) {
       '<div class="bodycard small" style="margin-bottom:12px"><div id="hMap"></div></div>' +
       '<div class="label" style="margin-top:4px">Sessions</div>' +
       S.slice().reverse().slice(0, 15).map(function (x) {
-        return '<div class="hrow"><div>' + ukd(x.date) + (x.pr ? ' <span class="pr">PR</span>' : '') + '</div><span class="num">' + setsTxt(x.sets) + '</span></div>';
+        return '<div class="hrow"><div>' + ukd(x.date) + (x.pr ? ' <span class="pr">PR</span>' : '') + '</div><span class="num">' + setsTxt(x.sets) + '</span></div>' +
+          (x.note ? '<div class="hnote">' + esc(x.note) + '</div>' : '');
       }).join('');
     $('sheetBody').innerHTML = html;
     $('sheetBody').insertBefore(chartsLink(), $('sheetBody').children[2] || null);
@@ -2510,13 +2702,32 @@ function chart(S) {
 }
 
 /* ---------- notes, swap */
-function noteSheet(name, text) {
-  openSheet('<h2 style="margin:0 0 4px;font-size:22px">Note</h2><p class="sub" style="margin-bottom:10px">' + esc(exn(name)) + ' · shows on the watch too</p>' +
-    '<textarea class="txt" id="nTxt" placeholder="Seat height 4, grip just outside the rings…">' + esc(text || '') + '</textarea>' +
-    '<button class="log" id="nSave">Save note</button>');
+/* i18n-keys: note.alwaysHint note.todayHint note.alwaysPh note.todayPh */
+/* Two kinds of note (phase W): "Every time" sticks to the exercise (shows on the watch too); "Just today" is
+ * saved with this workout, shows in its history and once as "Last time" next session. Cardio has only the first. */
+function noteSheet(idx) {
+  var e = live && live.exercises[idx]; if (!e) return;
+  var name = e.name, canToday = !e.cardio;
+  var kind = canToday && e.session_note && !e.note ? 'today' : 'always';
+  var KINDS = [{id: 'always', name: tr('note.always')}, {id: 'today', name: tr('note.today')}];
+  openSheet('<h2 style="margin:0 0 4px;font-size:22px">' + trh('note.title') + '</h2><p class="sub" style="margin-bottom:10px">' + esc(exn(name)) + '</p>' +
+    (canToday ? choiceRow('nkind', '', KINDS, kind) : '') +
+    '<p class="sub" id="nHint" style="margin:0 0 8px;font-size:13px"></p>' +
+    '<textarea class="txt" id="nTxt" maxlength="300"></textarea>' +
+    '<button class="log" id="nSave">' + trh('note.save') + '</button>');
+  var draft = {always: e.note || '', today: e.session_note || ''};
+  function show() {
+    $('nHint').textContent = tr(kind === 'today' ? 'note.todayHint' : 'note.alwaysHint');
+    $('nTxt').placeholder = tr(kind === 'today' ? 'note.todayPh' : 'note.alwaysPh');
+    $('nTxt').value = draft[kind];
+  }
+  show();
+  if (canToday) wireChoiceRow('nkind', {value: kind}, function (id) { draft[kind] = $('nTxt').value; kind = id; show(); });
   $('nSave').onclick = function () {
+    var text = $('nTxt').value;
     buzz(); closeSheet();
-    Store.note(name, $('nTxt').value).then(function () { toastOk('Note saved'); loadPlan(); });
+    if (kind === 'today') op({op: 'snote', ex: idx, text: text}).then(function () { toastOk(tr('note.savedToday')); }).catch(function () {});
+    else Store.note(name, text).then(function () { toastOk(tr('note.saved')); loadPlan(); });
   };
 }
 function primaryOf(n) {          // the muscles an exercise name maps to (plan first, then the preset library)
@@ -2524,17 +2735,34 @@ function primaryOf(n) {          // the muscles an exercise name maps to (plan f
   if (e) return ((e.muscles || {}).primary || []);
   return (window.GymCore && GymCore.musclesFor) ? GymCore.musclesFor(n).primary : [];
 }
+/* "Busy" filters (phase X): what the gym has free right now. Kept for the rest of this workout. */
+var SWAP_FILTERS = {
+  any: function () { return true; },
+  nobar: function (e) { return ['barbell', 'ez bar', 'trap bar', 'smith machine'].indexOf(e) < 0; },
+  nomachine: function (e) { return ['machine', 'smith machine', 'cable', 'plate'].indexOf(e) < 0; },
+  db: function (e) { return e === 'dumbbell' || e === 'kettlebell'; },
+  bw: function (e) { return e === 'bodyweight'; }
+};
+var swapFilter = {id: null, f: 'any'};
 function swapSheet(idx, name) {
   var sore = window.Injury ? Injury.chipFor(primaryOf(name)) : null;   // phase H: the muscle is marked sore
+  if (swapFilter.id !== (live && live.id)) swapFilter = {id: live && live.id, f: 'any'};
+  /* i18n-keys: swap.f.any swap.f.nobar swap.f.nomachine swap.f.db swap.f.bw */
+  var chips = Object.keys(SWAP_FILTERS).map(function (k) {
+    return '<button type="button" data-swf="' + k + '"' + (k === swapFilter.f ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + trh('swap.f.' + k) + '</button>';
+  }).join('');
   openSheet('<h2 style="margin:0 0 4px;font-size:22px">Swap exercise</h2><p class="sub" style="margin-bottom:10px">' +
     (sore ? 'Sore: ' + esc(mname(sore).toLowerCase()) + ' \u00b7 options for other muscles come first'
-          : 'Same main muscle as ' + esc(exn(name))) + '</p><div class="list" id="swList"><div class="skel"></div></div>' +
+          : 'Same main muscle as ' + esc(exn(name))) + '</p>' +
+    '<div class="swf" id="swFilter" role="group" aria-label="' + esc(tr('swap.filterAria')) + '">' + chips + '</div>' +
+    '<div class="list" id="swList"><div class="skel"></div></div>' +
     '<input class="search" id="swSearch" placeholder="Or search all exercises…" autocomplete="off" style="margin-top:10px"><div class="list" id="swAll"></div>');
   function item(n, box) {
     var info = (plan.exercises || []).filter(function (e) { return e.name === n; })[0];
     var hit = window.Injury ? Injury.chipFor(((info && info.muscles) || {}).primary || primaryOf(n)) : null;
+    var fresh = !info || (!(info.best && info.best.e1rm > 0) && !(info.last && info.last.length));   // never done
     var b = document.createElement('button'); b.className = 'it';
-    b.innerHTML = '<div><b>' + esc(exn(n)) + '</b><small class="num">' + (info ? setsTxt(info.target) : 'new exercise') +
+    b.innerHTML = '<div><b>' + esc(exn(n)) + '</b><small class="num">' + (fresh ? swapEst(n, info) : setsTxt(info.target)) +
       (hit ? ' \u00b7 sore ' + esc(mname(hit).toLowerCase()) : '') + '</small></div>';
     b.onclick = function () { buzz(15); closeSheet(); op({op: 'swap', ex: idx, name: n}); };
     box.appendChild(b);
@@ -2543,8 +2771,25 @@ function swapSheet(idx, name) {
     var d = document.createElement('div'); d.className = 'label'; d.style.margin = '10px 2px 4px';
     d.textContent = text; $('swList').appendChild(d);
   }
-  Store.history(name).then(function (h) {
-    var alts = h.alternatives || [];
+  function ok(n) { return SWAP_FILTERS[swapFilter.f](GymCore.equipmentOf(n)); }
+  function swapEst(n, info) {          // what the engine will start a never-done exercise at (same swapStart)
+    var cur = live && live.exercises[idx], est = cur ? GymCore.swapStart(cur, info || GymCore.newExercise(n), []) : null;
+    return est && /^estimated/.test(est.why || '') ? trh('swap.estStart', {set: setTxt(est.target[0])}) : trh('swap.new');
+  }
+  $('swFilter').onclick = function (e) {
+    var b = e.target.closest('[data-swf]'); if (!b) return;
+    buzz(6); swapFilter.f = b.getAttribute('data-swf');
+    Array.prototype.forEach.call(this.children, function (x) {
+      var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    fill();
+  };
+  var H = null;
+  Store.history(name).then(function (h) { H = h; fill(); });
+  function fill() {
+    if (!H) return;
+    var h = H;
+    var alts = (h.alternatives || []).filter(ok);
     var raw = window.Injury ? Injury.raw() : [];
     if (window.Injury) alts = Injury.rankSwaps(alts, raw, Date.now(), primaryOf);   // non-flagged muscles first
     $('swList').innerHTML = '';
@@ -2556,7 +2801,7 @@ function swapSheet(idx, name) {
         (r.exercises || []).forEach(function (e) { inRoutine[e.name] = 1; });
       });
       (plan.exercises || []).forEach(function (e) {
-        if (e.name === name || e.cardio) return;
+        if (e.name === name || e.cardio || !ok(e.name)) return;
         if (Injury.chipFor(primaryOf(e.name))) return;
         var to = inRoutine[e.name] ? mine : other;
         if (to.indexOf(e.name) < 0) to.push(e.name);
@@ -2570,7 +2815,7 @@ function swapSheet(idx, name) {
       alts.slice(0, 8).forEach(function (n) { item(n, $('swList')); });
       if (!alts.length) $('swList').innerHTML = '<p class="sub">No close matches — search below.</p>';
     }
-  });
+  }
   $('swSearch').oninput = function () {
     var q = this.value.toLowerCase(); $('swAll').innerHTML = '';
     if (!q) return;
@@ -2579,7 +2824,7 @@ function swapSheet(idx, name) {
 }
 $('tHist').onclick = function () { buzz(); historySheet(curEx().name); };
 $('tSwap').onclick = function () { buzz(); swapSheet(live.current, curEx().name); };
-$('tNote').onclick = function () { buzz(); noteSheet(curEx().name, curEx().note); };
+$('tNote').onclick = function () { buzz(); noteSheet(live.current); };
 /* A toast with one action (Undo). It stays a little longer than a plain one; the button is a real 44 px target. */
 function toastAction(msg, label, fn) {
   var t = $('toast');
@@ -3093,6 +3338,7 @@ function settingsSheet() {
     '<button class="log" id="setBackup" style="margin-top:4px">↓ ' + trh('settings.backupJson') + '</button>' +
     '<button class="finish" id="setCsv">↓ ' + trh('settings.csv') + '</button>' +
     (IS_PUBLIC ? '<button class="finish" id="setRestore">↑ ' + trh('settings.restore') + '</button>' +
+      (Store.remote ? '' : '<button class="finish" id="setImport">↑ ' + trh('imp.button') + '</button><div id="setImports"></div>') +
       '<button class="danger" id="setOnboard">' + trh('settings.onboardAgain') + '</button>' : '') +
     '<p class="sub" style="margin:14px 0 0;font-size:12.5px">' + trh('settings.healthData') + '</p>' +
     (IS_PUBLIC ? '<p class="sub" id="setAbout" style="margin:10px 0 0;font-size:13px"><a href="https://teo2301.github.io/gym-companion/download.html" target="_blank" rel="noopener" style="color:var(--accent-text)">' + trh('settings.aboutLink') + '</a>' +
@@ -3167,6 +3413,7 @@ function settingsSheet() {
   $('setCsv').onclick = function () { Backup.exportCsv(); };
   if (IS_PUBLIC) {
     $('setRestore').onclick = function () { Backup.restoreFlow(); };
+    if ($('setImport')) { $('setImport').onclick = function () { buzz(); closeSheet(); importFlow(); }; importUndoRows($('setImports')); }
     $('setOnboard').onclick = function () { closeSheet(); setTimeout(onboardSheet, 200); };
   }
 }

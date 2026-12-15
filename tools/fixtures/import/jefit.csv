@@ -1,0 +1,11 @@
+### PROFILE ###
+_id,name,unit
+1,me,lbs
+### EXERCISE LOGS ###
+_id,belongSys,mydate,eid,ename,logs
+1,1,2026-09-10,1,Barbell Bench Press,"135x8,135x8,145x6"
+2,1,2026-09-10,2,Barbell Squat,"185x5,185x5"
+3,1,2026-09-12,3,Cable Crossover,"30x12"
+### WORKOUT SESSIONS ###
+_id,starttime,endtime
+1,0,0
