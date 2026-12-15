@@ -18,13 +18,17 @@ function enabled() { return !!BASE; }
 function media(p) { return p ? ORIGIN + p : ''; }
 
 /* ---------- API */
+var inFlight = 0, relinking = false;   // requests still running; set while the owner link waits to reload
 function api(method, path, body, blob) {
   var h = {};
   if (token) h.Authorization = 'Bearer ' + token;
   var opt = {method: method, headers: h};
   if (blob) { h['Content-Type'] = 'image/jpeg'; opt.body = blob; }
   else if (body !== undefined) { h['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  inFlight++;
+  var done = function () { inFlight = Math.max(0, inFlight - 1); };
   return fetch(BASE + path, opt).then(function (r) {
+    done();
     return r.json().catch(function () { return {ok: false, error: 'HTTP ' + r.status}; }).then(function (j) {
       if (!r.ok || j.ok === false) {
         var err = new Error(j.error || ('HTTP ' + r.status)); err.status = r.status;
@@ -33,7 +37,7 @@ function api(method, path, body, blob) {
       }
       return j;
     });
-  }, function () { throw new Error('No connection to the friends server'); });
+  }, function () { done(); throw new Error('No connection to the friends server'); });
 }
 function remember(t, m) {
   if (t) { token = t; Store.set('socialToken', t); }
@@ -641,6 +645,7 @@ function setSharing(on) {
 }
 /* push my snapshot (throttled; skipped if nothing changed) */
 function sync(force) {
+  if (relinking) return Promise.resolve();          // the page is about to reload onto the owner's server
   if (token && enabled()) { ownerSync(force); syncPhotos(force); }
   if (!token || !enabled()) return Promise.resolve();
   loadReceived(force);
@@ -691,7 +696,13 @@ function linkOwner() {
   if (!window.GYM_PUBLIC || !token || Store.remote) return;
   try {
     if (localStorage.getItem('gymRemoteOff')) return;
-    if (localStorage.getItem('gymRemoteTok') !== token) { localStorage.setItem('gymRemoteTok', token); location.reload(); }
+    if (localStorage.getItem('gymRemoteTok') !== token) {
+      localStorage.setItem('gymRemoteTok', token);
+      // reload only once the profile / photo sync already running has finished (at most 4 s), so it isn't cut off
+      relinking = true;
+      var until = Date.now() + 4000;
+      (function wait() { if (inFlight > 0 && Date.now() < until) setTimeout(wait, 100); else location.reload(); })();
+    }
   } catch (err) {}
 }
 /* owner only (public app): upload every workout so the server's watch, dashboards and reports see them */

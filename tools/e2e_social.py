@@ -62,7 +62,9 @@ def main():
     priv, owner_proc, owner_tmp = os.environ.get("GYM_PRIVATE_SERVER"), None, tmp / "owner"
     if priv and (Path(priv) / "tests" / "owner_upstream.py").exists():
         up_port = port()
-        owner_proc = subprocess.Popen([sys.executable, str(Path(priv) / "tests" / "owner_upstream.py"), str(up_port), str(owner_tmp)],
+        # the private server needs Flask, which the Playwright venv doesn't have: use OWNER_PYTHON, else python3
+        owner_py = os.environ.get("OWNER_PYTHON") or shutil.which("python3") or sys.executable
+        owner_proc = subprocess.Popen([owner_py, str(Path(priv) / "tests" / "owner_upstream.py"), str(up_port), str(owner_tmp)],
                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         env["OWNER_UPSTREAM"] = "http://127.0.0.1:%d" % up_port
     api = subprocess.Popen([sys.executable, str(ROOT / "server" / "social.py")], env=env, stderr=subprocess.PIPE)
@@ -354,8 +356,9 @@ def main():
             check(not any(r["title"] == "Owner Backdated" for r in rows) and list((owner_tmp / "Companion" / "_edit_backups").glob("*.csv")),
                   "deleting it removes it from the owner's CSV (backup copy kept first)")
             hevy_day = "2026-11-02"
-            A.evaluate("GymCal.reset('own'); GymProfile.refresh()"); A.wait_for_timeout(500)
-            for _ in range(3):
+            # the calendar lives in Progress (nav phase): re-open it there, then step back to the Hevy month
+            A.evaluate("GymCal.reset('own'); Progress.open()"); A.wait_for_selector("#meCal .gcd", timeout=10000)
+            for _ in range(13):
                 if A.locator('#meCal .gcd[data-d="%s"]' % hevy_day).count():
                     break
                 A.click('#meCal [data-nav="-1"]'); A.wait_for_timeout(200)

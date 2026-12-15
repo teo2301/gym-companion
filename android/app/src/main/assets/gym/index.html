@@ -766,7 +766,7 @@ function autoSaveStale() {
     : [{op: 'discard', id: uid(), t: now()}];
   Store.op({ops: ops}).then(function (res) {
     summaryShownFor = null; apply(res);
-    if (!st.sets) { toast('Closed an empty workout that was left open'); return; }
+    if (!st.sets) { toast(tr('autosave.closedEmpty')); return; }
     if (IS_PUBLIC && window.Backup && Backup.snapshotAfterFinish) Backup.snapshotAfterFinish();
     if (window.Social) Social.sync(true);
     loadPlan(); loadProgress();
@@ -775,13 +775,13 @@ function autoSaveStale() {
 }
 function autoSavedSheet(was, st) {
   var end = new Date(st.end), today = new Date().toDateString() === end.toDateString();
-  var when = (today ? 'today' : end.toLocaleDateString(I18n.locale(), {weekday: 'long', day: 'numeric', month: 'short'})) +
-    ' at ' + ('0' + end.getHours()).slice(-2) + ':' + ('0' + end.getMinutes()).slice(-2);
-  openSheet('<h2 style="margin:0 0 6px;font-size:24px">Workout saved for you</h2>' +
-    '<p class="sub">' + esc(was.routine || 'Your workout') + ' was still open, so it is now in your history: ' + st.sets +
-    (st.sets === 1 ? ' set' : ' sets') + ', ending ' + when + ', a minute after your last set.</p>' +
-    '<button class="log" id="asOk">OK</button>' +
-    (IS_PUBLIC && was.id ? '<button class="finish" id="asEdit">Check or edit it</button>' : ''));
+  var time = ('0' + end.getHours()).slice(-2) + ':' + ('0' + end.getMinutes()).slice(-2);
+  var when = today ? tr('autosave.todayAt', {time: time})
+    : tr('autosave.dayAt', {day: end.toLocaleDateString(I18n.locale(), {weekday: 'long', day: 'numeric', month: 'short'}), time: time});
+  openSheet('<h2 style="margin:0 0 6px;font-size:24px">' + trh('autosave.title') + '</h2>' +
+    '<p class="sub">' + trh('autosave.body', {name: was.routine || tr('autosave.yourWorkout'), n: st.sets, when: when}) + '</p>' +
+    '<button class="log" id="asOk">' + trh('autosave.ok') + '</button>' +
+    (IS_PUBLIC && was.id ? '<button class="finish" id="asEdit">' + trh('autosave.edit') + '</button>' : ''));
   $('asOk').onclick = function () { buzz(); closeSheet(); };
   if ($('asEdit')) $('asEdit').onclick = function () { buzz(); closeSheet(); workoutEditor(was.id); };
 }
@@ -2044,25 +2044,26 @@ $('addEx').onclick = function () {
   fill(''); $('exSearch').oninput = function () { fill(this.value); };
 };
 $('finishBtn').onclick = function () {
-  openSheet('<h2 style="margin:0 0 6px;font-size:24px">Finish workout?</h2><p class="sub">Your sets are already saved as you go. Finishing adds the workout to your history' +
-    (IS_PUBLIC ? '' : ' and rebuilds the dashboard') + '; if you forget, it is finished for you after 3 hours without a new set.</p>' +
-    '<button class="log" id="fYes">Finish & save</button><button class="danger" id="fNo">Keep going</button>');
+  /* i18n-keys: work.finishSub work.finishSubServer work.discardSub work.discardSubUndo */
+  openSheet('<h2 style="margin:0 0 6px;font-size:24px">' + trh('work.finishAsk') + '</h2><p class="sub">' +
+    trh(IS_PUBLIC ? 'work.finishSub' : 'work.finishSubServer') + '</p>' +
+    '<button class="log" id="fYes">' + trh('work.finishSave') + '</button><button class="danger" id="fNo">' + trh('work.keepGoing') + '</button>');
   $('fYes').onclick = function () { buzz([20, 60, 20]); closeSheet(); op({op: 'finish'}); };
   $('fNo').onclick = closeSheet;
 };
 $('discardBtn').onclick = function () {
   var undo = IS_PUBLIC && Store && Store.reopenLive;
-  openSheet('<h2 style="margin:0 0 6px;font-size:24px">Discard this workout?</h2><p class="sub">It won\u2019t go into your history.' +
-    (undo ? ' You can undo this for a few seconds.' : '') + '</p>' +
-    '<button class="log" id="dYes" style="background:#ff5a6e;color:#fff;box-shadow:none">Discard</button><button class="danger" id="dNo">Cancel</button>');
+  openSheet('<h2 style="margin:0 0 6px;font-size:24px">' + trh('work.discardAsk') + '</h2><p class="sub">' +
+    trh(undo ? 'work.discardSubUndo' : 'work.discardSub') + '</p>' +
+    '<button class="log" id="dYes" style="background:#ff5a6e;color:#fff;box-shadow:none">' + trh('work.discardYes') + '</button><button class="danger" id="dNo">' + trh('common.cancel') + '</button>');
   $('dYes').onclick = function () {
     var copy = live && !live.finished ? JSON.parse(JSON.stringify(live)) : null;   // kept in memory for Undo
     closeSheet();
     op({op: 'discard'}).then(function () {
       if (!undo || !copy) return;
-      toastAction('Workout discarded', 'Undo', function () {
+      toastAction(tr('work.discarded'), tr('common.undo'), function () {
         Store.reopenLive(copy).then(function (r) {
-          if (r && r.ok) { apply(r.state); toastOk('Workout back'); } else toast('Another workout has started');
+          if (r && r.ok) { apply(r.state); toastOk(tr('work.undoneBack')); } else toast(tr('work.undoBusy'));
         });
       });
     });
@@ -2887,7 +2888,7 @@ function onboardSheet() {
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">Set your starting level</h2>' +
     '<p class="sub" style="margin-bottom:10px">Enter a recent working set (' + UL() + ' × reps) for each lift you know. Leave the rest blank. ' +
     'This sets your character level — no fake workout history is created. Levels are rough estimates, not a test.</p>' +
-    choiceRow('units', 'Weight units', UNITS, GymCore.unit()) +
+    choiceRow('units', trh('settings.units'), UNITS, GymCore.unit()) +
     (IS_PUBLIC ? choiceRow('sex', 'How should we calibrate estimates?', SEXES, null) +
       choiceRow('goal', 'What are you training for?', GOALS, 'general') : '') +
     toneRow() +

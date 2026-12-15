@@ -15,6 +15,9 @@ and the GitHub release notes are written from it. Newest first. Dates are releas
 - **Workout clock on the watch.** Time since you started sits at the top of the set, rest and edit screens.
 - **kg or lb.** Settings → Units shows and types weights in pounds; the watch and the web dashboard follow. Stored
   weights stay in kg.
+- **Saved as you go.** Every set is stored the moment you log it. If you forget to tap Finish, the workout is finished
+  for you after 3 hours without a new set: it ends a minute after your last set and goes into your history. On the
+  phone app, Discard can be undone for a few seconds.
 - Install over the existing app; your data is kept. Update the watch app too.
 
 ## 1.43 — 14 Dec 2026: load checks
