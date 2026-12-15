@@ -666,7 +666,12 @@ function $(id) { return document.getElementById(id); }
 function tr(k, v) { return I18n.t(k, v); }
 function trh(k, v) { return I18n.h(k, v); }
 // coach lines stay English at the source (engine + server parity, stored with the workout); translated on screen
-function coachTx(s) { return I18n.tx(s, 'coach.'); }
+function coachTx(s) {
+  return I18n.tx(s, 'coach.', function (v, arg) {          // "Coming back on lower back": the muscle too
+    var id = typeof v === 'string' && arg === 'm' ? v.replace(/ /g, '_') : '';
+    return id && GymCore.MUSCLES[id] ? mname(id).toLowerCase() : v;
+  });
+}
 I18n.apply(document);
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function buzz(p) { if (navigator.vibrate) navigator.vibrate(p || 10); }
@@ -1456,7 +1461,7 @@ function workoutEditor(id, opts) {
       $('wBody').innerHTML = ex.map(function (e, i) {
         var n = 0;
         var ssi = ssInfoOf(ex, i);       // phase G: the same bracket as the live workout
-        return '<div class="wex"><div class="wexh"><b>' + esc(e.name) + '</b>' +
+        return '<div class="wex"><div class="wexh"><b>' + esc(exn(e.name)) + '</b>' +
           (ssi ? '<span class="ssb">Superset ' + ssi.letter + ' \u00b7 ' + ssi.index + ' of ' + ssi.count + '</span>' : '') +
           (ro ? '' : '<button data-a="dex" data-e="' + i + '" aria-label="Remove exercise">\u2715</button>') + '</div>' +
           e.sets.map(function (x, j) {
@@ -1525,9 +1530,9 @@ function workoutEditor(id, opts) {
     };
     $('wSearch').oninput = function () {
       var q = this.value.toLowerCase(); $('wPick').innerHTML = ''; if (!q || !plan) return;
-      plan.exercises.filter(function (e) { return e.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 10).forEach(function (e) {
+      plan.exercises.filter(function (e) { return I18n.exMatch(e.name, q); }).slice(0, 10).forEach(function (e) {
         var b = document.createElement('button'); b.className = 'it';
-        b.innerHTML = '<div><b>' + esc(e.name) + '</b><small>' + ((e.muscles || {}).primary || []).map(function (m) { return MN[m] || m; }).join(', ') + '</small></div>';
+        b.innerHTML = '<div><b>' + esc(exn(e.name)) + '</b><small>' + esc(((e.muscles || {}).primary || []).map(mname).join(', ')) + '</small></div>';
         b.onclick = function () {
           var t0 = (e.target || [])[0] || {w: 20, r: 10};
           ex.push({name: e.name, sets: [e.cardio ? newInterval(null, e.name) :
@@ -1793,7 +1798,7 @@ function preview(r) {
   openSheet('<h2 style="margin:0 0 4px;font-size:26px">' + esc(r.name) + '</h2><p class="sub" style="margin-bottom:10px">' + trh('preview.sub', {n: r.exercises.length}) + '</p>' +
     '<div class="bodycard small" style="margin-bottom:8px"><div id="pMap"></div><div class="legend">' + legend([[ACCENT, tr('preview.main')], [ACCENT_DIM, tr('preview.supporting')]]) + '</div></div>' +
     r.exercises.map(function (e) {
-      return '<div class="prow"><div>' + esc(e.name) + (e.warmup && e.warmup.length ? '<br><small style="color:var(--dim)">' + trh('preview.warmups', {n: e.warmup.length}) + '</small>' : '') +
+      return '<div class="prow"><div>' + esc(exn(e.name)) + (e.warmup && e.warmup.length ? '<br><small style="color:var(--dim)">' + trh('preview.warmups', {n: e.warmup.length}) + '</small>' : '') +
         '</div><span class="num">' + setsTxt(e.target) + '<br>' + esc(coachTx(e.why)) + '</span></div>';
     }).join('') + '<button class="log" id="pStart" style="margin-top:18px">' + trh('preview.start') + '</button><button class="finish" id="pEdit" style="margin-top:10px">' + trh('preview.edit') + '</button>');
   drawMap($('pMap'), exFills(r.exercises));
@@ -1808,7 +1813,7 @@ function cardioSheet() {
     (live && !live.finished ? trh('cardio.addsToCurrent') : trh('cardio.startsNew')) + '</p><div class="list" id="cdPick"></div>');
   machines.forEach(function (x) {
     var b = document.createElement('button'); b.className = 'it';
-    b.innerHTML = '<div><b>' + esc(x.name) + '</b><small>' + trh('cardio.machineHint') + '</small></div>';
+    b.innerHTML = '<div><b>' + esc(exn(x.name)) + '</b><small>' + trh('cardio.machineHint') + '</small></div>';
     b.onclick = function () {
       buzz(); closeSheet();
       var info = JSON.parse(JSON.stringify(x)); info.done = [];
@@ -1838,11 +1843,11 @@ function render() {
     draft = {w: t.w || 0, r: timedEx ? (parseFloat(t.sec) || 30) : t.r, ex: idx, n: ex.done.length};
     showDraft();
   }
-  $('exGrp').textContent = ex.group || '';
+  $('exGrp').textContent = gname(ex.group);
   var ssi = (window.GymCore && GymCore.supersetInfo) ? GymCore.supersetInfo(live.exercises, idx) : null;
   if (ssi) $('exGrp').textContent = tr('work.superset', {l: ssi.letter, i: ssi.index, n: ssi.count});   // phase G
   $('exGrp').className = 'grp' + (ssi ? ' ssline' : '');
-  $('exName').textContent = ex.name;
+  $('exName').textContent = exn(ex.name);
   $('exLast').textContent = ex.cardio ? tr('work.cardioHint') :
     ex.last && ex.last.length ? tr('work.lastTime', {sets: setsTxt(ex.last)}) : tr('work.firstTime');
   $('exWhy').textContent = ex.cardio ? '' : '↗ ' + coachTx(ex.why || 'target');
@@ -1933,7 +1938,7 @@ function render() {
     b.innerHTML = '<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" style="stroke:var(--line)" stroke-width="3.5"/>' +
       '<circle cx="18" cy="18" r="15" fill="none" stroke="' + (f >= 1 ? '#3ee08f' : ACCENT) + '" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="' +
       (94.2 * (1 - f)) + '" transform="rotate(-90 18 18)" style="transition:stroke-dashoffset .6s"/></svg>' +
-      '<div><b>' + esc(e.name) + '</b><small class="num">' + (e.cardio ? esc(tr('work.intervals', {n: e.done.length})) +
+      '<div><b>' + esc(exn(e.name)) + '</b><small class="num">' + (e.cardio ? esc(tr('work.intervals', {n: e.done.length})) +
         (e.done.length ? ' · ' + Cardio.mmss(e.done.reduce(function (a, d) { return a + (d.sec || 0); }, 0)) : '') :
         esc(tr('work.setsDone', {d: e.done.length, n: tl})) + ' · ' + setsTxt(e.target || [])) + '</small></div>';
     b.onclick = function () { buzz(); op({op: 'select', ex: j}); window.scrollTo(0, 0); $('work').scrollTo({top: 0, behavior: 'smooth'}); };
@@ -2029,9 +2034,9 @@ $('addEx').onclick = function () {
   function fill(q) {
     q = (q || '').toLowerCase();
     $('exPick').innerHTML = '';
-    plan.exercises.filter(function (e) { return e.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 40).forEach(function (e) {
+    plan.exercises.filter(function (e) { return I18n.exMatch(e.name, q); }).slice(0, 40).forEach(function (e) {
       var b = document.createElement('button'); b.className = 'it';
-      b.innerHTML = '<div><b>' + esc(e.name) + '</b><small class="num">' + setsTxt(e.target) + '</small></div>';
+      b.innerHTML = '<div><b>' + esc(exn(e.name)) + '</b><small class="num">' + setsTxt(e.target) + '</small></div>';
       b.onclick = function () { buzz(); closeSheet(); op({op: 'add_ex', name: e.name}); };
       $('exPick').appendChild(b);
     });
@@ -2071,7 +2076,7 @@ function showRest() {
   var R = $('rest');
   if (!R.classList.contains('on')) { R.classList.add('on'); }
   var ex = curEx(), t = nextTarget(ex);
-  $('restNext').innerHTML = trh('rest.nextUp', {what: ex.name + ' · ' + (t.w ? wT(t.w) + ' × ' : '') + t.r});
+  $('restNext').innerHTML = trh('rest.nextUp', {what: exn(ex.name) + ' · ' + (t.w ? wT(t.w) + ' × ' : '') + t.r});
   $('restOf').textContent = tr('rest.of', {t: mmss(live.rest_total || 0)});
   var L = lastLogged(), rk = L ? L.ei + ':' + L.di + ':' + L.d.rpe + ':' + live.current + ':' + curEx().done.length : '';
   if (rk !== restRateKey) { restRateKey = rk; $('restRate').innerHTML = L ? rateBlock(L, true) : ''; wireRate($('restRate'), L, true); }
@@ -2079,7 +2084,7 @@ function showRest() {
   var more = $('restMore'), fin = L && L.di === L.ex.done.length - 1 && L.ex.done.length >= (L.ex.target || []).length;
   more.style.display = fin ? '' : 'none';
   if (fin) {
-    more.textContent = tr('rest.oneMore', {name: L.ex.name.replace(/ \(.*\)$/, '')});
+    more.textContent = tr('rest.oneMore', {name: exn(L.ex.name).replace(/ \(.*\)$/, '')});
     more.onclick = function () { buzz(8); op({op: 'add_set', ex: L.ei}).catch(function () { toast(tr('common.offlineRetry')); }); };
   }
   if (!restRaf) tickRest();
@@ -2101,7 +2106,7 @@ var EFFORT = ['', tr('effort.1'), tr('effort.2'), tr('effort.3'), tr('effort.4')
 function effortOf(rpe) { return rpe == null || rpe === '' ? null : Math.max(1, Math.min(5, Math.round(Number(rpe)) - 5)); }
 function rateBlock(L, onRest) {
   var v = L.d.rpe, e = effortOf(v), timed = isTimedEx(L.ex), what = timed ? (L.d.sec || 0) + ' s' : (L.d.w ? wT(L.d.w) + ' × ' : '') + L.d.r;
-  var h = '<div class="q">' + (onRest ? trh('work.howHard', {set: what}) : trh('work.howHardEx', {set: what, name: L.ex.name})) + '</div><div class="row r5">';
+  var h = '<div class="q">' + (onRest ? trh('work.howHard', {set: what}) : trh('work.howHardEx', {set: what, name: exn(L.ex.name)})) + '</div><div class="row r5">';
   for (var n = 1; n <= 5; n++) h += '<button class="num' + (e === n ? ' on' : '') + '" data-v="' + n + '" aria-label="' + n + ' ' + esc(EFFORT[n]) + '"><b>' + n + '</b><small>' + esc(EFFORT[n]) + '</small></button>';
   h += '</div>';
   var tip = v != null && !isTimedEx(L.ex) && window.GymCore ? GymCore.coachTip(L.ex, L.di, v, coachCtx()) : null;
@@ -2130,7 +2135,7 @@ function wireRate(box, L, onRest) {
       var tip = GymCore.coachTip(L.ex, L.di, L.d.rpe, coachCtx()); if (!tip) return;
       buzz(); draft.ex = L.ei; draft.n = L.ex.done.length; draft.w = tip.w; draft.r = tip.r; showDraft();
       tipApplied = L.ei + ':' + L.di + ':' + tip.w + ':' + tip.r; box.innerHTML = rateBlock(L, onRest);
-      if ($('rest').classList.contains('on')) $('restNext').innerHTML = trh('rest.nextUp', {what: L.ex.name + ' · ' + (tip.w ? wT(tip.w) + ' × ' : '') + tip.r});
+      if ($('rest').classList.contains('on')) $('restNext').innerHTML = trh('rest.nextUp', {what: exn(L.ex.name) + ' · ' + (tip.w ? wT(tip.w) + ' × ' : '') + tip.r});
     }
   };
 }
@@ -2139,7 +2144,7 @@ function rateSheet(ei, di) {
   var e = live.exercises[ei], L = {ei: ei, di: di, d: e.done[di], ex: e};
   if (!L.d || e.cardio) return;
   var timed = isTimedEx(e), w = L.d.w, r = timed ? (L.d.sec || 0) : L.d.r, step = e.step || 0.5;
-  openSheet('<h2 style="margin:0 0 4px;font-size:22px">' + trh('work.setN', {n: di + 1, name: e.name}) + '</h2>' +
+  openSheet('<h2 style="margin:0 0 4px;font-size:22px">' + trh('work.setN', {n: di + 1, name: exn(e.name)}) + '</h2>' +
     '<div class="setedit">' +
     (timed ? '' : '<div class="stp"><div class="cap">' + UL() + '</div><div class="row"><button data-k="w" data-d="-1">\u2212</button><input class="txt num" id="seW" type="number" inputmode="decimal" step="any" min="0" value="' + fmtW(w) + '"><button data-k="w" data-d="1">+</button></div></div>') +
     '<div class="stp"><div class="cap">' + (timed ? trh('common.sec') : trh('common.reps')) + '</div><div class="row"><button data-k="r" data-d="-1">\u2212</button><input class="txt num" id="seR" type="number" inputmode="numeric" min="0" value="' + r + '"><button data-k="r" data-d="1">+</button></div></div>' +
@@ -2321,7 +2326,14 @@ function recColour(d) {            // days since trained -> colour
   if (d <= 3) return ACCENT;
   return mix(ACCENT, ACCENT_DARK, (d - 3) / 11);
 }
-function mname(m) { return MN[m] || m.replace('_', ' ').replace(/^./, function (c) { return c.toUpperCase(); }); }
+/* Muscle names on screen: muscle.<id> in lang/, else the engine's English. i18n-keys: muscle.chest muscle.front_delts muscle.side_delts
+   muscle.rear_delts muscle.biceps muscle.triceps muscle.forearms muscle.abs muscle.obliques muscle.traps muscle.upper_back muscle.lats
+   muscle.lower_back muscle.glutes muscle.quads muscle.hamstrings muscle.adductors muscle.calves */
+/* Exercise groups (GymCore.classify). i18n-keys: group.chest group.back group.shoulders group.arms group.legs group.core group.cardio group.other */
+/* Exercise names: stored in English, shown in the language (I18n.exName). i18n-prefix: exn. eqp. */
+function exn(n) { return I18n.exName(n); }
+function gname(g) { return g ? I18n.tOr('group.' + String(g).toLowerCase(), g) : ''; }
+function mname(m) { return I18n.tOr('muscle.' + m, MN[m] || GymCore.MUSCLES[m] || m.replace('_', ' ').replace(/^./, function (c) { return c.toUpperCase(); })); }
 function drawMap(el, fills, infoEl, infoFn) {
   el.innerHTML = BodyMap.svg(fills);
   var regs = el.querySelectorAll('path.mreg');
@@ -2446,17 +2458,17 @@ function renderToday() {
 
 /* ---------- exercise history */
 function historySheet(name) {
-  openSheet('<h2 style="margin:0 0 2px;font-size:22px">' + esc(name) + '</h2><p class="sub" style="margin-bottom:4px">Loading history…</p>');
+  openSheet('<h2 style="margin:0 0 2px;font-size:22px">' + esc(exn(name)) + '</h2><p class="sub" style="margin-bottom:4px">Loading history…</p>');
   var chartsLink = function () {
     var b = document.createElement('button'); b.className = 'pgopen'; b.innerHTML = '📈 <span>Charts &amp; rep maxes</span>';
     b.onclick = function () { buzz(); Progress.exercise(name); }; return b;
   };
   Store.history(name).then(function (h) {
     var S = h.sessions || [];
-    if (!S.length) { $('sheetBody').innerHTML = '<h2 style="margin:0;font-size:22px">' + esc(name) + '</h2><p class="sub">No history yet — this will fill in as you log it.</p>'; return; }
+    if (!S.length) { $('sheetBody').innerHTML = '<h2 style="margin:0;font-size:22px">' + esc(exn(name)) + '</h2><p class="sub">No history yet — this will fill in as you log it.</p>'; return; }
     var best = S.reduce(function (a, b) { return b.e1rm > a.e1rm ? b : a; }, S[0]);
     var heaviest = S.reduce(function (a, b) { return b.w > a.w ? b : a; }, S[0]);
-    var html = '<h2 style="margin:0 0 2px;font-size:22px">' + esc(name) + '</h2>' +
+    var html = '<h2 style="margin:0 0 2px;font-size:22px">' + esc(exn(name)) + '</h2>' +
       '<p class="sub" style="margin:0 0 6px">Estimated 1RM over ' + S.length + ' sessions</p>' + chart(S) +
       '<div class="kpis"><div class="kpi"><small>Best e1RM</small><b class="num">' + fmtW(best.e1rm) + '</b></div>' +
       '<div class="kpi"><small>Heaviest</small><b class="num">' + fmtW(heaviest.w) + '×' + heaviest.r + '</b></div>' +
@@ -2498,7 +2510,7 @@ function chart(S) {
 
 /* ---------- notes, swap */
 function noteSheet(name, text) {
-  openSheet('<h2 style="margin:0 0 4px;font-size:22px">Note</h2><p class="sub" style="margin-bottom:10px">' + esc(name) + ' · shows on the watch too</p>' +
+  openSheet('<h2 style="margin:0 0 4px;font-size:22px">Note</h2><p class="sub" style="margin-bottom:10px">' + esc(exn(name)) + ' · shows on the watch too</p>' +
     '<textarea class="txt" id="nTxt" placeholder="Seat height 4, grip just outside the rings…">' + esc(text || '') + '</textarea>' +
     '<button class="log" id="nSave">Save note</button>');
   $('nSave').onclick = function () {
@@ -2515,13 +2527,13 @@ function swapSheet(idx, name) {
   var sore = window.Injury ? Injury.chipFor(primaryOf(name)) : null;   // phase H: the muscle is marked sore
   openSheet('<h2 style="margin:0 0 4px;font-size:22px">Swap exercise</h2><p class="sub" style="margin-bottom:10px">' +
     (sore ? 'Sore: ' + esc(mname(sore).toLowerCase()) + ' \u00b7 options for other muscles come first'
-          : 'Same main muscle as ' + esc(name)) + '</p><div class="list" id="swList"><div class="skel"></div></div>' +
+          : 'Same main muscle as ' + esc(exn(name))) + '</p><div class="list" id="swList"><div class="skel"></div></div>' +
     '<input class="search" id="swSearch" placeholder="Or search all exercises…" autocomplete="off" style="margin-top:10px"><div class="list" id="swAll"></div>');
   function item(n, box) {
     var info = (plan.exercises || []).filter(function (e) { return e.name === n; })[0];
     var hit = window.Injury ? Injury.chipFor(((info && info.muscles) || {}).primary || primaryOf(n)) : null;
     var b = document.createElement('button'); b.className = 'it';
-    b.innerHTML = '<div><b>' + esc(n) + '</b><small class="num">' + (info ? setsTxt(info.target) : 'new exercise') +
+    b.innerHTML = '<div><b>' + esc(exn(n)) + '</b><small class="num">' + (info ? setsTxt(info.target) : 'new exercise') +
       (hit ? ' \u00b7 sore ' + esc(mname(hit).toLowerCase()) : '') + '</small></div>';
     b.onclick = function () { buzz(15); closeSheet(); op({op: 'swap', ex: idx, name: n}); };
     box.appendChild(b);
@@ -2561,7 +2573,7 @@ function swapSheet(idx, name) {
   $('swSearch').oninput = function () {
     var q = this.value.toLowerCase(); $('swAll').innerHTML = '';
     if (!q) return;
-    plan.exercises.filter(function (e) { return e.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 20).forEach(function (e) { item(e.name, $('swAll')); });
+    plan.exercises.filter(function (e) { return I18n.exMatch(e.name, q); }).slice(0, 20).forEach(function (e) { item(e.name, $('swAll')); });
   };
 }
 $('tHist').onclick = function () { buzz(); historySheet(curEx().name); };
@@ -2609,7 +2621,7 @@ function editor(r) {
     $('eList').innerHTML = items.length ? '' : '<p class="sub" style="margin:4px 2px 8px">No exercises yet — add some below.</p>';
     items.forEach(function (it, i) {
       var row = document.createElement('div'); row.className = 'erow';
-      row.innerHTML = '<b>' + esc(it.name) + '</b>' + (lb[i] ? '<span class="ssb">Superset ' + lb[i] + '</span>' : '') +
+      row.innerHTML = '<b>' + esc(exn(it.name)) + '</b>' + (lb[i] ? '<span class="ssb">Superset ' + lb[i] + '</span>' : '') +
         '<button data-a="up" aria-label="Move up">↑</button><button data-a="down" aria-label="Move down">↓</button><button data-a="del" aria-label="Remove">✕</button>';
       row.querySelector('[data-a=up]').onclick = function () { if (i) { items.splice(i - 1, 0, items.splice(i, 1)[0]); buzz(); draw(); } };
       row.querySelector('[data-a=down]').onclick = function () { if (i < items.length - 1) { items.splice(i + 1, 0, items.splice(i, 1)[0]); buzz(); draw(); } };
@@ -2639,10 +2651,10 @@ function editor(r) {
     var q = this.value.toLowerCase(); $('ePick').innerHTML = '';
     if (!q) return;
     var have = items.map(function (x) { return x.name; });
-    var hits = plan.exercises.filter(function (e) { return e.name.toLowerCase().indexOf(q) >= 0 && have.indexOf(e.name) < 0; }).slice(0, 12);
+    var hits = plan.exercises.filter(function (e) { return I18n.exMatch(e.name, q) && have.indexOf(e.name) < 0; }).slice(0, 12);
     hits.forEach(function (e) {
       var b = document.createElement('button'); b.className = 'it';
-      b.innerHTML = '<div><b>' + esc(e.name) + '</b><small>' + ((e.muscles || {}).primary || []).map(function (m) { return MN[m] || m; }).join(', ') + '</small></div>';
+      b.innerHTML = '<div><b>' + esc(exn(e.name)) + '</b><small>' + esc(((e.muscles || {}).primary || []).map(mname).join(', ')) + '</small></div>';
       b.onclick = function () { add(e.name); buzz(); $('eSearch').value = ''; $('ePick').innerHTML = ''; draw(); };
       $('ePick').appendChild(b);
     });
@@ -2839,7 +2851,7 @@ $('tlRange').oninput = function () { tlStop(); tlShow(+this.value); };
 /* ---------- custom exercises, onboarding, settings ------------------------------------------ */
 function customExerciseSheet(name, done) {
   var opts = Object.keys(GymCore.MUSCLES).map(function (m) {
-    return '<option value="' + m + '">' + esc(GymCore.MUSCLES[m]) + '</option>';
+    return '<option value="' + m + '">' + esc(mname(m)) + '</option>';
   }).join('');
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">New exercise</h2>' +
     '<p class="sub" style="margin-bottom:10px">Add it to your library, then to the routine.</p>' +

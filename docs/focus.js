@@ -20,7 +20,7 @@ function ds(ms) {
 }
 function r1(x) { return Math.round(num(x) * 10) / 10; }
 function names() { return global.GymCore.MUSCLES; }
-function muscleName(m) { var M = names(); return String(M[m] || m); }
+function muscleName(m) { var M = names(), en = String(M[m] || m); return global.I18n ? global.I18n.tOr('muscle.' + m, en) : en; }
 function lowerName(m) { return muscleName(m).toLowerCase(); }
 function byName(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
 

@@ -56,7 +56,7 @@ function muscleKey(m) {
   var M = (global.GymCore && global.GymCore.MUSCLES) || null;
   return (M && has(M, m)) ? m : null;
 }
-function muscleName(m) { return String(((global.GymCore && global.GymCore.MUSCLES) || {})[m] || m); }
+function muscleName(m) { var en = String(((global.GymCore && global.GymCore.MUSCLES) || {})[m] || m); return global.I18n ? global.I18n.tOr('muscle.' + m, en) : en; }
 function lower(m) { return muscleName(m).toLowerCase(); }
 
 /* ---------- the stored list ---------- */
@@ -361,7 +361,7 @@ function exerciseOptions(sessions) {
 }
 function muscleOptions() {
   var M = (global.GymCore && global.GymCore.MUSCLES) || {}, out = [];
-  Object.keys(M).forEach(function (k) { out.push({key: k, name: M[k]}); });
+  Object.keys(M).forEach(function (k) { out.push({key: k, name: muscleName(k)}); });
   out.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
   return out;
 }

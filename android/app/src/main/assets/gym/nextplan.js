@@ -57,7 +57,7 @@ function render(el, result) {
     r.className = 'nprow';
     var n = document.createElement('span');
     n.className = 'npn';
-    n.textContent = p.name;
+    n.textContent = global.I18n ? global.I18n.exName(p.name) : p.name;   // stored English, shown in the language
     var v = document.createElement('span');
     v.className = 'npv';
     v.textContent = global.I18n ? global.I18n.tx(p.text, 'coach.') : p.text;   // engine text is English; shown translated

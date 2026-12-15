@@ -97,6 +97,9 @@ function usedKeys() {
     // phrase families: I18n.tx(text, 'coach.') uses every key under that prefix
     var re5 = /\btx\([^'"\n)]*,\s*(['"])([\w]+\.)\1\s*\)/g;
     while ((m = re5.exec(s))) prefixes[m[2]] = f;
+    // whole families looked up by a computed key: /* i18n-prefix: exn. eqp. */
+    var re6 = /i18n-prefix:\s*([^*]+)\*\//g;
+    while ((m = re6.exec(s))) m[1].trim().split(/\s+/).forEach(function (pre) { prefixes[pre] = f; });
     if (/(?<!function )\b(?:tr|trh)\(\s*[^'"\s)]/.test(s)) dyn.push(f);
   });
   Object.keys(prefixes).forEach(function (pre) {
@@ -166,15 +169,28 @@ var AI_SCREENS = {common: 'used on many screens', nav: 'tab bar and search', hom
   coach: 'coach advice during a workout: a short piece; the app joins pieces with " · " into one line, e.g. ' +
     '"Felt hard · add 2.5 kg" or "Too heavy · drop to 60 kg and aim for 8 reps". Keep pieces short; lower-case ones sit mid-line',
   effort: 'answer buttons to "How hard was that set?" (a set = serie, feminine)', preview: 'routine preview sheet before starting',
-  cardio: 'quick cardio sheet'};
+  cardio: 'quick cardio sheet',
+  exn: 'exercise name (the movement), as lifters in Italian gyms actually call it. Keeping the English name is RIGHT ' +
+    'where Italians say it in English (Squat, Hip thrust, Leg press, Face pull, Crunch, Plank); the equipment follows in brackets, ' +
+    'e.g. "Panca piana (manubri)". Flag only a name an Italian lifter would not recognise or would not say',
+  eqp: 'equipment word shown in brackets after an exercise name, e.g. "Panca piana (manubri)", "Trazioni (con zavorra)"; ' +
+    'it must fit any exercise, so no gender agreement', muscle: 'muscle name on chips, the body map and lists',
+  group: 'muscle group label above the exercise name'};
 var LANG_NAMES = {it: 'Italian'};
+/** Items carry a short area (the key's first part); what each area is goes once into the instructions (areaNotes). */
+function aiItems(keys, en, d) { return keys.map(function (k) { return {key: k, area: k.split('.')[0], en: en[k], tr: d[k]}; }); }
+function areaNotes(items) {
+  var seen = {}, out = [];
+  items.forEach(function (it) { if (!seen[it.area]) { seen[it.area] = 1; out.push('- ' + it.area + ': ' + (AI_SCREENS[it.area] || it.area)); } });
+  return 'Areas (where each item is shown):\n' + out.join('\n');
+}
 function aiInstructions(id, manual) {
   var glossary = '';
   try { glossary = fs.readFileSync(path.join(LANG_DIR, 'GLOSSARY.md'), 'utf8'); } catch (e) {}
   var name = LANG_NAMES[id] || id;
   return [
     'You are a native ' + name + ' speaker and an experienced UI localiser reviewing the ' + name + ' translation of Sollevo,',
-    'a gym workout tracker (phone app). Each item has a key, the screen it appears on, the English source and the ' + name + ' text.',
+    'a gym workout tracker (phone app). Each item has a key, an area (where it appears; see Areas below), the English source and the ' + name + ' text.',
     '',
     'Flag an item (verdict "fix") only for a real problem a native user would notice:',
     '- wrong or lost meaning, or a mistranslation of a gym term;',
@@ -252,8 +268,8 @@ async function aiCheck(id, opts, caller) {
     var again = [];
     for (var i = 0; i < todo.length; i += BATCH) {
       var keys = todo.slice(i, i + BATCH);
-      var items = keys.map(function (k) { return {key: k, screen: AI_SCREENS[k.split('.')[0]] || k.split('.')[0], en: en[k], tr: d[k]}; });
-      var res = await caller(instr, items), byKey = {};
+      var items = aiItems(keys, en, d);
+      var res = await caller(instr + '\n\n' + areaNotes(items), items), byKey = {};
       (res || []).forEach(function (r) { if (r && typeof r.key === 'string') byKey[r.key] = r; });
       keys.forEach(function (k) {
         var r = byKey[k];
@@ -283,9 +299,9 @@ function promptPaths(id) {
 function aiPrompt(id, all) {
   var en = dict(BASE_LANG), d = dict(id), st = reviewState(id), p = promptPaths(id);
   var keys = all ? Object.keys(d).sort() : st.todo;
-  var items = keys.map(function (k) { return {key: k, screen: AI_SCREENS[k.split('.')[0]] || k.split('.')[0], en: en[k], tr: d[k]}; });
+  var items = aiItems(keys, en, d);
   fs.mkdirSync(path.dirname(p.prompt), {recursive: true});
-  fs.writeFileSync(p.prompt, aiInstructions(id, true) + '\n\nItems (' + items.length + '):\n' + JSON.stringify(items, null, 1) + '\n');
+  fs.writeFileSync(p.prompt, aiInstructions(id, true) + '\n\n' + areaNotes(items) + '\n\nItems (' + items.length + '):\n' + JSON.stringify(items) .replace(/\},\{/g, '},\n{') + '\n');
   fs.writeFileSync(p.sent, JSON.stringify({lang: id, items: items}, null, 1) + '\n');
   return {count: items.length, paths: p};
 }

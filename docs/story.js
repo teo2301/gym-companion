@@ -55,7 +55,8 @@ function fullMonth(label) {
 }
 function muscleName(id) {
   var M = global.GymCore && global.GymCore.MUSCLES;
-  return (M && M[id]) ? M[id] : String(id || '');
+  var en = (M && M[id]) ? M[id] : String(id || '');
+  return global.I18n ? global.I18n.tOr('muscle.' + id, en) : en;
 }
 /* The app's lifter level is 1-50; the character has five pictures. overall() makes level = floor(score*10)+1,
  * so the tier is the inverse: floor((level-1)/10), clamped to 0..4 (the five character levels). */

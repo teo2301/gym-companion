@@ -58,7 +58,7 @@ function asArray(v) { return Array.isArray(v) ? v : []; }
 function pad(n) { return ('0' + n).slice(-2); }
 function ds(ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 function weekStart(ms) { return global.GymCore.weekStart(ms); }
-function muscleName(m) { return String((global.GymCore.MUSCLES || {})[m] || m); }
+function muscleName(m) { var en = String((global.GymCore.MUSCLES || {})[m] || m); return global.I18n ? global.I18n.tOr('muscle.' + m, en) : en; }
 function lower(m) { return muscleName(m).toLowerCase(); }
 function byName(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
 // Weights are stored in kg and shown in the chosen unit (Settings → Units).

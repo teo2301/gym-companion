@@ -27,7 +27,7 @@ function num(x, d) { var v = parseFloat(x); return isFinite(v) ? v : (d || 0); }
 function asArray(v) { return Array.isArray(v) ? v : []; }
 function core() { return global.GymCore; }
 function muscles() { var c = core(); return (c && c.MUSCLES) || {}; }
-function muscleName(m) { var M = muscles(); return String(M[m] || m); }
+function muscleName(m) { var M = muscles(), en = String(M[m] || m); return global.I18n ? global.I18n.tOr('muscle.' + m, en) : en; }
 function isValid(m) { return !!has(muscles(), m); }
 function byName(a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; }
 function esc(s) {

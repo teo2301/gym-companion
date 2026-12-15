@@ -159,6 +159,8 @@ function raw(key) {
 function t(key, vars) { var s = raw(key); return s == null ? key : render(compiled(s), vars, false); }
 function h(key, vars) { var s = raw(key); return s == null ? esc(key) : render(compiled(s), vars, true); }
 function exists(key) { return raw(key) != null; }
+/** A translation when there is one, else the given text: for names that also exist outside lang/ (muscle names). */
+function tOr(key, fallback, vars) { return (dicts.en && has(dicts.en, key)) || (dicts[cur] && has(dicts[cur], key)) ? t(key, vars) : fallback; }
 
 function locale() { for (var i = 0; i < LANGS.length; i++) if (LANGS[i].id === cur) return LANGS[i].locale; return 'en-GB'; }
 function fmtNum(n, opts) {
@@ -248,18 +250,19 @@ function value(s) {
   var m = /^(-?\d+(?:\.\d+)?)( ?[a-z%]+)$/i.exec(s);          // "2.5 kg", "30 s"
   return m ? fmtNum(Number(m[1])) + m[2].replace(' ', '\u00a0') : s;   // and never split "20,5 kg" over two lines
 }
-function matchPiece(text, prefix) {
+function matchPiece(text, prefix, map) {
   var p = patterns(prefix), i, m, args, j;
   for (i = 0; i < p.length; i++) {
     if (!(m = p[i].rx.exec(text))) continue;
     args = {};
-    for (j = 0; j < p[i].names.length; j++) args[p[i].names[j]] = value(m[j + 1]);
+    for (j = 0; j < p[i].names.length; j++) args[p[i].names[j]] = map ? map(value(m[j + 1]), p[i].names[j]) : value(m[j + 1]);
     (p[i].fix || []).forEach(function (f) { args[f[0]] = f[1]; });
     return {key: p[i].key, args: args};
   }
   return null;
 }
-function tx(text, prefix) {
+/** map(value, argName): optional, to translate values too (a muscle named inside a coach line). */
+function tx(text, prefix, map) {
   if (text == null || text === '') return text;
   text = String(text);
   if (cur === 'en') return text;
@@ -267,7 +270,7 @@ function tx(text, prefix) {
   while (i < parts.length) {
     hit = null;
     for (j = parts.length; j > i && !hit; j--) {
-      var piece = parts.slice(i, j).join(' · '), mm = matchPiece(piece, prefix);
+      var piece = parts.slice(i, j).join(' · '), mm = matchPiece(piece, prefix, map);
       if (mm) { hit = t(mm.key, mm.args); if (/^[A-Z]/.test(piece)) hit = hit.charAt(0).toUpperCase() + hit.slice(1); i = j; }
     }
     if (!hit) { missed[prefix + parts[i]] = 1; hit = parts[i]; i++; }
@@ -276,7 +279,33 @@ function tx(text, prefix) {
   return out.join(' · ');
 }
 
-function add(id, dict) { dicts[id] = dict || {}; cache = {}; pats = {}; }
+/* ---------- exercise names: stored and synced in English (the key), shown in the language.
+ * exn.<movement> + eqp.<equipment>: "Bench Press (Dumbbell)" -> exn.bench_press + eqp.dumbbell -> "Panca piana (manubri)".
+ * The whole name is tried first (exn.<full name>) for the odd one that doesn't split. Unknown parts stay as typed, so
+ * custom exercises and names imported from other apps keep working. */
+function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); }
+var exCache = {};
+function exName(name) {
+  if (name == null || cur === 'en') return name;
+  name = String(name);
+  var ck = cur + '\u0000' + name;
+  if (has(exCache, ck)) return exCache[ck];
+  var d = dicts[cur] || {}, out = name, m;
+  if (has(d, 'exn.' + slug(name))) out = t('exn.' + slug(name));
+  else if ((m = /^(.*) \((.*)\)$/.exec(name))) {
+    var b = has(d, 'exn.' + slug(m[1])) ? t('exn.' + slug(m[1])) : m[1];
+    var q = has(d, 'eqp.' + slug(m[2])) ? t('eqp.' + slug(m[2])) : m[2];
+    out = b + ' (' + q + ')';
+  }
+  return (exCache[ck] = out);
+}
+/** Does an exercise match a search? Its English name or its name in the current language. */
+function exMatch(name, q) {
+  q = String(q || '').toLowerCase();
+  return String(name).toLowerCase().indexOf(q) >= 0 || String(exName(name)).toLowerCase().indexOf(q) >= 0;
+}
+
+function add(id, dict) { dicts[id] = dict || {}; cache = {}; pats = {}; exCache = {}; }
 function setLang(p) {
   pref = p === 'auto' || known(p) ? p : 'auto';
   try { if (g.localStorage) g.localStorage.setItem(LS_KEY, pref); } catch (e) {}
@@ -293,8 +322,8 @@ pref = readPref();
 use(pref === 'auto' ? detect() : pref);
 
 g.I18n = {
-  t: t, h: h, exists: exists, apply: apply, add: add,
-  num: fmtNum, date: date, time: time, list: list, tx: tx, missed: function () { return Object.keys(missed); },
+  t: t, h: h, exists: exists, tOr: tOr, apply: apply, add: add,
+  num: fmtNum, date: date, time: time, list: list, tx: tx, exName: exName, exMatch: exMatch, missed: function () { return Object.keys(missed); },
   lang: function () { return cur; }, pref: function () { return pref; }, setLang: setLang, use: use,
   locale: locale, langs: function () { return LANGS.slice(); }, detect: detect, parse: parse,
   dict: function (id) { return dicts[id || cur] || {}; }

@@ -90,4 +90,20 @@ assert.strictEqual(I.tx('Tough · 62.5 kg next', 'coach.'), 'Dura · poi 62,5\u0
 assert.strictEqual(I.tx('+5 s each set', 'coach.'), '+5 s a ogni serie', 'the more literal template wins');
 I.use('en');
 assert.strictEqual(I.tx('Felt hard · add 2.5 kg', 'coach.'), 'Felt hard · add 2.5 kg', 'English is passed through');
-console.log('COACH I18N TESTS OK (' + all.length + ' lines)');
+// exercise names: every library exercise has its movement (and equipment) in every language; search finds both names
+var lib = JSON.parse(fs.readFileSync(path.join(SRC, 'exercises.json'), 'utf8')).exercises;
+I.use('it');
+var itD = I.dict('it'), slug = function (x) { return String(x).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); };
+lib.forEach(function (e) {
+  var m = /^(.*) \((.*)\)$/.exec(e.name), base = m ? m[1] : e.name;
+  assert.ok(Object.prototype.hasOwnProperty.call(itD, 'exn.' + slug(base)), 'no Italian name for ' + base + ' (exn.' + slug(base) + ')');
+  if (m) assert.ok(Object.prototype.hasOwnProperty.call(itD, 'eqp.' + slug(m[2])), 'no Italian equipment word for ' + m[2]);
+});
+assert.strictEqual(I.exName('Bench Press (Dumbbell)'), 'Panca piana (manubri)');
+assert.strictEqual(I.exName('Lat Pulldown - Wide Grip (Cable)'), 'Lat machine presa larga (cavo)');
+assert.strictEqual(I.exName('My Odd Exercise (Band)'), 'My Odd Exercise (Band)', 'unknown names stay as typed');
+assert.strictEqual(I.exName('Bench Press (Band)'), 'Panca piana (Band)', 'a known movement with unknown equipment');
+assert.ok(I.exMatch('Deadlift (Barbell)', 'stacco') && I.exMatch('Deadlift (Barbell)', 'dead'), 'search: Italian and English');
+I.use('en');
+assert.strictEqual(I.exName('Bench Press (Dumbbell)'), 'Bench Press (Dumbbell)', 'English: the stored name');
+console.log('COACH I18N TESTS OK (' + all.length + ' lines, ' + lib.length + ' exercises)');
