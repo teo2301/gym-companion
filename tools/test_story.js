@@ -181,7 +181,7 @@ ok(read('wrap.js').indexOf('storyLaunch') >= 0 && read('wrap.js').indexOf('Story
   'the wrap-up Year tab offers the deck');
 ok(read('progress.js').indexOf("on('story') && window.Story") >= 0, 'Android Back closes the deck');
 ok(read('index.html').indexOf("cur === 'story'") >= 0, 'a live re-render does not pull the deck away');
-ok(read('index.html').indexOf('Play your year') >= 0, 'Help mentions Play your year');
+ok((read('index.html') + require('fs').readFileSync(require('path').join(SRC, 'lang', 'en.json'), 'utf8')).indexOf('Play your year') >= 0, 'Help mentions Play your year');
 
 /* ---------- real-data copy: each card equals the wrap it reads ---------- */
 const real = realWorkouts();

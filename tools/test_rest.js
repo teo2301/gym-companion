@@ -171,7 +171,7 @@ has(INDEX, "choiceRow('restAlert', trh('settings.restAlert'),", 'the Settings ro
 has(INDEX, "Store.set('restAlert', restAlertMode)", 'the setting is saved on the phone');
 has(INDEX, "mode: restAlertMode", 'the hook reads the setting');
 has(INDEX, 'loadRestAlert();', 'the setting is loaded at boot');
-has(INDEX, 'Phone alert when rest ends', 'the Help screen explains the setting');
+has(path.join(SRC, 'lang', 'en.json'), 'Phone alert when rest ends', 'the Help screen explains the setting');   // Help text lives in lang/
 has(path.join(SRC, 'watchlink.js'), 'lastSeen: function () { return seen; }', 'watchlink.js says when the watch was last seen');
 has(path.join(SRC, 'gymstore.js'), "restAlert: 'gymRestAlert'", 'the setting has a stable localStorage key');
 

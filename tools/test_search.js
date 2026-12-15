@@ -160,7 +160,7 @@ eq(search(SESSIONS, 'bench   press').length, 1, 'query: repeated spaces are igno
   ok(/No workouts match/.test(html), 'ui: an empty result says No workouts match');
   ok(/GymCore\.search\(/.test(cal) && /data-calfind/.test(cal), 'ui: the calendar Table view searches too');
   ok(/exercises: \(names && names\[w\.id\]\) \|\| \[\]/.test(prof), 'ui: the calendar rows carry exercise names');
-  ok(/Search workouts/.test(html) && /search box/.test(html), 'help: the Help screen mentions the search');
+  ok(/Search workouts/.test(html + require('fs').readFileSync(require('path').join(SRC, 'lang', 'en.json'), 'utf8')) && /search box/.test(html + require('fs').readFileSync(require('path').join(SRC, 'lang', 'en.json'), 'utf8')), 'help: the Help screen mentions the search');
   ok(/\.wfind\{/.test(css) && /\.gcal \.cfind\{/.test(css), 'style: the search rules are in design.css');
 }
 

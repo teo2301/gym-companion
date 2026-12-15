@@ -160,7 +160,7 @@ ok(read('index.html').indexOf('clothesBlock()') >= 0, 'Settings draws the clothe
 ok(read('index.html').indexOf('wireClothes()') >= 0, 'Settings wires the clothes block');
 ok(read('index.html').indexOf("Store.get('charTop')") >= 0 && read('index.html').indexOf("Lifter.setTop(v[5], v[6])") >= 0,
   'applyTone loads the saved clothes at boot (and Lifter checks the stored values)');
-ok(read('index.html').indexOf('<b>Clothes:</b>') >= 0, 'Help mentions the clothes');
+ok((read('index.html') + require('fs').readFileSync(require('path').join(SRC, 'lang', 'en.json'), 'utf8')).indexOf('<b>Clothes:</b>') >= 0, 'Help mentions the clothes');
 ok(read('achieve.js').indexOf('OUTFIT_AT') >= 0 && read('achieve.js').indexOf('outfitLocks: outfitLocks') >= 0,
   'the unlock rules live in achieve.js next to the scene locks');
 const watch = read('watchlink.js');

@@ -2306,6 +2306,10 @@ def run_i18n(pw, engine: str, device: str, url: str) -> list[str]:
     if not lab or lab == en_lab:
         problems.append(f"the wrap-up period should be formatted in Italian: {lab!r} (engine: {en_lab!r})")
     page.screenshot(path=SHOTS / f"i18n_{engine}_wrap_it.png", full_page=True)
+    page.evaluate("helpSheet()"); page.wait_for_selector("#sheet.on .helpTopic", timeout=5000); page.wait_for_timeout(400)
+    if "Come si usa l’app" not in page.inner_text("#sheet") or "Per iniziare" not in page.inner_text("#sheet"):
+        problems.append("the Help sheet should be in Italian")
+    page.screenshot(path=SHOTS / f"i18n_{engine}_help_it.png", full_page=True)
     browser.close()
     print(f"  {engine}: i18n ok" if not problems else f"  {engine}: i18n problems {len(problems)}")
     return problems

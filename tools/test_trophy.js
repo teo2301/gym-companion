@@ -165,7 +165,7 @@ ok(read('progress.js').indexOf('pgTrophy') >= 0 && read('progress.js').indexOf("
 ok(read('profile.js').indexOf('meTrophy') >= 0, 'My profile opens the wall');
 ok(read('social.js').indexOf('pvTrophy') >= 0 && read('social.js').indexOf('Trophy.openSnapshot') >= 0, "a friend's profile opens it read-only");
 ok(read('achieve.js').indexOf('GymCore.longestStreak') >= 0, 'achievements use the one longest-streak rule');
-ok(read('index.html').indexOf('Trophy wall') >= 0, 'Help mentions the trophy wall');
+ok((read('index.html') + require('fs').readFileSync(require('path').join(SRC, 'lang', 'en.json'), 'utf8')).indexOf('Trophy wall') >= 0, 'Help mentions the trophy wall');
 eq(G.MAIN_LIFTS, [BENCH, SQUAT, DEAD, PRESS], 'GymCore.MAIN_LIFTS is the four barbell lifts');
 
 /* ---------- real-data copy: every tile equals the matching stat ---------- */

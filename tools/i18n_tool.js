@@ -181,6 +181,9 @@ var AI_SCREENS = {common: 'used on many screens', nav: 'tab bar and search', hom
   level: 'strength level names, from weakest to strongest (Beginner, Novice, Intermediate, Advanced, Elite)',
   goals: 'lift goals: a target estimated 1RM by a date; shown on Home, in the exercise sheet and a small form',
   wrap: 'the weekly / monthly / yearly wrap-up screen (an encouraging summary of the period)',
+  help: 'the Help screen: topic titles, then one bullet each (HTML, <b> marks a button or setting name: it must match that ' +
+    'name as the Italian app shows it, e.g. Impostazioni, Progressi, Registra le misure, Cambia, Storico, Nota)',
+  est: 'the "About these estimates" sheet (strength benchmarks are rough population averages)',
   ins: 'wrap-up highlights ("what went well", "focus for next week"): a short title, then one encouraging sentence. ' +
     '{k} is the period (week / month / year); {name} is an exercise name and {m} a muscle, of either gender, so nothing agrees with them'};
 var LANG_NAMES = {it: 'Italian'};

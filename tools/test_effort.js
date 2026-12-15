@@ -196,7 +196,7 @@ eq(G.effortTrend([row('2026-11-20', 80, 6, null), row('2026-10-14', 80, 6, 9)], 
   const en = fs.readFileSync(path.join(SRC, 'lang', 'en.json'), 'utf8');
   ok(/GymCore\.effortTrend/.test(prog) && /prog\.feelsEasier/.test(prog) && /Feels easier/.test(en), 'ui: the exercise sheet asks the engine');
   ok(/id="exEffort"/.test(prog), 'ui: the card has its own mount');
-  ok(/Feels easier/.test(html), 'help: the Help screen mentions the card');
+  ok(/Feels easier/.test(html + require('fs').readFileSync(require('path').join(SRC, 'lang', 'en.json'), 'utf8')), 'help: the Help screen mentions the card');   // Help text lives in lang/
 }
 
 /* ---------- 11. the real-data copy (ratings on one day only) ---------- */

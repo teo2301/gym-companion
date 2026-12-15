@@ -206,7 +206,7 @@ ok(index.indexOf('id="nextPlan"') >= 0, 'index.html: #nextPlan mount point on th
 ok(index.indexOf('NextPlan.mount(') >= 0, 'index.html: renderSummary fills the list');
 ok(index.indexOf('<script src="nextplan.js">') >= 0, 'index.html: nextplan.js is loaded');
 ok(/function nextTarget\(ex\) \{ return GymCore\.planSet\(ex\); \}/.test(index), 'index.html: nextTarget uses the shared planSet');
-ok(index.indexOf('a <b>Next time</b> list') >= 0, 'index.html: Help mentions the Next time list');
+ok((index + require('fs').readFileSync(require('path').join(SRC, 'lang', 'en.json'), 'utf8')).indexOf('a <b>Next time</b> list') >= 0, 'index.html: Help mentions the Next time list');
 ok(fs.readFileSync(path.join(ROOT, 'tools/build.sh'), 'utf8').indexOf('nextplan.js') >= 0, 'build.sh lists nextplan.js');
 ok(fs.readFileSync(path.join(SRC, 'sw-public.js'), 'utf8').indexOf('nextplan.js') >= 0, 'sw-public.js SHELL lists nextplan.js');
 

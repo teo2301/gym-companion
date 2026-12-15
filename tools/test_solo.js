@@ -253,7 +253,7 @@ ok(!/soloChallenges/.test(read('social.js')), 'challenges are never in the frien
 ok(read('index.html').indexOf('<script src="solo.js"></script>') > 0, 'index.html loads solo.js');
 ok(readRoot('tools/build.sh').indexOf('solo.js') > 0, 'the public build ships solo.js');
 ok(read('sw-public.js').indexOf("'solo.js'") > 0, 'the service worker caches solo.js');
-ok(/Solo challenges/.test(read('index.html')), 'Help explains solo challenges');
+ok(/Solo challenges/.test(read('index.html') + require('fs').readFileSync(require('path').join(SRC, 'lang', 'en.json'), 'utf8')), 'Help explains solo challenges');
 ok(/Solo challenges|solo challenges/.test(read('design.css')), 'design.css has its own commented block');
 
 /* ---------- 9. real data copy: the same engine on the owner's history, printed ---------- */
