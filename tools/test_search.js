@@ -157,7 +157,7 @@ eq(search(SESSIONS, 'bench   press').length, 1, 'query: repeated spaces are igno
   const prof = fs.readFileSync(path.join(SRC, 'profile.js'), 'utf8');
   const css = fs.readFileSync(path.join(SRC, 'design.css'), 'utf8');
   ok(/id="wFind"/.test(html) && /GymCore\.search\(raw\.length \? raw : list, text\)/.test(html), 'ui: the All workouts sheet has the search box and asks the engine');
-  ok(/No workouts match/.test(html), 'ui: an empty result says No workouts match');
+  ok(/wl\.noMatch/.test(html) && /No workouts match/.test(require('fs').readFileSync(require('path').join(SRC, 'lang', 'en.json'), 'utf8')), 'ui: an empty result says No workouts match');
   ok(/GymCore\.search\(/.test(cal) && /data-calfind/.test(cal), 'ui: the calendar Table view searches too');
   ok(/exercises: \(names && names\[w\.id\]\) \|\| \[\]/.test(prof), 'ui: the calendar rows carry exercise names');
   ok(/Search workouts/.test(html + require('fs').readFileSync(require('path').join(SRC, 'lang', 'en.json'), 'utf8')) && /search box/.test(html + require('fs').readFileSync(require('path').join(SRC, 'lang', 'en.json'), 'utf8')), 'help: the Help screen mentions the search');

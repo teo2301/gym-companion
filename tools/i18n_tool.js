@@ -189,6 +189,11 @@ var AI_SCREENS = {common: 'used on many screens', nav: 'tab bar and search', hom
   wrap: 'the weekly / monthly / yearly wrap-up screen (an encouraging summary of the period)',
   help: 'the Help screen: topic titles, then one bullet each (HTML, <b> marks a button or setting name: it must match that ' +
     'name as the Italian app shows it, e.g. Impostazioni, Progressi, Registra le misure, Cambia, Storico, Nota)',
+  char: 'character settings: hair, skin tone, clothes, the scene behind the cartoon', cyc: 'optional cycle tracking (rough date-based hints, never medical advice)',
+  col: 'custom colour pickers in Settings', ph: 'taking / choosing a body photo', we: 'editor for a past workout', re: 'routine editor',
+  hi: 'small insight cards on Home', wk: 'this-week tiles on Home (short labels)', ck: 'daily check-in (energy and soreness 1-5)', bm: 'body map notes',
+  hero: 'the "Up next" routine card on Home', sum: 'workout-finished summary tiles', wl: 'all workouts list and its search', sc: 'share a workout as a picture',
+  onb: 'first-run setup sheet', cx: 'make your own exercise', settag: 'set types: one-letter tag in a small circle, and its name',
   est: 'the "About these estimates" sheet (strength benchmarks are rough population averages)',
   ins: 'wrap-up highlights ("what went well", "focus for next week"): a short title, then one encouraging sentence. ' +
     '{k} is the period (week / month / year); {name} is an exercise name and {m} a muscle, of either gender, so nothing agrees with them'};

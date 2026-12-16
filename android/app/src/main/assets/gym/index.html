@@ -720,7 +720,7 @@ function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return {'&'
 function daysAgo(d) {
   if (!d) return '';
   var n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d + 'T00:00:00').getTime()) / 864e5);
-  return n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago';
+  return n === 0 ? tr('ago.today') : n === 1 ? tr('ago.yesterday') : tr('ago.days', {n: n});
 }
 function setTxt(s) { return s.sec > 0 ? s.sec + ' s' : (s.w ? wT(s.w) + ' × ' : '') + s.r; }
 function setsTxt(a) { return a.map(setTxt).join(' · '); }
@@ -820,13 +820,13 @@ function hairColorRow() {
   var cur = Lifter.hairColor(), preset = false;
   var sw = Lifter.hairColors().map(function (c) {
     var on = c.color === cur; if (on) preset = true;
-    return '<button data-hc="' + c.color + '" aria-label="Hair ' + c.name + '" title="' + c.name + '" style="background:' + c.color + '"' + (on ? ' class="on"' : '') + '></button>';
+    return '<button data-hc="' + c.color + '" aria-label="' + trh('char.hairAria', {name: c.name}) + '" title="' + esc(c.name) + '" style="background:' + c.color + '"' + (on ? ' class="on"' : '') + '></button>';
   }).join('');
   var custom = cur && !preset;
-  return '<div id="hairColorWrap"' + (Lifter.hair() === 'bald' ? ' hidden' : '') + '><div class="label" style="margin:2px 0 0">Hair colour</div>' +
-    '<div class="tones hc" id="hairColorRow"><button data-hc="" class="hc-nat' + (cur ? '' : ' on') + '" aria-label="Natural hair colour" title="Natural"></button>' + sw +
-    '<label class="hc-pick' + (custom ? ' custom on' : '') + '" title="Any colour"' + (custom ? ' style="--hc:' + cur + '"' : '') + '>' +
-    '<input type="color" id="hairColorPick" aria-label="Pick any hair colour" value="' + (cur || '#6e4528') + '"></label></div></div>';
+  return '<div id="hairColorWrap"' + (Lifter.hair() === 'bald' ? ' hidden' : '') + '><div class="label" style="margin:2px 0 0">' + trh('char.hairColour') + '</div>' +
+    '<div class="tones hc" id="hairColorRow"><button data-hc="" class="hc-nat' + (cur ? '' : ' on') + '" aria-label="' + trh('char.hairNatural') + '" title="' + trh('char.natural') + '"></button>' + sw +
+    '<label class="hc-pick' + (custom ? ' custom on' : '') + '" title="' + trh('char.anyColour') + '"' + (custom ? ' style="--hc:' + cur + '"' : '') + '>' +
+    '<input type="color" id="hairColorPick" aria-label="' + trh('char.pickHair') + '" value="' + (cur || '#6e4528') + '"></label></div></div>';
 }
 function setHairColor(c) {
   var v = Lifter.setHairColor(c); Store.set('charHairColor', v || '');
@@ -857,7 +857,7 @@ function bgRow() {
   if (!window.GymBg) return '';
   var locks = window.Achieve && Achieve.bgLocks ? Achieve.bgLocks() : {};
   var cur = GymBg.current();
-  return '<div class="label" style="margin:10px 0 0">Scene behind your character</div>' +
+  return '<div class="label" style="margin:10px 0 0">' + trh('char.scene') + '</div>' +
     '<div class="bgs" id="bgRow">' + GymBg.list().map(function (s) {
       var lock = locks[s.id], cls = (s.id === cur ? 'on' : '') + (lock ? ' lock' : ''), why = GymBg.lockText(lock);
       return '<button data-bg="' + s.id + '"' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') +
@@ -879,7 +879,7 @@ function wireBgRow() {
       if (v == null) return;
       Array.prototype.forEach.call(row.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
       if (prog) renderLifter();
-    }).catch(function () { toast('Could not change the scene'); });
+    }).catch(function () { toast(tr('char.sceneErr')); });
   };
 }
 /* Clothes (phase S): a top and a pair of bottoms, each with its own colour. The items themselves are
@@ -889,7 +889,7 @@ function wireBgRow() {
  * own colourways for an unlockable, nothing for the gym kit. */
 function outfitLockText(lock) {
   if (!lock) return '';
-  return lock.level != null ? 'Reach level ' + lock.level : 'Earn ' + (lock.title || lock.ach);
+  return lock.level != null ? tr('char.reachLevel', {n: lock.level}) : tr('char.earn', {what: lock.title || lock.ach});
 }
 function clothesItems(slot) { return slot === 'top' ? Lifter.tops() : Lifter.bottoms(); }
 /* An unlocked item whose art is not cut yet shows as "Coming soon" and can't be picked (it would draw nothing). */
@@ -901,7 +901,7 @@ function clothesRow(slot) {
   var cur = clothesWorn(slot).id;
   return '<div class="char-row clothes" id="' + slot + 'Row">' + clothesItems(slot).map(function (it) {
     var lock = locks[slot + ':' + it.id], soon = !lock && !clothesReady(it), cls = (it.id === cur ? 'on' : '') + (lock || soon ? ' lock' : ''),
-      why = soon ? 'Coming soon' : outfitLockText(lock);
+      why = soon ? tr('char.comingSoon') : outfitLockText(lock);
     return '<button data-' + slot + '="' + it.id + '"' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') +
       ' title="' + esc(it.name + (why ? ' \u00b7 ' + why : '')) + '" aria-label="' + esc(it.name + (why ? ' \u00b7 ' + why : '')) + '">' +
       esc(it.name) + (lock ? ' \uD83D\uDD12' : '') + '</button>';
@@ -925,8 +925,8 @@ function clothesColourRow(slot) {
   }).join('');
   var custom = !preset;
   return '<div class="tones hc gc" id="' + slot + 'ColourRow">' + sw +
-    '<label class="hc-pick' + (custom ? ' custom on' : '') + '" title="Any colour"' + (custom ? ' style="--hc:' + w.colour + '"' : '') + '>' +
-    '<input type="color" id="' + slot + 'ColourPick" data-slot="' + slot + '" aria-label="' + esc('Pick any colour for the ' + item.name.toLowerCase()) +
+    '<label class="hc-pick' + (custom ? ' custom on' : '') + '" title="' + trh('char.anyColour') + '"' + (custom ? ' style="--hc:' + w.colour + '"' : '') + '>' +
+    '<input type="color" id="' + slot + 'ColourPick" data-slot="' + slot + '" aria-label="' + trh('char.pickFor', {item: item.name.toLowerCase()}) +
     '" value="' + w.colour + '"></label></div>';
 }
 function clothesBlock() {
@@ -943,7 +943,7 @@ function chooseClothes(slot, id) {
   if (id === clothesWorn(slot).id) return;                  // already wearing it: nothing to do
   var locks = window.Achieve && Achieve.outfitLocks ? Achieve.outfitLocks() : {};
   if (locks[slot + ':' + id]) { toast(outfitLockText(locks[slot + ':' + id])); return; }
-  if (!clothesReady(clothesItem(slot, id))) { toast('Coming soon'); return; }
+  if (!clothesReady(clothesItem(slot, id))) { toast(tr('char.comingSoon')); return; }
   buzz();
   var w = slot === 'top' ? Lifter.setTop(id) : Lifter.setBottom(id);
   Store.set(slot === 'top' ? 'charTop' : 'charBottom', w.id);
@@ -987,12 +987,12 @@ function wireClothes() {
   };
 }
 function toneRow() {
-  return '<div class="label" style="margin:2px 0 0">Your character</div>' +
+  return '<div class="label" style="margin:2px 0 0">' + trh('char.yourCharacter') + '</div>' +
     '<div class="char-row" id="bodyRow">' + BODIES.map(function (b) {
       return '<button data-body="' + b.id + '"' + (b.id === Lifter.body() ? ' class="on"' : '') + '>' + b.name + '</button>';
-    }).join('') + '</div>' + hairRow() + hairColorRow() + '<div class="label" style="margin:2px 0 0">Skin tone</div><div class="tones" id="toneRow">' +
+    }).join('') + '</div>' + hairRow() + hairColorRow() + '<div class="label" style="margin:2px 0 0">' + trh('char.skinTone') + '</div><div class="tones" id="toneRow">' +
     Lifter.tones().map(function (t) {
-      return '<button data-tone="' + t.id + '" aria-label="Skin tone ' + t.id + '" style="background:' + t.color + '"' +
+      return '<button data-tone="' + t.id + '" aria-label="' + trh('char.skinAria', {n: t.id}) + '" style="background:' + t.color + '"' +
         (t.id === Lifter.tone() ? ' class="on"' : '') + '></button>';
     }).join('') + '</div>';
 }
@@ -1069,22 +1069,20 @@ function cyclePhase(c) {
   if (!m) return null;
   var n = new Date(), since = Math.floor((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 86400000);
   if (isNaN(since)) return null;
-  if (since < 0) return {day: null, hint: 'That start date is in the future', flag: 'normal'};   // no negative days
+  if (since < 0) return {day: null, hint: tr('cyc.future'), flag: 'normal'};   // no negative days
   var day = since % len + 1;
-  var hint = day <= 2 ? 'Low-energy days — ease off if you want' :
-    day >= len - 2 ? 'Pre-period days — some people feel less tolerant' : 'Mid-cycle — train as you feel';
+  var hint = tr(day <= 2 ? 'cyc.low' : day >= len - 2 ? 'cyc.pre' : 'cyc.mid');
   return {day: day, hint: hint, flag: day <= 2 ? 'low' : 'normal'};
 }
 function cycleRow() {
-  return '<details id="cycleBox" hidden style="margin:12px 0 6px"><summary style="cursor:pointer;font-weight:750;font-size:15px;padding:6px 0">Cycle (optional)</summary>' +
-    '<p class="sub" style="margin:4px 0 8px;font-size:12.5px">Only if you want it. Stays on this phone, never shared. ' +
-    'Add it to a backup only with the checkbox below. A rough hint from dates, not medical advice.</p>' +
-    '<div class="char-row" id="cycleRow"><button data-cycle="toggle">Track cycle</button></div>' +
-    '<div class="erow"><b>Last period start</b><input class="txt" id="cycleStart" type="date"></div>' +
-    '<div class="erow"><b>Average cycle (days)</b><input class="txt num" id="cycleLen" type="number" min="18" max="45" value="28"></div>' +
+  return '<details id="cycleBox" hidden style="margin:12px 0 6px"><summary style="cursor:pointer;font-weight:750;font-size:15px;padding:6px 0">' + trh('cyc.title') + '</summary>' +
+    '<p class="sub" style="margin:4px 0 8px;font-size:12.5px">' + trh('cyc.sub') + '</p>' +
+    '<div class="char-row" id="cycleRow"><button data-cycle="toggle">' + trh('cyc.track') + '</button></div>' +
+    '<div class="erow"><b>' + trh('cyc.lastStart') + '</b><input class="txt" id="cycleStart" type="date"></div>' +
+    '<div class="erow"><b>' + trh('cyc.avg') + '</b><input class="txt num" id="cycleLen" type="number" min="18" max="45" value="28"></div>' +
     '<p class="sub" id="cycleHint" style="margin:0 0 8px;font-size:12.5px"></p>' +
     '<label class="sub" style="display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12.5px">' +
-    '<input type="checkbox" id="cycleInclude"> Include cycle data in my next backup</label></details>';
+    '<input type="checkbox" id="cycleInclude"> ' + trh('cyc.include') + '</label></details>';
 }
 /* The cycle section exists only for people who chose Female. Switching away just hides it; nothing is deleted. */
 function showCycleFor(sex) { var b = $('cycleBox'); if (b) b.hidden = sex !== 'female'; }
@@ -1092,7 +1090,7 @@ function wireCycleRow() {
   if (!$('cycleStart')) return;
   function show(c) {
     var ph = cyclePhase(c), el = $('cycleHint');
-    if (el) el.textContent = ph ? (ph.day ? 'Day ' + ph.day + ' · ' : '') + ph.hint : 'No cycle hint set';
+    if (el) el.textContent = ph ? (ph.day ? tr('cyc.day', {n: ph.day}) : '') + ph.hint : tr('cyc.none');
     var b = $('cycleRow') && $('cycleRow').querySelector('[data-cycle]');
     if (b) b.classList.toggle('on', !!(c && c.on));
   }
@@ -1246,11 +1244,11 @@ function themeRow() {
 }
 function colorRow() {
   return '<div class="label" style="margin:2px 0 0">Colours</div><div class="colorRow">' +
-    '<label>Buttons <input type="color" id="btnColor" value="' + currentColor('--volt', '#d7ff3e') + '"></label>' +
-    '<label>Text &amp; icons <input type="color" id="textColor" value="' + currentColor('--accent-text', '#63d7ff') + '"></label>' +
-    '<label>Background <input type="color" id="bgColor" value="' + currentColor('--bg', '#0c0e12') + '"></label>' +
-    '<label>Cards <input type="color" id="cardColor" value="' + currentColor('--card', '#181c23') + '"></label>' +
-    '</div><button class="finish" id="resetColors" style="margin:0 0 10px">Reset colours to theme defaults</button>';
+    '<label>' + trh('col.buttons') + ' <input type="color" id="btnColor" value="' + currentColor('--volt', '#d7ff3e') + '"></label>' +
+    '<label>' + trh('col.text') + ' <input type="color" id="textColor" value="' + currentColor('--accent-text', '#63d7ff') + '"></label>' +
+    '<label>' + trh('col.bg') + ' <input type="color" id="bgColor" value="' + currentColor('--bg', '#0c0e12') + '"></label>' +
+    '<label>' + trh('col.cards') + ' <input type="color" id="cardColor" value="' + currentColor('--card', '#181c23') + '"></label>' +
+    '</div><button class="finish" id="resetColors" style="margin:0 0 10px">' + trh('col.reset') + '</button>';
 }
 function wireThemeRow() {
   var row = $('themeRow'); if (!row) return;
@@ -1304,7 +1302,7 @@ function renderWorkouts() {
     var box = $('workouts'); box.innerHTML = '';
     $('cWorkouts').textContent = list.length || '';
     $('allWorkouts').style.display = list.length > 5 ? '' : 'none';
-    if (!list.length) { box.innerHTML = '<div class="wnone">Finished workouts show up here, ready to edit.</div>'; return; }
+    if (!list.length) { box.innerHTML = '<div class="wnone">' + trh('wl.empty') + '</div>'; return; }
     list.slice(0, 5).forEach(function (w) { box.appendChild(workoutRow(w)); });
   }).catch(function () {});
 }
@@ -1314,8 +1312,8 @@ function renderWorkouts() {
 function workoutsSheet() {
   Promise.all([Store.workouts(), Store.sessions ? Store.sessions() : []]).then(function (v) {
     var list = v[0] || [], raw = (v[1] || []).filter(function (s) { return s && s.id; }), q = '';
-    openSheet('<h2 style="margin:0 0 12px;font-size:24px">All workouts</h2>' +
-      '<input class="search" id="wFind" type="search" inputmode="search" placeholder="Search workouts \u2014 title, exercise or note\u2026" autocomplete="off" aria-label="Search workouts">' +
+    openSheet('<h2 style="margin:0 0 12px;font-size:24px">' + trh('wl.title') + '</h2>' +
+      '<input class="search" id="wFind" type="search" inputmode="search" placeholder="' + trh('wl.searchPh') + '" autocomplete="off" aria-label="' + trh('wl.searchAria') + '">' +
       '<div class="wfind" id="wFindNote" style="display:none"></div><div id="wAll"></div>');
     function draw() {
       var box = $('wAll'), note = $('wFindNote'), text = q.trim(), items = list, hitOf = {};
@@ -1328,20 +1326,20 @@ function workoutsSheet() {
         items = raw.length ? list.filter(function (w) { return keep[w.id]; }) : found;
       }
       note.style.display = text ? '' : 'none';
-      if (text && !items.length) note.textContent = 'No workouts match \u201c' + text + '\u201d.';
-      else if (text && items.length === 50) note.textContent = 'The newest 50 matches are shown.';
+      if (text && !items.length) note.textContent = tr('wl.noMatch', {q: text});
+      else if (text && items.length === 50) note.textContent = tr('wl.newest50');
       else if (text) note.textContent = items.length + (items.length === 1 ? ' workout matches' : ' workouts match');
       items.forEach(function (w) {
         var row = workoutRow(w), hit = hitOf[w.id];
         if (hit && hit.field !== 'title') {
           var why = document.createElement('small');
           why.className = 'whit';
-          why.textContent = hit.field === 'exercise' ? 'Matched: ' + hit.text : 'Matched in the notes';
+          why.textContent = hit.field === 'exercise' ? tr('wl.matched', {t: exn(hit.text)}) : tr('wl.matchedNote');
           row.querySelector('.t').appendChild(why);
         }
         box.appendChild(row);
       });
-      if (!text && !items.length) box.innerHTML = '<div class="wnone">No workouts yet.</div>';
+      if (!text && !items.length) box.innerHTML = '<div class="wnone">' + trh('wl.none') + '</div>';
     }
     $('wFind').oninput = function () { q = this.value; draw(); };
     draw();
@@ -1540,21 +1538,21 @@ function exMuscles(name) {
 function shareCard(w) {
   if (!window.ShareCard) return;
   var names = ShareCard.doneExercises(w);
-  if (!names.length) { toast('Nothing to share: no sets in this workout'); return; }
+  if (!names.length) { toast(tr('sc.nothing')); return; }
   var card = {title: w.title || w.routine || 'Workout', start: w.start || Date.now(), exercises: names,
     muscles: ShareCard.musclesOf(w, exMuscles), colour: function (v) { return ramp(LIVE_STOPS, v); }, highlight: null};
   var shape = 'story', canvas = document.createElement('canvas'), stamp = new Date(card.start);
   var file = 'workout-' + stamp.getFullYear() + ('0' + (stamp.getMonth() + 1)).slice(-2) + ('0' + stamp.getDate()).slice(-2) + '.png';
-  openSheet('<h2 style="margin:0 0 6px;font-size:22px">Share workout</h2>' +
-    '<div class="seg" id="scShape"><button data-s="story" class="on">Story</button><button data-s="post">Post</button></div>' +
-    '<img class="cardprev busy" id="scImg" alt="Workout card">' +
-    '<button class="log" id="scShare">Share\u2026</button>' +
-    '<div class="tools" style="margin-top:8px"><button id="scSave">\u2193 Save picture</button></div>');
+  openSheet('<h2 style="margin:0 0 6px;font-size:22px">' + trh('sc.title') + '</h2>' +
+    '<div class="seg" id="scShape"><button data-s="story" class="on">' + trh('sc.story') + '</button><button data-s="post">' + trh('sc.post') + '</button></div>' +
+    '<img class="cardprev busy" id="scImg" alt="' + trh('sc.alt') + '">' +
+    '<button class="log" id="scShare">' + trh('sc.share') + '</button>' +
+    '<div class="tools" style="margin-top:8px"><button id="scSave">' + trh('sc.save') + '</button></div>');
   function redraw() {
     $('scImg').classList.add('busy');
     return ShareCard.draw(canvas, card, {shape: shape}).then(function () {
       $('scImg').src = canvas.toDataURL('image/png'); $('scImg').classList.remove('busy');
-    }).catch(function (e) { console.error('share card', e); toast('Could not draw the card'); });
+    }).catch(function (e) { console.error('share card', e); toast(tr('sc.drawErr')); });
   }
   var ready = redraw();
   ShareCard.highlight(Store, w).then(function (h) { card.highlight = h; ready = redraw(); });
@@ -1567,7 +1565,7 @@ function shareCard(w) {
   $('scShare').onclick = function () { buzz(); ready.then(function () { return ShareCard.share(canvas, file); }); };
   $('scSave').onclick = function () {
     buzz(); ready.then(function () { return ShareCard.save(canvas, file); })
-      .then(function (ok) { if (ok) toastOk('Saved to Pictures'); else toast('Could not save \u2014 use Share instead'); });
+      .then(function (ok) { if (ok) toastOk(tr('sc.saved')); else toast(tr('sc.saveErr')); });
   };
 }
 window.shareCard = shareCard;
@@ -1580,7 +1578,7 @@ $('doneEdit').onclick = function () {
   buzz();
   Store.workouts().then(function (list) {
     var w = list.filter(function (x) { return x.editable; })[0];
-    if (w) workoutEditor(w.id); else toast('Nothing to edit yet');
+    if (w) workoutEditor(w.id); else toast(tr('done.nothingToEdit'));
   });
 };
 function loadPlan() {
@@ -1590,7 +1588,7 @@ function loadPlan() {
   Store.plan().then(function (p) {
     plan = p; MN = p.muscle_names || MN; renderHome(); loadProgress();
     if (live && !live.finished) { todaySig = ''; render(); }
-  }).catch(function () { $('hellosub').textContent = IS_PUBLIC ? "Couldn't open local data" : "Can't reach the server"; });
+  }).catch(function () { $('hellosub').textContent = tr(IS_PUBLIC ? 'home.localErr' : 'home.serverErr'); });
 }
 /* ---------- header: "Hi <your name>" + live date/time (no time-of-day greeting) */
 /* ISO week number (Mon-start, week 1 = the week containing the year's first Thursday). */
@@ -1652,9 +1650,9 @@ function drawCheckin() {
   var box = $('checkinBox'); if (!box || !window.GymCore || !GymCore.checkinState) return;
   var day = todayStr(), cur = checkinData[day] || {}, st = GymCore.checkinState(checkinData, day);
   if (cur.energy && cur.soreness) {
-    box.innerHTML = '<div class="bodycard ckbox"><div class="q">Today · energy <b>' + cur.energy + '</b> · soreness <b>' + cur.soreness + '</b>' +
-      (st.off ? ' · <span style="color:var(--pr)">feeling off, tips will stay cautious</span>' : '') +
-      '</div><button class="mini" id="ckEdit">Change</button></div>';
+    box.innerHTML = '<div class="bodycard ckbox"><div class="q">' + trh('ck.today', {e: cur.energy, s: cur.soreness}) +
+      (st.off ? ' · <span style="color:var(--pr)">' + trh('ck.off') + '</span>' : '') +
+      '</div><button class="mini" id="ckEdit">' + trh('ck.change') + '</button></div>';
     $('ckEdit').onclick = function () { buzz(); delete cur.energy; drawCheckin(); };
     return;
   }
@@ -1663,8 +1661,8 @@ function drawCheckin() {
     for (var n = 1; n <= 5; n++) h += '<button class="ckb num' + (cur[key] === n ? ' on' : '') + '" data-k="' + key + '" data-v="' + n + '" aria-label="' + label + ' ' + n + '">' + n + '</button>';
     return h + '</div>';
   }
-  box.innerHTML = '<div class="bodycard ckbox"><div class="q">Quick check-in</div>' + row('energy', 'Energy') + row('soreness', 'Soreness') +
-    '<div class="note">1 low · 5 good. Single questions are compared with your own usual, not added into one score.</div></div>';
+  box.innerHTML = '<div class="bodycard ckbox"><div class="q">' + trh('ck.title') + '</div>' + row('energy', esc(tr('ck.energy'))) + row('soreness', esc(tr('ck.soreness'))) +
+    '<div class="note">' + trh('ck.note') + '</div></div>';
   box.onclick = function (e) {
     var b = e.target.closest('button[data-k]'); if (!b) return;
     buzz(8);
@@ -1679,9 +1677,9 @@ function renderHome() {
   var sug = plan.routines.filter(function (r) { return r.name === plan.suggested; })[0] || plan.routines[0];
   $('hellosub').textContent = tr(IS_PUBLIC ? 'home.sub.lifts' : 'home.sub.history', {n: plan.routines.length});
   if (sug) {
-    $('heroBox').innerHTML = '<div class="hero"><div class="tagrow"><span class="tag">Up next</span><button class="hedit" id="editSug">✎ Edit</button></div><h2>' + esc(sug.name) + '</h2>' +
-      '<p>' + sug.exercises.length + (sug.exercises.length === 1 ? ' exercise' : ' exercises') + (sug.last_date ? ' · last done ' + daysAgo(sug.last_date) : ' · not done yet') + (sug.last_volume ? ' · ' + volT(sug.last_volume) + ' moved' : '') + '</p>' +
-      '<button class="go" id="goSug">Start ' + esc(sug.name) + '</button></div>';
+    $('heroBox').innerHTML = '<div class="hero"><div class="tagrow"><span class="tag">' + trh('hero.upNext') + '</span><button class="hedit" id="editSug">' + trh('hero.edit') + '</button></div><h2>' + esc(sug.name) + '</h2>' +
+      '<p>' + esc(tr('preview.exercises', {n: sug.exercises.length})) + ' · ' + (sug.last_date ? trh('hero.lastDone', {when: daysAgo(sug.last_date)}) : trh('hero.notDone')) + (sug.last_volume ? ' · ' + trh('hero.moved', {v: volT(sug.last_volume)}) : '') + '</p>' +
+      '<button class="go" id="goSug">' + trh('hero.start', {name: sug.name}) + '</button></div>';
     $('goSug').onclick = function () { buzz(15); start(sug.name); };
     $('editSug').onclick = function () { buzz(); editor(sug); };
   }
@@ -1717,9 +1715,9 @@ function renderWeeks(w) {
   var max = Math.max(1, Math.max.apply(null, all.map(function (x) { return x.workouts; })));
   var avg = w.avg_workouts_4w;
   $('weekCard').innerHTML = '<div class="wkstats">' +
-    '<div><small>This week</small><b class="num">' + w.workouts + '<i>' + (w.workouts === 1 ? 'workout' : 'workouts') + '</i></b></div>' +
-    '<div><small>Avg / week</small><b class="num">' + (avg === null ? '\u2013' : avg) + '<i>last 4</i></b></div>' +
-    '<div><small>Streak</small><b class="num">' + w.streak_weeks + '<i>' + (w.streak_weeks === 1 ? 'week' : 'weeks') + '</i></b></div></div>' +
+    '<div><small>' + trh('wk.thisWeek') + '</small><b class="num">' + w.workouts + '<i>' + trh('wk.workouts', {n: w.workouts}) + '</i></b></div>' +
+    '<div><small>' + trh('wk.avg') + '</small><b class="num">' + (avg === null ? '\u2013' : I18n.num(avg)) + '<i>' + trh('wk.last4') + '</i></b></div>' +
+    '<div><small>' + trh('wk.streak') + '</small><b class="num">' + w.streak_weeks + '<i>' + trh('wk.weeks', {n: w.streak_weeks}) + '</i></b></div></div>' +
     '<div class="wkbars" aria-label="Workouts per week, last 13 weeks">' + all.map(function (x, i) {
       var h = Math.round(100 * x.workouts / max);
       return '<span class="' + (i === all.length - 1 ? 'now' : (x.workouts ? 'on' : '')) + '" style="height:' + Math.max(6, h) + '%" title="' + x.workouts + '"></span>';
@@ -1963,12 +1961,12 @@ $('logBtn').addEventListener('click', function (e) {
   buzz([12, 40, 12]);
   var timed = curTimed();
   op(timed ? {op: 'log', ex: live.current, w: 0, r: 0, sec: draft.r}
-           : {op: 'log', ex: live.current, w: draft.w, r: draft.r}).catch(function () { toast('Offline — set not saved'); });
+           : {op: 'log', ex: live.current, w: draft.w, r: draft.r}).catch(function () { toast(tr('work.setNotSaved')); });
 });
 $('addEx').onclick = function () {
   if (!plan) return;
-  openSheet('<h2 style="margin:0 0 12px;font-size:24px">Add exercise</h2><input class="search" id="exSearch" placeholder="Search…" autocomplete="off"><div class="list" id="exPick"></div>' +
-    '<button class="ghost" id="exCustom">+ Define a custom exercise</button>');
+  openSheet('<h2 style="margin:0 0 12px;font-size:24px">' + trh('addex.title') + '</h2><input class="search" id="exSearch" placeholder="' + trh('addex.search') + '" autocomplete="off"><div class="list" id="exPick"></div>' +
+    '<button class="ghost" id="exCustom">' + trh('addex.custom') + '</button>');
   $('exCustom').onclick = function () { customExerciseSheet('', function (n) { closeSheet(); op({op: 'add_ex', name: n}); }); };
   function fill(q) {
     q = (q || '').toLowerCase();
@@ -2190,7 +2188,7 @@ setInterval(function () {
 function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('on'); }, 3000); }
 function celebrate(name, d) {
   buzz([30, 50, 30, 50, 80]);
-  toast('🏆 New PR · ' + name.replace(/ \(.*\)/, '') + ' ' + fmtW(d.w) + '×' + d.r);
+  toast(tr('work.newPr', {name: exn(name).replace(/ \(.*\)/, ''), w: fmtWd(d.w), r: d.r}));
   confetti();
 }
 function confetti() {
@@ -2383,21 +2381,21 @@ function renderSummary() {
   if (IS_PUBLIC && window.Backup) Backup.snapshotAfterFinish();
   if (window.Social) Social.sync(true);
   $('sTitle').textContent = live.routine + ' done';
-  $('sSub').textContent = IS_PUBLIC ? 'Saved on this phone · download a backup below' : 'Saved to your history · dashboard updating';
+  $('sSub').textContent = tr(IS_PUBLIC ? 'sum.subPublic' : 'sum.subServer');
   var dv = s.last_volume ? Math.round(100 * (s.volume - s.last_volume) / s.last_volume) : null;
   var stats = [
-    ['Time', s.minutes, ' min'], ['Volume', GymCore.volUnit(s.volume), ' ' + UL(), dv === null ? '' : (dv >= 0 ? '▲ ' : '▼ ') + Math.abs(dv) + '% vs last', dv !== null && dv < 0],
-    ['Sets', s.sets, ''], ['PRs', (s.prs || []).length, '']];
-  if (s.cardio) stats.push(['Cardio', s.cardio.minutes, ' min'], ['Burned', s.cardio.kcal, ' kcal']);
-  if (s.hr_avg) stats.push(['Avg HR', s.hr_avg, ' bpm'], ['Max HR', s.hr_max, ' bpm']);
+    [tr('sum.time'), s.minutes, ' min'], [tr('prog.m.volume'), GymCore.volUnit(s.volume), ' ' + UL(), dv === null ? '' : (dv >= 0 ? '▲ ' : '▼ ') + tr('sum.vsLast', {d: Math.abs(dv)}), dv !== null && dv < 0],
+    [tr('prog.m.sets'), s.sets, ''], [tr('prog.tile.prs'), (s.prs || []).length, '']];
+  if (s.cardio) stats.push([tr('cardio.title'), s.cardio.minutes, ' min'], [tr('sum.burned'), s.cardio.kcal, ' kcal']);
+  if (s.hr_avg) stats.push([tr('sum.avgHr'), s.hr_avg, ' bpm'], [tr('sum.maxHr'), s.hr_max, ' bpm']);
   if (window.Cardio) $('sBenefits').innerHTML = Cardio.card(Cardio.analyze(Cardio.fromLive(live), Cardio.ctx()));
   $('sStats').innerHTML = stats.map(function (t, i) {
     return '<div class="stat" style="animation-delay:' + (300 + i * 90) + 'ms"><div class="k">' + t[0] + '</div><div class="v num" data-to="' + (t[1] || 0) + '" data-u="' + t[2] + '">0' + t[2] + '</div>' +
       (t[3] ? '<div class="d' + (t[4] ? ' neg' : '') + '">' + t[3] + '</div>' : '') + '</div>';
   }).join('');
   $('sPrs').innerHTML = (s.prs || []).map(function (p, i) {
-    return '<div class="trophy" style="animation-delay:' + (800 + i * 120) + 'ms"><span class="e">🏆</span><div><b>' + esc(p.ex) + '</b><small class="num">' +
-      wT(p.w) + ' × ' + p.r + ' · ' + (p.kind === 'weight' ? 'heaviest ever' : p.kind === 'reps' ? 'Rep PR' : 'best estimated 1RM') + '</small></div></div>';
+    return '<div class="trophy" style="animation-delay:' + (800 + i * 120) + 'ms"><span class="e">🏆</span><div><b>' + esc(exn(p.ex)) + '</b><small class="num">' +
+      wT(p.w) + ' × ' + p.r + ' · ' + trh(p.kind === 'weight' ? 'sum.heaviestEver' : p.kind === 'reps' ? 'prog.repPr' : 'prog.bestE1rm') + '</small></div></div>';
   }).join('');
   if (window.Evaluate) Evaluate.mount($('workoutEval'), live);          // phase W: the calm read of this session
   if (window.NextPlan) NextPlan.mount($('nextPlan'), live.exercises);   // phase N: the coach's plan for next time
@@ -2472,7 +2470,7 @@ function renderBody() {
   function injBtn(m) {
     var f = INJ[m];
     return '<button class="injopen" type="button" data-inj="' + m + '">' +
-      (f ? (f.level === 'injured' ? 'Marked injured \u00b7 change' : 'Marked sore \u00b7 change') : 'Mark sore or injured') + '</button>';
+      trh(f ? (f.level === 'injured' ? 'inj.injuredChange' : 'inj.soreChange') : 'inj.mark') + '</button>';
   }
   function injDraw() {
     if (!window.Injury) return;
@@ -2492,7 +2490,7 @@ function renderBody() {
         (x.next_level ? ' · ' + x.next_level + ' at +' + wT(x.kg_to_next) + (perDb(x.lift) ? ' per dumbbell' : '') : ' · top tier') + (x.approx ? ' · approx standard' : '') + '</small>' + injBtn(m);
     });
     $('bodyLegend').innerHTML = legend([[TIER_COL[0], lvName('Beginner')], [TIER_COL[1], lvName('Novice')], [TIER_COL[2], lvName('Intermediate')], [TIER_COL[3], lvName('Advanced')], [TIER_COL[4], lvName('Elite')]]);
-    $('bodyInfo').innerHTML = '<small>Best lift per muscle vs strength standards for ' + (prog ? wT(prog.bodyweight) : '–') + ' · tap a muscle</small>';
+    $('bodyInfo').innerHTML = '<small>' + trh('bm.strengthInfo', {bw: prog ? wT(prog.bodyweight) : '–'}) + '</small>';
     injDraw();
     return;
   }
@@ -2508,7 +2506,7 @@ function renderBody() {
   var tot = 0, hit = 0; Object.keys(b).forEach(function (m) { tot++; if (b[m].sets >= 10) hit++; });
   $('bodyInfo').innerHTML = bodyMode === 'week'
     ? '<small>' + hit + ' of ' + tot + ' muscles at 10+ sets this week · ▶ replays every week</small>'
-    : '<small>Orange = trained in the last day · tap a muscle</small>';
+    : '<small>' + trh('bm.orange') + '</small>';
   injDraw();
 }
 
@@ -2560,25 +2558,25 @@ function renderToday() {
       regs[k].onclick = (function (m) { return function () { buzz(6); $('todayInfo').innerHTML = info(m); }; })(regs[k].getAttribute('data-m'));
     }
   }
-  $('todayLegend').innerHTML = legend([[EMPTY, 'Not yet'], ['#ffe03a', 'Worked'], ['#ff8a1a', 'More worked'], ['#ff3b30', 'Very worked']]);
+  $('todayLegend').innerHTML = legend([[EMPTY, tr('today.notYet')], ['#ffe03a', tr('today.worked')], ['#ff8a1a', tr('today.more')], ['#ff3b30', tr('today.very')]]);
   var hitN = Object.keys(v).length;
-  $('todayInfo').innerHTML = hitN ? '<small>' + hitN + ' muscles worked · heavier sets count more</small>' : '<small>Muscles heat up as you log sets</small>';
+  $('todayInfo').innerHTML = '<small>' + (hitN ? trh('today.worked.n', {n: hitN}) : trh('today.heatUp')) + '</small>';
 }
 
 /* ---------- exercise history */
 function historySheet(name) {
-  openSheet('<h2 style="margin:0 0 2px;font-size:22px">' + esc(exn(name)) + '</h2><p class="sub" style="margin-bottom:4px">Loading history…</p>');
+  openSheet('<h2 style="margin:0 0 2px;font-size:22px">' + esc(exn(name)) + '</h2><p class="sub" style="margin-bottom:4px">' + trh('hist.loading') + '</p>');
   var chartsLink = function () {
-    var b = document.createElement('button'); b.className = 'pgopen'; b.innerHTML = '📈 <span>Charts &amp; rep maxes</span>';
+    var b = document.createElement('button'); b.className = 'pgopen'; b.innerHTML = '📈 <span>' + trh('hist.charts') + '</span>';
     b.onclick = function () { buzz(); Progress.exercise(name); }; return b;
   };
   Store.history(name).then(function (h) {
     var S = h.sessions || [];
-    if (!S.length) { $('sheetBody').innerHTML = '<h2 style="margin:0;font-size:22px">' + esc(exn(name)) + '</h2><p class="sub">No history yet — this will fill in as you log it.</p>'; return; }
+    if (!S.length) { $('sheetBody').innerHTML = '<h2 style="margin:0;font-size:22px">' + esc(exn(name)) + '</h2><p class="sub">' + trh('hist.empty') + '</p>'; return; }
     var best = S.reduce(function (a, b) { return b.e1rm > a.e1rm ? b : a; }, S[0]);
     var heaviest = S.reduce(function (a, b) { return b.w > a.w ? b : a; }, S[0]);
     var html = '<h2 style="margin:0 0 2px;font-size:22px">' + esc(exn(name)) + '</h2>' +
-      '<p class="sub" style="margin:0 0 6px">Estimated 1RM over ' + S.length + ' sessions</p>' + chart(S) +
+      '<p class="sub" style="margin:0 0 6px">' + trh('hist.e1rmOver', {n: S.length}) + '</p>' + chart(S) +
       '<div class="kpis"><div class="kpi"><small>Best e1RM</small><b class="num">' + fmtW(best.e1rm) + '</b></div>' +
       '<div class="kpi"><small>Heaviest</small><b class="num">' + fmtW(heaviest.w) + '×' + heaviest.r + '</b></div>' +
       '<div class="kpi"><small>Last</small><b>' + daysAgo(S[S.length - 1].date).replace(' days ago', 'd ago') + '</b></div></div>' +
@@ -2668,12 +2666,12 @@ function swapSheet(idx, name) {
   var chips = Object.keys(SWAP_FILTERS).map(function (k) {
     return '<button type="button" data-swf="' + k + '"' + (k === swapFilter.f ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + trh('swap.f.' + k) + '</button>';
   }).join('');
-  openSheet('<h2 style="margin:0 0 4px;font-size:22px">Swap exercise</h2><p class="sub" style="margin-bottom:10px">' +
-    (sore ? 'Sore: ' + esc(mname(sore).toLowerCase()) + ' \u00b7 options for other muscles come first'
-          : 'Same main muscle as ' + esc(exn(name))) + '</p>' +
+  openSheet('<h2 style="margin:0 0 4px;font-size:22px">' + trh('swap.title') + '</h2><p class="sub" style="margin-bottom:10px">' +
+    (sore ? trh('swap.soreFirst', {m: mname(sore).toLowerCase()})
+          : trh('swap.sameMuscle', {name: exn(name)})) + '</p>' +
     '<div class="swf" id="swFilter" role="group" aria-label="' + esc(tr('swap.filterAria')) + '">' + chips + '</div>' +
     '<div class="list" id="swList"><div class="skel"></div></div>' +
-    '<input class="search" id="swSearch" placeholder="Or search all exercises…" autocomplete="off" style="margin-top:10px"><div class="list" id="swAll"></div>');
+    '<input class="search" id="swSearch" placeholder="' + trh('swap.searchAll') + '" autocomplete="off" style="margin-top:10px"><div class="list" id="swAll"></div>');
   function item(n, box) {
     var info = (plan.exercises || []).filter(function (e) { return e.name === n; })[0];
     var hit = window.Injury ? Injury.chipFor(((info && info.muscles) || {}).primary || primaryOf(n)) : null;
@@ -2725,12 +2723,12 @@ function swapSheet(idx, name) {
       });
       var safe = mine.concat(other);
       var more = Injury.rankSwaps(alts.filter(function (n) { return safe.indexOf(n) < 0; }), raw, Date.now(), primaryOf);
-      if (safe.length) { label('Other muscles'); safe.slice(0, 6).forEach(function (n) { item(n, $('swList')); }); }
-      if (more.length) { label('Same muscle'); more.slice(0, 4).forEach(function (n) { item(n, $('swList')); }); }
-      if (!safe.length && !more.length) $('swList').innerHTML = '<p class="sub">No close matches — search below.</p>';
+      if (safe.length) { label(tr('swap.otherMuscles')); safe.slice(0, 6).forEach(function (n) { item(n, $('swList')); }); }
+      if (more.length) { label(tr('swap.sameMuscleLab')); more.slice(0, 4).forEach(function (n) { item(n, $('swList')); }); }
+      if (!safe.length && !more.length) $('swList').innerHTML = '<p class="sub">' + trh('swap.noClose') + '</p>';
     } else {
       alts.slice(0, 8).forEach(function (n) { item(n, $('swList')); });
-      if (!alts.length) $('swList').innerHTML = '<p class="sub">No close matches — search below.</p>';
+      if (!alts.length) $('swList').innerHTML = '<p class="sub">' + trh('swap.noClose') + '</p>';
     }
   }
   $('swSearch').oninput = function () {
@@ -2772,16 +2770,16 @@ function editor(r) {
     items.push({name: name, ss: ''});
     while (links.length < items.length - 1) links.push(false);
   }
-  openSheet('<h2 style="margin:0 0 12px;font-size:24px">' + (r ? 'Edit routine' : 'New routine') + '</h2>' +
-    '<input class="txt" id="eName" placeholder="Routine name" value="' + esc(r ? r.name : '') + '" autocomplete="off">' +
+  openSheet('<h2 style="margin:0 0 12px;font-size:24px">' + trh(r ? 're.edit' : 're.new') + '</h2>' +
+    '<input class="txt" id="eName" placeholder="' + trh('re.namePh') + '" value="' + esc(r ? r.name : '') + '" autocomplete="off">' +
     '<div id="eList"></div>' +
-    '<input class="search" id="eSearch" placeholder="+ Add exercise (search)…" autocomplete="off" style="margin-top:6px"><div class="list" id="ePick"></div>' +
-    '<button class="ghost" id="eNewEx">+ Define a custom exercise</button>' +
-    '<button class="log" id="eSave" style="margin-top:12px">Save routine</button>' +
-    (r ? '<button class="danger" id="eDel">Delete routine</button>' : ''));
+    '<input class="search" id="eSearch" placeholder="' + trh('we.addExPh') + '" autocomplete="off" style="margin-top:6px"><div class="list" id="ePick"></div>' +
+    '<button class="ghost" id="eNewEx">' + trh('addex.custom') + '</button>' +
+    '<button class="log" id="eSave" style="margin-top:12px">' + trh('re.save') + '</button>' +
+    (r ? '<button class="danger" id="eDel">' + trh('re.delete') + '</button>' : ''));
   function draw() {
     var lb = letters();
-    $('eList').innerHTML = items.length ? '' : '<p class="sub" style="margin:4px 2px 8px">No exercises yet — add some below.</p>';
+    $('eList').innerHTML = items.length ? '' : '<p class="sub" style="margin:4px 2px 8px">' + trh('re.empty') + '</p>';
     items.forEach(function (it, i) {
       var row = document.createElement('div'); row.className = 'erow';
       row.innerHTML = '<b>' + esc(exn(it.name)) + '</b>' + (lb[i] ? '<span class="ssb">Superset ' + lb[i] + '</span>' : '') +
@@ -2803,7 +2801,7 @@ function editor(r) {
         var lk = document.createElement('button'), at = i;
         lk.type = 'button'; lk.className = 'sslink' + (links[i] ? ' on' : '');
         lk.setAttribute('aria-pressed', links[i] ? 'true' : 'false');
-        lk.innerHTML = '<span class="ssbr" aria-hidden="true"></span>' + (links[i] ? 'Superset ' + lb[i] + ' \u00b7 unlink' : 'Link with next');
+        lk.innerHTML = '<span class="ssbr" aria-hidden="true"></span>' + trh(links[i] ? 're.unlink' : 're.link', {l: lb[i]});
         lk.onclick = function () { links[at] = !links[at]; buzz(); draw(); };
         $('eList').appendChild(lk);
       }
@@ -2844,16 +2842,16 @@ function editor(r) {
   };
   $('eSave').onclick = function () {
     var nm = $('eName').value.trim();
-    if (!nm) { toast('Give it a name'); return; }
-    if (!items.length) { toast('Add at least one exercise'); return; }
+    if (!nm) { toast(tr('re.needName')); return; }
+    if (!items.length) { toast(tr('we.addOne')); return; }
     Store.routine({name: nm, exercises: entry(), old_name: r ? r.name : ''}).then(function (j) {
-      if (!j.ok) { toast(j.error || 'Could not save'); return; }
-      buzz([10, 40, 10]); closeSheet(); toastOk('Routine saved'); loadPlan();
+      if (!j.ok) { toast(j.error || tr('common.couldNotSave')); return; }
+      buzz([10, 40, 10]); closeSheet(); toastOk(tr('re.saved')); loadPlan();
     });
   };
   if (r) $('eDel').onclick = function () {
-    if (!confirm('Delete ' + r.name + '? Your history is kept.')) return;
-    Store.routine({name: r.name, delete: true}).then(function () { closeSheet(); toastOk('Routine deleted'); loadPlan(); });
+    if (!confirm(tr('re.deleteAsk', {name: r.name}))) return;
+    Store.routine({name: r.name, delete: true}).then(function () { closeSheet(); toastOk(tr('re.deleted')); loadPlan(); });
   };
 }
 $('newRoutine').onclick = function () { buzz(); editor(null); };
@@ -2931,12 +2929,13 @@ $('lifterFig').onclick = function () {
 function renderInsights() {
   if (!prog) return;
   var b = prog.balance, mi = prog.most_improved, cards = [];
-  if (mi) cards.push(['Most improved', mname(mi.muscle), '+' + Math.round(mi.gain * 10) + ' levels in 30 days', '#3ee08f']);
+  if (mi) cards.push([tr('hi.mostImproved'), mname(mi.muscle), tr('hi.levels30', {n: Math.round(mi.gain * 10)}), '#3ee08f']);
   else if (prog.strongest) cards.push(['Strongest', mname(prog.strongest), prog.muscles[prog.strongest].level, ACCENT]);
   if (b.push + b.pull) {
     var r = b.pull ? b.push / b.pull : 9;
-    cards.push(['Push : pull', (b.push / Math.max(1, Math.min(b.push, b.pull))).toFixed(1) + ' : ' + (b.pull / Math.max(1, Math.min(b.push, b.pull))).toFixed(1),
-      r > 1.25 ? 'More pulling would balance it' : r < 0.8 ? 'Pull-heavy — fine for posture' : 'Nicely balanced', r > 1.25 ? '#ffb020' : '#3ee08f']);
+    var f1 = function (v) { return I18n.num(v, {minimumFractionDigits: 1, maximumFractionDigits: 1}); };
+    cards.push([tr('hi.pushPull'), f1(b.push / Math.max(1, Math.min(b.push, b.pull))) + ' : ' + f1(b.pull / Math.max(1, Math.min(b.push, b.pull))),
+      tr(r > 1.25 ? 'hi.morePull' : r < 0.8 ? 'hi.pullHeavy' : 'hi.balanced'), r > 1.25 ? '#ffb020' : '#3ee08f']);
   }
   if (b.upper + b.lower) {
     var u = b.lower ? b.upper / b.lower : 9;
@@ -2948,8 +2947,8 @@ function renderInsights() {
         return (today.getTime() - new Date(r.last_date + 'T00:00:00').getTime()) / 86400000 <= 7;
       });
     }
-    cards.push(['Upper : lower', Math.round(100 * b.upper / (b.upper + b.lower)) + '% upper',
-      u > 2 ? (legs ? 'Legs trained this week' : 'Legs are undertrained') : 'Good split',
+    cards.push([tr('hi.upperLower'), tr('hi.pctUpper', {p: Math.round(100 * b.upper / (b.upper + b.lower))}),
+      tr(u > 2 ? (legs ? 'hi.legsWeek' : 'hi.legsUnder') : 'hi.goodSplit'),
       u > 2 && !legs ? '#ff7a1a' : '#3ee08f']);
   }
   $('insights').innerHTML = cards.map(function (c, i) {
@@ -2994,7 +2993,7 @@ function tlReset() {
   tlStop(); tlIdx = null;
   var card = $('lcard'); if (card) card.classList.remove('replaying');
   if ($('lvNow')) $('lvNow').hidden = true;
-  if ($('tlLab')) $('tlLab').textContent = 'Replay your training';
+  if ($('tlLab')) $('tlLab').textContent = tr('home.replay');
   if ($('tlRange') && prog && prog.weeks) $('tlRange').value = Math.max(0, prog.weeks.length - 1);
   if (prog) { renderLifter(); if (bodyMode === 'week' || bodyMode === 'str') renderBody(); }
 }
@@ -3092,41 +3091,41 @@ function onboardSheet() {
 }
 /* ---------- photo character ---------------------------------------------------------------- */
 function charRow() {
-  return '<h3 style="margin:16px 0 0;font-size:15px">Character</h3>' +
+  return '<h3 style="margin:16px 0 0;font-size:15px">' + trh('char.title') + '</h3>' +
     '<div class="char-row" id="charChoice">' +
-    '<button data-char="cartoon">Cartoon</button>' +
-    '<button data-char="photo">My photo</button>' +
-    '<button id="charNew">+ New photo</button></div>' +
+    '<button data-char="cartoon">' + trh('char.cartoon') + '</button>' +
+    '<button data-char="photo">' + trh('char.myPhoto') + '</button>' +
+    '<button id="charNew">' + trh('char.newPhoto') + '</button></div>' +
     '<p class="sub" id="charHint" style="margin:0 0 10px;font-size:12.5px"></p>';
 }
 function wireCharRow() {
   var btns = document.querySelectorAll('#charChoice [data-char]');
   GymPhoto.data().then(function (d) {
     var p = GymPhoto.current(d);
-    $('charHint').textContent = p ? 'Photo from ' + p.date + ' · LV ' + p.lv + '. Stays on this device.' : 'No photo yet — take or choose a full-body picture.';
+    $('charHint').textContent = p ? tr('char.photoFrom', {d: p.date, lv: p.lv}) : tr('char.noPhoto');
     Array.prototype.forEach.call(btns, function (b) { b.classList.toggle('on', b.getAttribute('data-char') === d.mode); });
   }).catch(function () {});
   Array.prototype.forEach.call(btns, function (b) {
     b.onclick = function () {
       var want = b.getAttribute('data-char');
       (want === 'photo' ? GymPhoto.usePhoto() : GymPhoto.useCartoon()).then(function () {
-        renderLifter(); wireCharRow(); toastOk(want === 'photo' ? 'Showing your photo' : 'Showing your cartoon');
-      }).catch(function () { toast('Could not change character'); });
+        renderLifter(); wireCharRow(); toastOk(tr(want === 'photo' ? 'char.showingPhoto' : 'char.showingCartoon'));
+      }).catch(function () { toast(tr('char.changeErr')); });
     };
   });
   $('charNew').onclick = photoSheet;
 }
 function photoSheet() {
-  openSheet('<h2 style="margin:0 0 4px;font-size:24px">My photo</h2>' +
-    '<p class="sub" style="margin-bottom:8px">A full-body picture works best. Drag to move, use + / − to zoom inside the frame.</p>' +
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + trh('char.myPhoto') + '</h2>' +
+    '<p class="sub" style="margin-bottom:8px">' + trh('ph.sub') + '</p>' +
     '<input type="file" accept="image/*" id="phFile" hidden>' +
     '<input type="file" id="phFileFiles" hidden>' +
     '<div class="char-crop" id="phCrop"><canvas id="phCanvas"></canvas><div class="ghost"></div></div>' +
     '<div class="char-row" style="margin:4px 0"><button class="ghost" id="phZoomOut">−</button><button class="ghost" id="phZoomIn">+</button></div>' +
-    '<p class="sub" id="phMsg" style="min-height:18px">Choose a photo to start.</p>' +
-    '<button class="log" id="phPick">Take / choose photo</button>' +
-    '<button class="ghost" id="phPickFiles">Choose from files</button>' +
-    '<button class="finish" id="phSave" disabled>Save photo</button>' +
+    '<p class="sub" id="phMsg" style="min-height:18px">' + trh('ph.choose') + '</p>' +
+    '<button class="log" id="phPick">' + trh('ph.pick') + '</button>' +
+    '<button class="ghost" id="phPickFiles">' + trh('ph.files') + '</button>' +
+    '<button class="finish" id="phSave" disabled>' + trh('ph.save') + '</button>' +
     '<button class="danger" id="phCancel">Cancel</button>');
   var view = {scale: 1, x: 0, y: 0}, file = null, bmp = null, saveEnabled = false;
   var canvas = $('phCanvas'), ctx = canvas.getContext('2d');
@@ -3153,7 +3152,7 @@ function photoSheet() {
   function pick(f) {
     if (!f) return;
     file = f;
-    $('phMsg').textContent = 'Loading photo…';
+    $('phMsg').textContent = tr('ph.loading');
     if (typeof createImageBitmap === 'function') {
       createImageBitmap(f, {imageOrientation: 'from-image'}).then(function (b) { bmp = b; ready(); })
         .catch(function () { createImageBitmap(f).then(function (b) { bmp = b; ready(); }).catch(failed); });
@@ -3166,10 +3165,10 @@ function photoSheet() {
   }
   $('phFile').onchange = function () { pick(this.files && this.files[0]); this.value = ''; };
   $('phFileFiles').onchange = function () { pick(this.files && this.files[0]); this.value = ''; };
-  function failed() { $('phMsg').textContent = 'Could not read that image. Try another photo.'; }
+  function failed() { $('phMsg').textContent = tr('ph.readErr'); }
   function ready() {
     draw(); saveEnabled = true; $('phSave').disabled = false;
-    $('phMsg').textContent = 'Ready — your photo stays on this device.';
+    $('phMsg').textContent = tr('ph.ready');
   }
   var drag = null;
   canvas.addEventListener('pointerdown', function (e) { drag = {x: e.clientX, y: e.clientY, vx: view.x, vy: view.y}; canvas.setPointerCapture(e.pointerId); });
@@ -3183,14 +3182,14 @@ function photoSheet() {
   canvas.addEventListener('pointercancel', function () { drag = null; });
   $('phSave').onclick = function () {
     if (!file || !saveEnabled) return;
-    saveEnabled = false; $('phSave').disabled = true; $('phMsg').textContent = 'Saving your photo…';
+    saveEnabled = false; $('phSave').disabled = true; $('phMsg').textContent = tr('ph.saving');
     GymPhoto.frame(file, view).then(function (r) {
       var o = prog && prog.overall ? prog.overall : {};
       return GymPhoto.savePhoto(r.img, {lv: o.lv || 1, score: o.score || 0});
     }).then(function () {
       closeSheet(); renderLifter(); if (window.Progress) Progress.refreshEvolution();
-      toastOk('Saved — your photo stays on this device');
-    }).catch(function () { $('phMsg').textContent = 'Could not save — please try again.'; saveEnabled = true; $('phSave').disabled = false; });
+      toastOk(tr('ph.saved'));
+    }).catch(function () { $('phMsg').textContent = tr('ph.saveErr'); saveEnabled = true; $('phSave').disabled = false; });
   };
 }
 
@@ -3345,7 +3344,7 @@ function settingsSheet() {
     (m = h.match(/btn=([^&]+)/)) ? decodeURIComponent(m[1]) : currentColor('--volt', '#d7ff3e'),
     (m = h.match(/text=([^&]+)/)) ? decodeURIComponent(m[1]) : currentColor('--accent-text', '#63d7ff'));
   if (h.indexOf('settings') >= 0) {
-    openSheet('<h2 style="margin:0 0 4px;font-size:24px">Settings &amp; backup</h2>' + themeRow() + colorRow());
+    openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + trh('settings.title') + '</h2>' + themeRow() + colorRow());
     var tries = 0, st = setInterval(function () {
       if (!Store && ++tries < 50) return;
       clearInterval(st); if (Store) settingsSheet();

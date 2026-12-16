@@ -133,7 +133,7 @@ ok(read('index.html').indexOf('<script src="bg.js"></script>') >= 0, 'index.html
 ok(read('index.html').indexOf('bgRow()') >= 0 && read('index.html').indexOf('wireBgRow()') >= 0,
   'Settings draws and wires the scene picker');
 ok(read('index.html').indexOf('GymBg.home()') >= 0, 'Home re-applies the scene whenever the character is drawn');
-ok(read('index.html').indexOf('Scene behind your character') >= 0, 'Help mentions the scene picker');
+ok((read('index.html') + require('fs').readFileSync(require('path').join(SRC, 'lang', 'en.json'), 'utf8')).indexOf('Scene behind your character') >= 0, 'Help mentions the scene picker');   // text lives in lang/
 ok(read('design.css').indexOf('Gym backgrounds (phase Q)') >= 0, 'design.css has the phase Q block');
 ok(readTool('tools/build.sh').indexOf('bg.js') >= 0, 'tools/build.sh ships bg.js');
 ok(read('sw-public.js').indexOf("'bg.js'") >= 0, 'sw-public.js caches bg.js');
