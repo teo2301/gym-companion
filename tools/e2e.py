@@ -2234,6 +2234,9 @@ def run_i18n(pw, engine: str, device: str, url: str) -> list[str]:
     if page.evaluate("document.documentElement.lang") != "it":
         problems.append("an it-IT phone should set <html lang=it>")
     expect("#tabProgress .tl", "Progressi", "Italian tab bar")
+    if "Imposta il tuo livello di partenza" not in page.inner_text("#sheet") or "Panca piana" not in page.inner_text("#sheet"):
+        problems.append("the first-run sheet should be in Italian, with Italian exercise names")
+    page.screenshot(path=SHOTS / f"i18n_{engine}_onboard_it.png", full_page=True)
     tap(page, "#onSkip")
     page.wait_for_timeout(600)
     for sel in ("#tabbar .tl",):

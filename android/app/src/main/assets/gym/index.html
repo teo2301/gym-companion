@@ -1121,8 +1121,8 @@ function wireCycleRow() {
 var FAV_LIFTS = ['Bench Press (Barbell)', 'Squat (Barbell)', 'Deadlift (Barbell)', 'Overhead Press (Barbell)',
   'Bent Over Row (Barbell)', 'Romanian Deadlift (Barbell)', 'Chin Up', 'Pull Up (Weighted)', 'Hip Thrust (Barbell)'];
 function favSelect(id, current) {
-  return '<select class="txt" id="' + id + '" style="margin:0 0 8px"><option value="">Favourite lift (optional)</option>' +
-    FAV_LIFTS.map(function (n) { return '<option value="' + esc(n) + '"' + (n === current ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>';
+  return '<select class="txt" id="' + id + '" style="margin:0 0 8px"><option value="">' + trh('fav.optional') + '</option>' +
+    FAV_LIFTS.map(function (n) { return '<option value="' + esc(n) + '"' + (n === current ? ' selected' : '') + '>' + esc(exn(n)) + '</option>'; }).join('') + '</select>';
 }
 /* ---------- Help: how to use the app (plain topics; the first one is open) */
 /* Help topics: lang/*.json help.<topic>.title and one key per bullet (HTML). i18n-keys: help.achieve.1 help.achieve.2 help.achieve.3 help.achieve.4 help.achieve.5 help.achieve.title help.backup.1 help.backup.5 help.backup.6 help.backup.7 help.backup.title help.body.1 help.body.2 help.body.title help.calendar.1 help.calendar.2 help.calendar.3 help.calendar.4 help.calendar.5 help.calendar.title help.friends.1 help.friends.2 help.friends.3 help.friends.4 help.friends.5 help.friends.6 help.friends.title help.import help.notes help.photos.1 help.photos.2 help.photos.3 help.photos.4 help.photos.title help.privacy.1 help.privacy.2 help.privacy.3 help.privacy.title help.progress.1 help.progress.2 help.progress.3 help.progress.4 help.progress.5 help.progress.6 help.progress.7 help.progress.8 help.progress.9 help.progress.title help.routines.1 help.routines.2 help.routines.3 help.routines.title help.settings.1 help.settings.2 help.settings.3 help.settings.4 help.settings.5 help.settings.6 help.settings.7 help.settings.title help.start.1 help.start.2 help.start.3 help.start.4 help.start.5 help.start.6 help.start.title help.swap help.watch.1 help.watch.2 help.watch.3 help.watch.4 help.watch.title help.webAndroid.1 help.webAndroid.2 help.webAndroid.3 help.webAndroid.4 help.webAndroid.title help.workout.1 help.workout.2 help.workout.3 help.workout.4 help.workout.5 help.workout.6 help.workout.7 help.workout.8 help.workout.title */
@@ -1363,7 +1363,7 @@ function ssInfoOf(list, i) {
 function workoutEditor(id, opts) {
   opts = opts || {};
   var isNew = !id;
-  if (isNew && !(opts.date && opts.date <= todayStr())) { toast('You can only log workouts on days that have happened'); return; }
+  if (isNew && !(opts.date && opts.date <= todayStr())) { toast(tr('we.onlyPast')); return; }
   (isNew ? Promise.resolve({title: '', exercises: [], editable: true, date_str: opts.date, duration_min: 60, note: ''}) : Store.workout(id)).then(function (w) {
     var ex = w.exercises.map(function (e) { return {name: e.name, ss: e.ss || '', note: e.note || '', sets: e.sets.map(function (x) { return JSON.parse(JSON.stringify(x)); })}; });
     var ro = !w.editable;
@@ -1375,26 +1375,26 @@ function workoutEditor(id, opts) {
       return {w: 0, r: 0, type: 'cardio', mode: (prev && prev.mode) || (window.Cardio ? Cardio.defaultMode(name) : 'run'),
         sec: 0, km: 0, kmh: (prev && prev.kmh) || 0, inc: (prev && prev.inc) || (window.Cardio ? Cardio.defaultInc(name) : 0), kcal: 0};
     }
-    openSheet('<h2 style="margin:0 0 2px;font-size:24px">' + (isNew ? 'Add workout' : ro ? 'Workout' : 'Edit workout') + '</h2>' +
+    openSheet('<h2 style="margin:0 0 2px;font-size:24px">' + trh(isNew ? 'we.add' : ro ? 'work.title' : 'we.edit') + '</h2>' +
       '<p class="sub" style="margin-bottom:12px" id="weWhen">' + esc(wDay(w)) + (!isNew && w.duration_min ? ' \u00b7 ' + w.duration_min + ' min' : '') + '</p>' +
-      (isNew ? '' : '<div class="tools" style="margin:0 -4px 12px"><button id="weShare">\ud83d\udce4 Share workout</button></div>') +
+      (isNew ? '' : '<div class="tools" style="margin:0 -4px 12px"><button id="weShare">' + trh('done.shareWorkout') + '</button></div>') +
       (!isNew && window.Social && Social.receivedFor ? Social.receivedFor(w.start) : '') +
-      (ro ? '<p class="wro">This workout comes from your server\u2019s imported history, so it\u2019s read-only here.</p>' + (w.note ? '<p class="wro">' + esc(w.note) + '</p>' : '')
-          : '<input class="txt" id="weTitle" value="' + esc(w.title) + '" placeholder="Workout name (e.g. Push)" autocomplete="off">' +
-            '<div class="wmeta">' + (isNew ? '<label>Start time<input class="txt num" id="weTime" type="time" value="' + t0 + '"></label>' : '') +
-            '<label>Duration (min)<input class="txt num" id="weMin" type="number" inputmode="numeric" min="0" max="600" value="' + (w.duration_min || '') + '" placeholder="0"></label></div>' +
-            '<textarea class="txt" id="weNote" maxlength="300" placeholder="Notes (optional)" style="min-height:56px">' + esc(w.note || '') + '</textarea>') +
+      (ro ? '<p class="wro">' + trh('we.readOnly') + '</p>' + (w.note ? '<p class="wro">' + esc(w.note) + '</p>' : '')
+          : '<input class="txt" id="weTitle" value="' + esc(w.title) + '" placeholder="' + trh('we.namePh') + '" autocomplete="off">' +
+            '<div class="wmeta">' + (isNew ? '<label>' + trh('we.startTime') + '<input class="txt num" id="weTime" type="time" value="' + t0 + '"></label>' : '') +
+            '<label>' + trh('we.duration') + '<input class="txt num" id="weMin" type="number" inputmode="numeric" min="0" max="600" value="' + (w.duration_min || '') + '" placeholder="0"></label></div>' +
+            '<textarea class="txt" id="weNote" maxlength="300" placeholder="' + trh('we.notesPh') + '" style="min-height:56px">' + esc(w.note || '') + '</textarea>') +
       '<div id="wBody"></div><div id="wBenefits"></div>' +
-      (ro ? '' : '<input class="search" id="wSearch" placeholder="+ Add exercise (search)\u2026" autocomplete="off" style="margin-top:4px"><div class="list" id="wPick"></div>' +
-        '<button class="log" id="wSave" style="margin-top:8px">' + (isNew ? 'Save workout' : 'Save changes') + '</button>' +
-        (isNew ? '' : '<button class="danger" id="wDel">Delete workout</button>')));
+      (ro ? '' : '<input class="search" id="wSearch" placeholder="' + trh('we.addExPh') + '" autocomplete="off" style="margin-top:4px"><div class="list" id="wPick"></div>' +
+        '<button class="log" id="wSave" style="margin-top:8px">' + trh(isNew ? 'we.saveWorkout' : 'we.saveChanges') + '</button>' +
+        (isNew ? '' : '<button class="danger" id="wDel">' + trh('we.delete') + '</button>')));
     function draw() {
       $('wBody').innerHTML = ex.map(function (e, i) {
         var n = 0;
         var ssi = ssInfoOf(ex, i);       // phase G: the same bracket as the live workout
         return '<div class="wex"><div class="wexh"><b>' + esc(exn(e.name)) + '</b>' +
-          (ssi ? '<span class="ssb">Superset ' + ssi.letter + ' \u00b7 ' + ssi.index + ' of ' + ssi.count + '</span>' : '') +
-          (ro ? '' : '<button data-a="dex" data-e="' + i + '" aria-label="Remove exercise">\u2715</button>') + '</div>' +
+          (ssi ? '<span class="ssb">' + trh('work.superset', {l: ssi.letter, i: ssi.index, n: ssi.count}) + '</span>' : '') +
+          (ro ? '' : '<button data-a="dex" data-e="' + i + '" aria-label="' + trh('we.removeEx') + '">\u2715</button>') + '</div>' +
           e.sets.map(function (x, j) {
             if (x.type === 'cardio') {          // cardio interval: editable (mode, minutes, km, km/h, kcal)
               if (ro) return '<div class="wset"><span class="sn">' + (++n) + '</span><span class="u" style="flex:1;color:var(--text)">' + esc(Cardio.setText(x, e.name)) + '</span></div>';
@@ -1405,33 +1405,35 @@ function workoutEditor(id, opts) {
                   ' value="' + (v > 0 ? v : '') + '" aria-label="' + unit + '"><span class="u">' + unit + '</span>';
               };
               return '<div class="wset"><span class="sn">' + (++n) + '</span>' +
-                '<select class="txt" data-k="mode"' + at + ' aria-label="Pace">' + Object.keys(L).map(function (m) {
+                '<select class="txt" data-k="mode"' + at + ' aria-label="' + trh('we.pace') + '">' + Object.keys(L).map(function (m) {
                   return '<option value="' + m + '"' + (x.mode === m ? ' selected' : '') + '>' + esc(L[m]) + '</option>'; }).join('') + '</select>' +
                 cin('min', x.sec > 0 ? Math.round(x.sec / 6) / 10 : 0, 'min', '0.5', 'decimal') +
                 (tread ? cin('inc', x.inc, '%', '0.5', 'decimal') : '') +
-                '<button data-a="dset"' + at + ' aria-label="Remove interval">\u2715</button></div>' +
+                '<button data-a="dset"' + at + ' aria-label="' + trh('we.removeInterval') + '">\u2715</button></div>' +
                 '<div class="wset wcd2">' + cin('km', x.km, 'km', '0.01', 'decimal') + cin('kmh', x.kmh, 'km/h', '0.1', 'decimal') + cin('kcal', x.kcal, 'kcal', '1', 'numeric') + '</div>';
             }
             /* set tag (phase B): the number cell cycles normal -> warm-up -> failure -> rest-pause -> back-off -> drop */
-            var tag = GymCore.setTag(x.type), ch = GymCore.SET_TAG[tag], cellTxt = tag === 'normal' ? (++n) : ch;
+            /* i18n-keys: settag.warmup settag.failure settag.restpause settag.backoff settag.drop settag.name.warmup settag.name.failure
+               settag.name.restpause settag.name.backoff settag.name.drop settag.name.normal */
+            var tag = GymCore.setTag(x.type), ch = I18n.tOr('settag.' + tag, GymCore.SET_TAG[tag]), cellTxt = tag === 'normal' ? (++n) : esc(ch);
             var lab = '<span class="sn tag ' + tag + '">' + cellTxt + '</span>';
             var stag = '<button type="button" class="sn tag ' + tag + '" data-a="stag" data-e="' + i + '" data-s="' + j + '"' +
-              ' aria-label="Set tag: ' + tag + ' (tap to change)">' + cellTxt + '</button>';
+              ' aria-label="' + trh('we.setTagAria', {tag: tr('settag.name.' + tag)}) + '">' + cellTxt + '</button>';
             var timed = GymCore.isTimed(e.name);
             if (ro) return '<div class="wset">' + lab + '<span class="u" style="flex:1;color:var(--text)">' +
               (timed ? (x.sec || 0) + ' s' : wT(x.w) + ' \u00d7 ' + x.r) + '</span></div>';
             if (timed) return '<div class="wset">' + stag +
-              '<input class="txt num" type="number" inputmode="numeric" min="0" max="600" data-k="sec" data-e="' + i + '" data-s="' + j + '" value="' + (x.sec || '') + '"><span class="u">sec</span>' +
-              '<button data-a="dset" data-e="' + i + '" data-s="' + j + '" aria-label="Remove set">\u2715</button></div>';
+              '<input class="txt num" type="number" inputmode="numeric" min="0" max="600" data-k="sec" data-e="' + i + '" data-s="' + j + '" value="' + (x.sec || '') + '"><span class="u">' + trh('common.sec') + '</span>' +
+              '<button data-a="dset" data-e="' + i + '" data-s="' + j + '" aria-label="' + trh('work.removeSet') + '">\u2715</button></div>';
             return '<div class="wset">' + stag +
               '<input class="txt num" type="number" inputmode="decimal" step="any" min="0" data-k="w" data-e="' + i + '" data-s="' + j + '" value="' + fmtW(x.w) + '"><span class="u">' + UL() + '</span>' +
-              '<input class="txt num" type="number" inputmode="numeric" min="0" data-k="r" data-e="' + i + '" data-s="' + j + '" value="' + x.r + '"><span class="u">reps</span>' +
-              '<button data-a="dset" data-e="' + i + '" data-s="' + j + '" aria-label="Remove set">\u2715</button></div>';
-          }).join('') + (ro ? '' : '<button class="wadd" data-a="aset" data-e="' + i + '">' + (isCardioEx(e) ? '+ Add interval' : '+ Add set') + '</button>') +
+              '<input class="txt num" type="number" inputmode="numeric" min="0" data-k="r" data-e="' + i + '" data-s="' + j + '" value="' + x.r + '"><span class="u">' + trh('common.reps') + '</span>' +
+              '<button data-a="dset" data-e="' + i + '" data-s="' + j + '" aria-label="' + trh('work.removeSet') + '">\u2715</button></div>';
+          }).join('') + (ro ? '' : '<button class="wadd" data-a="aset" data-e="' + i + '">' + trh(isCardioEx(e) ? 'we.addInterval' : 'work.addSet') + '</button>') +
           (isCardioEx(e) ? '' : ro ? (e.note ? '<p class="hnote" style="margin:6px 2px 0">' + esc(e.note) + '</p>' : '')   // phase W
             : '<input class="txt" type="text" maxlength="300" data-k="exnote" data-e="' + i + '" value="' + esc(e.note) + '" placeholder="' +
               esc(tr('note.editorPh')) + '" aria-label="' + esc(tr('note.editorAria', {name: exn(e.name)})) + '" style="margin:6px 0 0">') + '</div>';
-      }).join('') || '<p class="wro">' + (isNew ? 'Add the exercises you did below (search), then their sets.' : 'No sets left \u2014 add an exercise, or delete the workout.') + '</p>';
+      }).join('') || '<p class="wro">' + trh(isNew ? 'we.emptyNew' : 'we.emptyEdit') + '</p>';
     }
     draw();
     if ($('weShare')) $('weShare').onclick = function () { buzz(); shareCard(w); };
@@ -1482,9 +1484,9 @@ function workoutEditor(id, opts) {
         if (x.type === 'cardio') return false;
         return GymCore.isTimed(e.name) ? !(x.sec > 0) : (!(x.r > 0) || x.w < 0);
       }); });
-      if (bad) { toast('Every set needs reps or seconds (remove empty ones)'); return; }
+      if (bad) { toast(tr('we.needReps')); return; }
       if (ex.some(function (e) { return e.sets.some(function (x) { return x.type === 'cardio' && !(x.sec > 0) && !(x.km > 0); }); })) {
-        toast('Every cardio interval needs minutes or distance'); return;
+        toast(tr('we.needCardio')); return;
       }
       ex.forEach(function (e) {                      // fill what can be worked out: speed, distance, calories
         e.sets.forEach(function (x) {
@@ -1496,26 +1498,26 @@ function workoutEditor(id, opts) {
           delete x.kcalSet;
         });
       });
-      if (!ex.length) { toast(isNew ? 'Add at least one exercise' : 'Nothing left \u2014 use Delete workout instead'); return; }
+      if (!ex.length) { toast(tr(isNew ? 'we.addOne' : 'we.nothingLeft')); return; }
       var mins = parseFloat($('weMin').value);
-      if ($('weMin').value !== '' && !(mins >= 0 && mins <= 600)) { toast('Duration: 0 to 600 minutes'); return; }
+      if ($('weMin').value !== '' && !(mins >= 0 && mins <= 600)) { toast(tr('we.durRange')); return; }
       var body = {title: $('weTitle').value, exercises: ex, minutes: mins >= 0 ? Math.round(mins) : 0, note: $('weNote').value};
       if (isNew) { body.date = w.date_str; body.time = $('weTime').value || '18:00'; }
       var btn = this; btn.disabled = true;
       (isNew ? Store.addWorkout(body) : Store.saveWorkout(id, body)).then(function (j) {
         btn.disabled = false;
-        if (!j || !j.ok) { toast((j && j.error) || 'Could not save'); return; }
-        buzz([10, 40, 10]); closeSheet(); toastOk(isNew ? 'Workout added to ' + wDay(w) : 'Workout updated'); afterWorkoutChange();
-      }).catch(function () { btn.disabled = false; toast('Could not save'); });
+        if (!j || !j.ok) { toast((j && j.error) || tr('common.couldNotSave')); return; }
+        buzz([10, 40, 10]); closeSheet(); toastOk(isNew ? tr('we.addedTo', {day: wDay(w)}) : tr('we.updated')); afterWorkoutChange();
+      }).catch(function () { btn.disabled = false; toast(tr('common.couldNotSave')); });
     };
     if ($('wDel')) $('wDel').onclick = function () {
-      if (!confirm('Delete this workout? This can\u2019t be undone.')) return;
+      if (!confirm(tr('we.deleteAsk'))) return;
       Store.deleteWorkout(id, w.start).then(function (j) {
-        if (!j || !j.ok) { toast((j && j.error) || 'Could not delete'); return; }
-        closeSheet(); toastOk('Workout deleted'); afterWorkoutChange();
-      }).catch(function () { toast('Could not delete'); });
+        if (!j || !j.ok) { toast((j && j.error) || tr('we.couldNotDelete')); return; }
+        closeSheet(); toastOk(tr('we.deleted')); afterWorkoutChange();
+      }).catch(function () { toast(tr('we.couldNotDelete')); });
     };
-  }).catch(function () { toast('Could not open that workout'); });
+  }).catch(function () { toast(tr('we.couldNotOpen')); });
 }
 /* after an add / edit / delete: level, plan, weeks, Progress cache, calendar, friends snapshot all recompute */
 function afterWorkoutChange() {
@@ -3012,59 +3014,60 @@ function customExerciseSheet(name, done) {
   var opts = Object.keys(GymCore.MUSCLES).map(function (m) {
     return '<option value="' + m + '">' + esc(mname(m)) + '</option>';
   }).join('');
-  openSheet('<h2 style="margin:0 0 4px;font-size:24px">New exercise</h2>' +
-    '<p class="sub" style="margin-bottom:10px">Add it to your library, then to the routine.</p>' +
-    '<input class="txt" id="cxName" placeholder="Exercise name" value="' + esc(name || '') + '" autocomplete="off">' +
-    '<select class="txt" id="cxEquip"><option value="barbell">Barbell</option><option value="dumbbell">Dumbbell</option>' +
-      '<option value="machine">Machine</option><option value="cable">Cable</option><option value="bodyweight">Bodyweight</option></select>' +
-    '<select class="txt" id="cxPrimary"><option value="">Main muscle…</option>' + opts + '</select>' +
-    '<input class="txt" id="cxSecond" placeholder="Secondary muscles (comma separated)" autocomplete="off">' +
-    '<div class="tools"><input class="txt num" id="cxW" type="number" min="0" step="0.5" placeholder="Reference max ' + UL() + ' (optional)" style="margin:0">' +
+  var eq = function (v, k) { return '<option value="' + v + '">' + esc(I18n.tOr('eqp.' + k, k)) + '</option>'; };
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + trh('cx.title') + '</h2>' +
+    '<p class="sub" style="margin-bottom:10px">' + trh('cx.sub') + '</p>' +
+    '<input class="txt" id="cxName" placeholder="' + trh('cx.namePh') + '" value="' + esc(name || '') + '" autocomplete="off">' +
+    '<select class="txt" id="cxEquip">' + eq('barbell', 'barbell') + eq('dumbbell', 'dumbbell') + eq('machine', 'machine') + eq('cable', 'cable') + eq('bodyweight', 'bodyweight') + '</select>' +
+    '<select class="txt" id="cxPrimary"><option value="">' + trh('cx.mainMuscle') + '</option>' + opts + '</select>' +
+    '<input class="txt" id="cxSecond" placeholder="' + trh('cx.secondPh') + '" autocomplete="off">' +
+    '<div class="tools"><input class="txt num" id="cxW" type="number" min="0" step="0.5" placeholder="' + trh('cx.refMaxPh', {u: UL()}) + '" style="margin:0">' +
       '<input class="txt num" id="cxR" type="number" min="1" max="50" value="5" style="margin:0"></div>' +
-    '<button class="log" id="cxSave">Save exercise</button>');
+    '<button class="log" id="cxSave">' + trh('cx.save') + '</button>');
   $('cxSave').onclick = function () {
     var nm = $('cxName').value.trim();
-    if (!nm) { toast('Give the exercise a name'); return; }
+    if (!nm) { toast(tr('cx.needName')); return; }
     var w = inW($('cxW').value) || 0, r = parseInt($('cxR').value, 10) || 5;
-    var sec = $('cxSecond').value.split(',').map(function (s) { return s.trim().toLowerCase().replace(/\s+/g, '_'); })
+    var byName = {};                               // "dorsali" or "lats" both mean lats
+    Object.keys(GymCore.MUSCLES).forEach(function (m) { byName[mname(m).toLowerCase()] = m; byName[GymCore.MUSCLES[m].toLowerCase()] = m; });
+    var sec = $('cxSecond').value.split(',').map(function (s) { s = s.trim().toLowerCase(); return byName[s] || s.replace(/\s+/g, '_'); })
       .filter(function (s) { return s && GymCore.MUSCLES[s]; });
     var payload = {name: nm, equipment: $('cxEquip').value, primary: $('cxPrimary').value ? [$('cxPrimary').value] : [],
       secondary: sec, ref_max: w > 0 ? {w: w, r: r} : null};
     Store.customExercise(payload).then(function () {
-      toastOk(nm + ' saved'); if (done) done(nm); else closeSheet();
-    }).catch(function () { toast('Could not save exercise'); });
+      toastOk(tr('cx.saved', {name: nm})); if (done) done(nm); else closeSheet();
+    }).catch(function () { toast(tr('cx.couldNotSave')); });
   };
 }
 function onboardSheet() {
   var lifts = ['Bench Press (Barbell)', 'Squat (Barbell)', 'Deadlift (Barbell)', 'Overhead Press (Barbell)',
     'Bent Over Row (Barbell)', 'Lat Pulldown - Close Grip (Cable)', 'Leg Press Horizontal (Machine)'];
   var rows = lifts.map(function (n) {
-    return '<div class="erow"><b>' + esc(n.replace(/ \(.*\)/, '')) + '</b>' +
+    return '<div class="erow"><b>' + esc(exn(n).replace(/ \(.*\)/, '')) + '</b>' +
       '<input class="txt num cxw" data-ex="' + esc(n) + '" type="number" min="0" step="any" placeholder="' + UL() + '" style="width:86px;margin:0">' +
       '<input class="txt num cxr" data-ex="' + esc(n) + '" type="number" min="1" value="5" style="width:56px;margin:0 0 0 4px"></div>';
   }).join('');
-  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Set your starting level</h2>' +
-    '<p class="sub" style="margin-bottom:10px">Enter a recent working set (' + UL() + ' × reps) for each lift you know. Leave the rest blank. ' +
-    'This sets your character level — no fake workout history is created. Levels are rough estimates, not a test.</p>' +
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + trh('onb.title') + '</h2>' +
+    '<p class="sub" style="margin-bottom:10px" id="onbSub">' + trh('onb.sub', {u: UL()}) + '</p>' +
     choiceRow('units', trh('settings.units'), UNITS, GymCore.unit()) +
-    (IS_PUBLIC ? choiceRow('sex', 'How should we calibrate estimates?', SEXES, null) +
-      choiceRow('goal', 'What are you training for?', GOALS, 'general') : '') +
+    (IS_PUBLIC ? choiceRow('sex', trh('profile.sexQuestion'), SEXES, null) +
+      choiceRow('goal', trh('profile.goalQuestion'), GOALS, 'general') : '') +
     toneRow() +
-    '<div class="label" style="margin:2px 0 4px">About you (all optional, stays on this phone)</div>' +
-    '<input class="txt num" id="onBw" type="number" min="30" max="250" step="0.1" placeholder="Bodyweight ' + UL() + ' (optional)" value="">' +
-    (IS_PUBLIC ? '<input class="txt num" id="onHt" type="number" min="100" max="250" step="1" placeholder="Height cm (optional)" value="">' +
+    '<div class="label" style="margin:2px 0 4px">' + trh('onb.aboutYou') + '</div>' +
+    '<input class="txt num" id="onBw" type="number" min="30" max="250" step="0.1" placeholder="' + trh('onb.bwPh', {u: UL()}) + '" value="">' +
+    (IS_PUBLIC ? '<input class="txt num" id="onHt" type="number" min="100" max="250" step="1" placeholder="' + trh('settings.heightPh') + '" value="">' +
       favSelect('onFav', null) : '') +
-    rows + '<button class="log" id="onSave">Create my routines</button>' +
-    '<button class="finish" id="onHelp">\u2753 How does this app work?</button>' +
-    '<button class="danger" id="onSkip">Skip for now</button>');
+    rows + '<button class="log" id="onSave">' + trh('onb.create') + '</button>' +
+    '<button class="finish" id="onHelp">' + trh('onb.howWorks') + '</button>' +
+    '<button class="danger" id="onSkip">' + trh('onb.skip') + '</button>');
   $('onHelp').onclick = function () { buzz(); helpSheet(); };
   wireToneRow();
   var sexBox = {value: null}, goalBox = {value: 'general'};
   wireChoiceRow('sex', sexBox); wireChoiceRow('goal', goalBox);
   function unitText() {                            // the sheet's own "kg"/"lb" follow the choice
     Array.prototype.forEach.call($('sheetBody').querySelectorAll('.cxw'), function (inp) { inp.placeholder = UL(); });
-    $('onBw').placeholder = 'Bodyweight ' + UL() + ' (optional)';
-    var p = $('sheetBody').querySelector('p.sub'); if (p) p.innerHTML = p.innerHTML.replace(/\((kg|lb) ×/, '(' + UL() + ' ×');
+    $('onBw').placeholder = tr('onb.bwPh', {u: UL()});
+    if ($('onbSub')) $('onbSub').innerHTML = trh('onb.sub', {u: UL()});
   }
   wireChoiceRow('units', {value: GymCore.unit()}, function (id) { setUnits(id).then(unitText); });
   // First run with nothing chosen yet: US English starts in pounds, everyone else in kilograms
@@ -3079,8 +3082,8 @@ function onboardSheet() {
       if (w > 0) maxes[name] = {w: w, r: parseInt(inp.parentNode.querySelector('.cxr').value, 10) || 5};
     });
     Store.onboard({bodyweight: inW($('onBw').value) || 0, height: $('onHt') ? parseFloat($('onHt').value) || 0 : 0, favLift: $('onFav') ? $('onFav').value : '', maxes: maxes, sex: sexBox.value, goal: goalBox.value}).then(function () {
-      closeSheet(); toastOk('Ready — edit or add routines anytime'); loadPlan(); loadProgress();
-    }).catch(function () { toast('Could not save setup'); });
+      closeSheet(); toastOk(tr('onb.ready')); loadPlan(); loadProgress();
+    }).catch(function () { toast(tr('onb.couldNotSave')); });
   };
   $('onSkip').onclick = function () { Store.set('onboarded', true).then(closeSheet); };
 }

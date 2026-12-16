@@ -102,6 +102,12 @@ function usedKeys() {
     while ((m = re6.exec(s))) m[1].trim().split(/\s+/).forEach(function (pre) { prefixes[pre] = f; });
     if (/(?<!function )\b(?:tr|trh)\(\s*[^'"\s)]/.test(s)) dyn.push(f);
   });
+  // a key written out as a quoted literal anywhere (e.g. trh(isNew ? 'we.add' : 'we.edit')) counts as used
+  var all = appSources().map(function (f) { return [f, fs.readFileSync(path.join(SRC, f), 'utf8')]; });
+  Object.keys(readJson(path.join(LANG_DIR, BASE_LANG + '.json'))).forEach(function (k) {
+    if (used[k]) return;
+    for (var i = 0; i < all.length; i++) if (all[i][1].indexOf("'" + k + "'") >= 0 || all[i][1].indexOf('"' + k + '"') >= 0) { used[k] = all[i][0]; return; }
+  });
   Object.keys(prefixes).forEach(function (pre) {
     Object.keys(readJson(path.join(LANG_DIR, BASE_LANG + '.json'))).forEach(function (k) { if (k.indexOf(pre) === 0 && !used[k]) used[k] = prefixes[pre]; });
   });
