@@ -494,7 +494,7 @@ console.log('wrap: ' + a.label + ' \u00b7 ' + a.totals.workouts + ' workouts, ' 
   [[{id: 'effort', title: 'Feels easier', text: 'x', data: {name: 'Bench Press (Barbell)', weight: 60, reps: 8, from: {date: '2026-10-05', rpe: 9}, to: {date: '2026-12-01', rpe: 7}}}, wk, /Panca piana \(bilanciere\).*60\u00a0?kg/],
    [{id: 'ratings', title: 'Best rated', text: 'x', data: {count: 4, avg: 4.25, best: {title: 'Push', date: '2026-12-02', stars: 5}}}, wk, /Push.*5 su 5.*4 sessioni.*4,3/],
    [{id: 'volume_up', title: 'More volume', text: 'x', data: {pct: 12}}, mo, /12% in più del mese scorso/],
-   [{id: 'showed_up', title: 'You showed up', text: 'x', data: {workouts: 1}}, wk, /1 volta questa settimana/],
+   [{id: 'showed_up', title: 'You showed up', text: 'x', data: {workouts: 1}}, wk, /1 allenamento questa settimana/],
    [{id: 'pull_push', title: 'Push / pull', text: 'x', data: {push: 14, pull: 6}}, mo, /6 serie di trazione contro 14.*ogni settimana il prossimo mese/],
    [{id: 'cardio', title: 'Cardio too', text: 'x', data: {minutes: 45}}, wk, /45 minuti di cardio oltre ai pesi/]
   ].forEach(function (c) { const t = w2.Wrap._ins(c[0], c[1]); ok(c[2].test(t.text), 'Italian ' + c[0].id + ': ' + t.text); });

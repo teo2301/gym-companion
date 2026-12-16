@@ -194,6 +194,11 @@ var AI_SCREENS = {common: 'used on many screens', nav: 'tab bar and search', hom
   hi: 'small insight cards on Home', wk: 'this-week tiles on Home (short labels)', ck: 'daily check-in (energy and soreness 1-5)', bm: 'body map notes',
   hero: 'the "Up next" routine card on Home', sum: 'workout-finished summary tiles', wl: 'all workouts list and its search', sc: 'share a workout as a picture',
   onb: 'first-run setup sheet', cx: 'make your own exercise', settag: 'set types: one-letter tag in a small circle, and its name',
+  soc: 'Friends: joining, your profile, account messages', fr: 'friends list and adding friends by code or @username',
+  rk: 'recovery key: the only way back into a Friends account (must sound serious)', un: 'choosing a @username', em: 'linking an email for sign-in',
+  dash: 'Home section linking to the web dashboard', dev: 'one-time code to sign in on another device', pv: 'a friend\'s profile page (read-only)',
+  pw: 'one of a friend\'s workouts, set by set', rx: 'quick reactions on a friend\'s workout ("add more weight!") shown to them later',
+  feed: 'the friends feed of posts and comments', sh: 'posting a workout or photo to friends', st: 'set types written out',
   est: 'the "About these estimates" sheet (strength benchmarks are rough population averages)',
   ins: 'wrap-up highlights ("what went well", "focus for next week"): a short title, then one encouraging sentence. ' +
     '{k} is the period (week / month / year); {name} is an exercise name and {m} a muscle, of either gender, so nothing agrees with them'};

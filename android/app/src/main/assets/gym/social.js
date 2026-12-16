@@ -37,7 +37,7 @@ function api(method, path, body, blob) {
       }
       return j;
     });
-  }, function () { done(); throw new Error('No connection to the friends server'); });
+  }, function () { done(); throw new Error(T('soc.noConn')); });
 }
 function remember(t, m) {
   if (t) { token = t; Store.set('socialToken', t); }
@@ -68,7 +68,7 @@ function resize(file, max, square) {
     return new Promise(function (res, rej) {
       var u = URL.createObjectURL(file), im = new Image();
       im.onload = function () { URL.revokeObjectURL(u); draw(im, im.naturalWidth, im.naturalHeight).then(res, rej); };
-      im.onerror = function () { URL.revokeObjectURL(u); rej(new Error('That photo type isn’t supported')); };
+      im.onerror = function () { URL.revokeObjectURL(u); rej(new Error(T('soc.photoType'))); };
       im.src = u;
     });
   }
@@ -82,8 +82,8 @@ function avatar(u, cls) {
 }
 function ago(ms) {
   var s = Math.max(0, (Date.now() - ms) / 1000);
-  if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + 'm'; if (s < 86400) return Math.floor(s / 3600) + 'h';
-  if (s < 7 * 86400) return Math.floor(s / 86400) + 'd';
+  if (s < 60) return T('soc.justNow'); if (s < 3600) return T('soc.m', {n: Math.floor(s / 60)}); if (s < 86400) return T('soc.h', {n: Math.floor(s / 3600)});
+  if (s < 7 * 86400) return T('soc.d', {n: Math.floor(s / 86400)});
   return new Date(ms).toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {day: 'numeric', month: 'short'});
 }
 // Friends' data arrives in kg; it is shown in THIS phone's unit (Settings → Units). A posted card's PR lines
@@ -95,18 +95,18 @@ function kg(w) { var G = window.GymCore; return G && G.wNum ? G.wNum(w) : (Math.
 function volTxt(v) { return Math.round(cvv(v)).toLocaleString() + ' ' + U(); }
 function workoutCard(w) {
   if (!w) return '';
-  var bits = [w.minutes ? w.minutes + ' min' : '', w.sets ? w.sets + (w.sets === 1 ? ' set' : ' sets') : '', w.volume ? volTxt(w.volume) : ''].filter(Boolean);
+  var bits = [w.minutes ? w.minutes + ' min' : '', w.sets ? T('soc.nSets', {n: w.sets}) : '', w.volume ? volTxt(w.volume) : ''].filter(Boolean);
   return '<div class="swk"><div class="swkh"><b>' + e(w.title) + '</b>' + (w.lv ? '<span class="slv">LV ' + w.lv + '</span>' : '') + '</div>' +
     (bits.length ? '<div class="swks">' + e(bits.join(' · ')) + '</div>' : '') +
-    (w.lifts || []).map(function (l) { return '<div class="swkl"><span>' + e(l.name) + '</span><b class="num">' + (l.w ? kg(l.w) + ' ' + U() + ' × ' : '') + l.r + (l.sets > 1 ? ' · ' + l.sets + ' sets' : '') + '</b></div>'; }).join('') +
+    (w.lifts || []).map(function (l) { return '<div class="swkl"><span>' + e(EX(l.name)) + '</span><b class="num">' + (l.w ? kg(l.w) + ' ' + U() + ' × ' : '') + l.r + (l.sets > 1 ? ' · ' + e(T('soc.nSets', {n: l.sets})) : '') + '</b></div>'; }).join('') +
     ((w.prs || []).length ? '<div class="sprs">' + w.prs.map(function (p) { return '<span>🏆 ' + e(p) + '</span>'; }).join('') + '</div>' : '') + '</div>';
 }
 function postHtml(p) {
   return '<div class="spost" data-id="' + e(p.id) + '">' +
     '<div class="sph" data-a="prof" data-u="' + e(p.author.id) + '">' + avatar(p.author) + '<div class="spn"><b>' + e(p.author.name) + '</b><small>' + e(ago(p.created)) + '</small></div>' +
-    (p.mine ? '<button class="sdel" data-a="del" aria-label="Delete post">⋯</button>' : '') + '</div>' +
+    (p.mine ? '<button class="sdel" data-a="del" aria-label="' + TH('soc.deletePostAria') + '">⋯</button>' : '') + '</div>' +
     (p.caption ? '<p class="scap">' + e(p.caption).replace(/\n/g, '<br>') + '</p>' : '') +
-    (p.photo ? '<img class="sphoto" src="' + e(media(p.photo)) + '" alt="Progress photo" loading="lazy">' : '') +
+    (p.photo ? '<img class="sphoto" src="' + e(media(p.photo)) + '" alt="' + TH('soc.photoAlt') + '" loading="lazy">' : '') +
     workoutCard(p.workout) +
     '<div class="sact"><button data-a="like" class="' + (p.liked ? 'on' : '') + '">' + (p.liked ? '♥' : '♡') + ' <span>' + p.likes + '</span></button>' +
     '<button data-a="com">💬 <span>' + p.comments + '</span></button></div>' +
@@ -175,6 +175,16 @@ function styles() {
 }
 
 /* ---------- home card */
+/* Text in the language (lang/*.json, soc.*). Server error messages come in English and are shown as they are. */
+function T(k, v) { return window.I18n ? I18n.t(k, v) : k; }
+function TH(k, v) { return window.I18n ? I18n.h(k, v) : k; }
+function EX(n) { return window.I18n ? I18n.exName(n) : n; }
+function LV(l) { return window.I18n && l ? I18n.tOr('level.' + String(l).toLowerCase(), l) : l; }
+/* A friend's snapshot names muscles in English ("Front delts"): shown in this phone's language. */
+function MUN(n) {
+  var M = (window.GymCore && GymCore.MUSCLES) || {}, id = Object.keys(M).filter(function (k) { return M[k] === n; })[0];
+  return id && window.mname ? window.mname(id) : n;
+}
 function renderHome() {
   var box = $('socialBox'), sec = $('socialSec');
   if (!box || !sec) return;
@@ -182,22 +192,22 @@ function renderHome() {
   renderAccountSecs();
   if (!enabled()) return;
   if (!token) {
-    box.innerHTML = '<div class="shome"><b style="font-size:17px">Train with your friends</b><p>Share your workouts and progress photos with friends and family, and see theirs. Only people you add can see your posts.</p>' +
-      '<div class="sbtns"><button class="pri" id="sJoin">Join</button></div></div>';
+    box.innerHTML = '<div class="shome"><b style="font-size:17px">' + TH('soc.train') + '</b><p>' + TH('soc.trainSub') + '</p>' +
+      '<div class="sbtns"><button class="pri" id="sJoin">' + TH('soc.join') + '</button></div></div>';
     $('sJoin').onclick = function () { buzz(); joinSheet(); };
     return;
   }
-  box.innerHTML = '<div class="shome"><div id="sMini"><p>Loading…</p></div><div class="sbtns" style="margin-top:10px">' +
-    '<button class="pri" id="sOpen">Open feed</button><button id="sFriends">👥 Friends</button></div></div>';
+  box.innerHTML = '<div class="shome"><div id="sMini"><p>' + TH('soc.loading') + '</p></div><div class="sbtns" style="margin-top:10px">' +
+    '<button class="pri" id="sOpen">' + TH('soc.openFeed') + '</button><button id="sFriends">' + TH('soc.friendsBtn') + '</button></div></div>';
   $('sOpen').onclick = function () { buzz(); feedSheet(); };
   $('sFriends').onclick = function () { buzz(); friendsSheet(); };
   api('GET', '/api/feed').then(function (j) {
     feedCache = j.posts;
     if (!$('sMini')) return;
     $('sMini').innerHTML = j.posts.length ? j.posts.slice(0, 3).map(function (p) {
-      return '<div class="smini">' + avatar(p.author, 'sm') + '<div><b>' + e(p.author.name) + ' · ' + e(p.workout ? p.workout.title : (p.caption || 'Post')) + '</b><small>' +
+      return '<div class="smini">' + avatar(p.author, 'sm') + '<div><b>' + e(p.author.name) + ' · ' + e(p.workout ? p.workout.title : (p.caption || T('soc.post'))) + '</b><small>' +
         e(ago(p.created)) + ' · ♥ ' + p.likes + ' · 💬 ' + p.comments + '</small></div>' + (p.photo ? '<img class="th" src="' + e(media(p.photo)) + '" alt="">' : '') + '</div>';
-    }).join('') : '<p>No posts yet. Add friends, then share a workout from the finish screen.</p>';
+    }).join('') : '<p>' + TH('soc.noPosts') + '</p>';
   }).catch(function (err) { if ($('sMini')) $('sMini').innerHTML = '<p>' + e(err.message) + '</p>'; });
 }
 
@@ -217,35 +227,35 @@ function wirePicker(id, square, onBlob) {
 }
 function joinSheet() {
   var blob = null;
-  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Join your friends</h2>' +
-    '<p class="sub" style="margin-bottom:12px">No password — we email you a 6-digit code. Your workouts stay private until you choose to share one.</p>' +
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + TH('soc.joinTitle') + '</h2>' +
+    '<p class="sub" style="margin-bottom:12px">' + TH('soc.joinSub') + '</p>' +
     '<input class="txt" id="sEm" type="email" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false">' +
-    '<input class="txt" id="sName" maxlength="30" placeholder="Your name (friends see this)" autocomplete="nickname">' +
-    photoPicker('sAva', '📷 Profile photo (optional)') +
-    '<button class="log" id="sEmGo">Email me a code</button>' +
+    '<input class="txt" id="sName" maxlength="30" placeholder="' + TH('soc.namePh') + '" autocomplete="nickname">' +
+    photoPicker('sAva', TH('soc.photoOpt')) +
+    '<button class="log" id="sEmGo">' + TH('soc.emailCode') + '</button>' +
     '<div id="sEmBox" style="display:none"><input class="txt" id="sEmC" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code">' +
-    '<button class="log" id="sEmOk">Sign in</button></div>' +
-    '<button class="finish" id="sHave">I already have an account (recovery key)</button>' +
+    '<button class="log" id="sEmOk">' + TH('soc.signIn') + '</button></div>' +
+    '<button class="finish" id="sHave">' + TH('soc.haveAccount') + '</button>' +
     '<p class="sub" style="text-align:center;font-size:12.5px;margin:10px 2px 0">' +
-      '<a href="#" id="sAnon" style="color:var(--volt)">Continue without an email</a> — you can add one later.</p>');
+      '<a href="#" id="sAnon" style="color:var(--volt)">' + TH('soc.noEmail') + '</a> ' + TH('soc.addLater') + '</p>');
   $('sHave').onclick = function () { recoverSheet(); };
   Store.get('userName').then(function (n) { if (n && $('sName') && !$('sName').value) $('sName').value = n; }).catch(function () {});
   wirePicker('sAva', true, function (b) { blob = b; });
   $('sEmGo').onclick = function () {
     var em = $('sEm').value.trim();
-    if (!em) { toast('Enter your email'); return; }
-    this.disabled = true; this.textContent = 'Sending…';
+    if (!em) { toast(T('soc.enterEmail')); return; }
+    this.disabled = true; this.textContent = T('soc.sending');
     api('POST', '/api/auth/start', {email: em, name: $('sName').value.trim() || undefined}).then(function () {
-      $('sEmBox').style.display = 'block'; toastOk('Code sent'); $('sEmC').focus();
+      $('sEmBox').style.display = 'block'; toastOk(T('soc.codeSent')); $('sEmC').focus();
     }).catch(function (err) {
-      toast(err.status === 502 ? 'Email sign-in isn’t set up yet — use “Continue without an email” for now' : err.message);
+      toast(err.status === 502 ? T('soc.noEmailSetup') : err.message);
     }).then(function () {
-      if ($('sEmGo')) { $('sEmGo').disabled = false; $('sEmGo').textContent = 'Email me a code'; }
+      if ($('sEmGo')) { $('sEmGo').disabled = false; $('sEmGo').textContent = T('soc.emailCode'); }
     });
   };
   $('sEmOk').onclick = function () {
     var em = $('sEm').value.trim(), c = $('sEmC').value.replace(/\D/g, '');
-    if (c.length !== 6) { toast('Enter the 6-digit code'); return; }
+    if (c.length !== 6) { toast(T('soc.enterCode')); return; }
     this.disabled = true;
     var created = false;
     api('POST', '/api/auth/verify', {email: em, code: c, name: $('sName').value.trim() || undefined}).then(function (j) {
@@ -253,7 +263,7 @@ function joinSheet() {
       remember(j.token, j.me);
       return blob ? api('PUT', '/api/me/avatar', undefined, blob).then(function (k) { remember(null, k.me); }) : null;
     }).then(function () {
-      closeSheet(); toastOk('Welcome, ' + me.name); renderHome();
+      closeSheet(); toastOk(T('soc.welcome', {name: me.name})); renderHome();
       if (created) setTimeout(recoveryKeySheet, 350);       // new account: make them save the key
       if (pendingInvite) setTimeout(acceptInvite, created ? 1000 : 300);
       maybeOfferCloud();
@@ -262,12 +272,12 @@ function joinSheet() {
   $('sAnon').onclick = function (ev) {
     if (ev) ev.preventDefault();
     var name = $('sName').value.trim();
-    if (!name) { toast('Pick a name first'); return; }
+    if (!name) { toast(T('soc.pickName')); return; }
     api('POST', '/api/register', {name: name}).then(function (j) {
       remember(j.token, j.me);
       return blob ? api('PUT', '/api/me/avatar', undefined, blob).then(function (k) { remember(null, k.me); }) : null;
     }).then(function () {
-      closeSheet(); toastOk('Welcome, ' + me.name); renderHome();
+      closeSheet(); toastOk(T('soc.welcome', {name: me.name})); renderHome();
       setTimeout(recoveryKeySheet, 300);                    // new account: make them save the key
       if (pendingInvite) setTimeout(acceptInvite, 1000);
     }).catch(function (err) { toast(err.message); });
@@ -275,20 +285,20 @@ function joinSheet() {
 }
 function profileSheet() {
   var blob = null;
-  openSheet('<h2 style="margin:0 0 12px;font-size:24px">Your profile</h2>' +
-    '<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">' + avatar(me, 'big') + '<div style="flex:1">' + photoPicker('sAva2', 'Change photo') + '</div></div>' +
+  openSheet('<h2 style="margin:0 0 12px;font-size:24px">' + TH('soc.yourProfile') + '</h2>' +
+    '<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">' + avatar(me, 'big') + '<div style="flex:1">' + photoPicker('sAva2', TH('soc.changePhoto')) + '</div></div>' +
     '<input class="txt" id="sName2" maxlength="30" value="' + e(me.name) + '">' +
-    (owner && window.GYM_PUBLIC ? '<label class="stog"><input type="checkbox" id="sUseSrv"' + (Store.remote ? ' checked' : '') + '><span>Use my server (watch live link, dashboards)</span></label>' : '') +
-    '<label class="stog"><input type="checkbox" id="sShareProf"' + (shareOn ? ' checked' : '') + '><span>Share my stats (calendar, Progress, recent workouts). Off = friends see only your name and level.</span></label>' +
-    '<p class="sub" style="font-size:12.5px;margin:-4px 2px 10px">Photos are shared one at a time: My profile → Progress photos → Public / Private.</p>' +
-    '<button class="log" id="sSaveP">Save</button>' +
-    '<button class="finish" id="sUserBtn">@ Username' + (me.username ? ': ' + e(me.username) : ' (friends can add you)') + '</button>' +
-    '<button class="finish" id="sEmailBtn">✉️ Add an email (optional)' + (me.email ? ': ' + e(me.email) : '') + '</button>' +
-    '<button class="finish" id="sCloud">☁️ Encrypted cloud backup</button>' +
-    '<button class="finish" id="sRecov">🔑 Recovery key (keeps your friends if you lose your login)</button>' +
-    '<button class="finish" id="sReset">Get a new friend code</button>' +
-    '<button class="finish" id="sOut">Sign out of Friends</button>' +
-    '<button class="danger" id="sDelAcc">Delete my account and all my posts</button>');
+    (owner && window.GYM_PUBLIC ? '<label class="stog"><input type="checkbox" id="sUseSrv"' + (Store.remote ? ' checked' : '') + '><span>' + TH('soc.useServer') + '</span></label>' : '') +
+    '<label class="stog"><input type="checkbox" id="sShareProf"' + (shareOn ? ' checked' : '') + '><span>' + TH('soc.shareStats') + '</span></label>' +
+    '<p class="sub" style="font-size:12.5px;margin:-4px 2px 10px">' + TH('soc.photosOne') + '</p>' +
+    '<button class="log" id="sSaveP">' + TH('soc.save') + '</button>' +
+    '<button class="finish" id="sUserBtn">' + TH('soc.username') + (me.username ? ': ' + e(me.username) : TH('soc.usernameHint')) + '</button>' +
+    '<button class="finish" id="sEmailBtn">' + TH('soc.addEmail') + (me.email ? ': ' + e(me.email) : '') + '</button>' +
+    '<button class="finish" id="sCloud">' + TH('soc.cloud') + '</button>' +
+    '<button class="finish" id="sRecov">' + TH('soc.recovery') + '</button>' +
+    '<button class="finish" id="sReset">' + TH('soc.newCode') + '</button>' +
+    '<button class="finish" id="sOut">' + TH('soc.signOut') + '</button>' +
+    '<button class="danger" id="sDelAcc">' + TH('soc.deleteAcc') + '</button>');
   wirePicker('sAva2', true, function (b) { blob = b; });
   $('sSaveP').onclick = function () {
     var name = $('sName2').value.trim();
@@ -299,27 +309,27 @@ function profileSheet() {
     if (want !== shareOn) jobs.push(setSharing(want));
     if (name && name !== me.name) jobs.push(api('POST', '/api/me', {name: name}).then(function (j) { remember(null, j.me); }));
     if (blob) jobs.push(api('PUT', '/api/me/avatar', undefined, blob).then(function (j) { remember(null, j.me); }));
-    Promise.all(jobs).then(function () { if (srvChange) { location.reload(); return; } closeSheet(); toastOk('Profile saved'); renderHome(); }).catch(function (err) { toast(err.message); });
+    Promise.all(jobs).then(function () { if (srvChange) { location.reload(); return; } closeSheet(); toastOk(T('soc.profileSaved')); renderHome(); }).catch(function (err) { toast(err.message); });
   };
   $('sRecov').onclick = function () { recoveryKeySheet(); };
   $('sUserBtn').onclick = function () { usernameSheet(); };
   $('sEmailBtn').onclick = function () { emailLinkSheet(); };
   $('sCloud').onclick = function () { if (window.GymCloud) GymCloud.open(); };
   $('sOut').onclick = function () {
-    if (!confirm('Sign out of Friends on this device? Your workouts stay here; sign in again with your email or recovery key.')) return;
+    if (!confirm(T('soc.signOutAsk'))) return;
     api('POST', '/api/auth/logout').catch(function () {}).then(function () {
-      forget(); closeSheet(); toastOk('Signed out of Friends');
+      forget(); closeSheet(); toastOk(T('soc.signedOut'));
     });
   };
   $('sReset').onclick = function () {
-    if (!confirm('Make a new friend code? Your old code and invite links stop working (current friends stay).')) return;
-    api('POST', '/api/me/code').then(function (j) { remember(null, j.me); toastOk('New code: ' + j.me.code); friendsSheet(); }).catch(function (err) { toast(err.message); });
+    if (!confirm(T('soc.newCodeAsk'))) return;
+    api('POST', '/api/me/code').then(function (j) { remember(null, j.me); toastOk(T('soc.newCodeIs', {code: j.me.code})); friendsSheet(); }).catch(function (err) { toast(err.message); });
   };
   $('sDelAcc').onclick = function () {
-    if (!confirm('Delete your friends account? All your posts, photos, likes and comments are removed for good. Your workouts in this app are NOT affected.')) return;
+    if (!confirm(T('soc.deleteAsk'))) return;
     api('DELETE', '/api/me').then(function () {
       Store.set('recoveryKey', null);
-      closeSheet(); forget(); toastOk('Account deleted');
+      closeSheet(); forget(); toastOk(T('soc.deleted'));
     }).catch(function (err) { toast(err.message); });
   };
 }
@@ -337,30 +347,29 @@ function recoveryKeySheet() {
 }
 /* Unmissable on purpose: the key is the only way back if the email or phone is lost. */
 function showRecovery(key, existing) {
-  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Save your recovery key</h2>' +
-    '<p class="sub" style="margin-bottom:10px"><b>This is the only way back into your account if you lose access to your email or phone.</b> ' +
-      'We cannot recover it for you — keep it somewhere safe (password manager, notes app, a printed copy).</p>' +
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + TH('rk.title') + '</h2>' +
+    '<p class="sub" style="margin-bottom:10px"><b>' + TH('rk.only') + '</b> ' + TH('rk.safe') + '</p>' +
     '<div class="scode" id="sKey" style="font-size:19px">' + e(key) + '</div>' +
-    '<div class="sbtns"><button class="pri" id="sKeyCopy">Copy key</button><button id="sKeyFile">Save as file</button></div>' +
-    (existing ? '' : '<label class="stog" style="margin-top:14px"><input type="checkbox" id="sKeyAck"><span>I have saved this key somewhere safe.</span></label>') +
-    '<button class="log" id="sKeyDone"' + (existing ? '' : ' disabled style="opacity:.45"') + '>Done</button>' +
-    (existing ? '<button class="finish" id="sKeyNew">Generate a new key (the old one stops working)</button>' : ''));
+    '<div class="sbtns"><button class="pri" id="sKeyCopy">' + TH('rk.copy') + '</button><button id="sKeyFile">' + TH('rk.file') + '</button></div>' +
+    (existing ? '' : '<label class="stog" style="margin-top:14px"><input type="checkbox" id="sKeyAck"><span>' + TH('rk.ack') + '</span></label>') +
+    '<button class="log" id="sKeyDone"' + (existing ? '' : ' disabled style="opacity:.45"') + '>' + TH('rk.done') + '</button>' +
+    (existing ? '<button class="finish" id="sKeyNew">' + TH('rk.new') + '</button>' : ''));
   if (!existing) $('sKeyAck').onchange = function () {
     $('sKeyDone').disabled = !this.checked;
     $('sKeyDone').style.opacity = this.checked ? 1 : .45;
   };
   $('sKeyCopy').onclick = function () { copy(key); };
   $('sKeyFile').onclick = function () {
-    var txt = 'Sollevo recovery key\n\n' + key + '\n\nKeep this private. It is the only way back into your account if you lose access to your email or phone.\n';
+    var txt = T('rk.fileText', {key: key});
     if (Store.saveFile) {
       Store.saveFile('gym-recovery-key.txt', txt).then(function (ok) {
-        if (ok !== false) toastOk('Recovery key saved to a file');
+        if (ok !== false) toastOk(T('rk.saved'));
       }, function () { copy(key); });
     } else copy(key);
   };
   $('sKeyDone').onclick = function () { closeSheet(); };
   if ($('sKeyNew')) $('sKeyNew').onclick = function () {
-    if (!confirm('Generate a new recovery key? Any old key you saved will stop working.')) return;
+    if (!confirm(T('rk.newAsk'))) return;
     api('POST', '/api/me/recovery').then(function (j) {
       Store.set('recoveryKey', {key: j.key, uid: me.id, at: Date.now()});
       showRecovery(j.key, true);
@@ -368,14 +377,14 @@ function showRecovery(key, existing) {
   };
 }
 function recoverSheet() {
-  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Get your account back</h2>' +
-    '<p class="sub" style="margin-bottom:12px">Enter the recovery key you saved (Friends → Profile → Recovery key).</p>' +
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + TH('rk.backTitle') + '</h2>' +
+    '<p class="sub" style="margin-bottom:12px">' + TH('rk.backSub') + '</p>' +
     '<input class="txt" id="sRk" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" autocapitalize="characters">' +
-    '<button class="log" id="sRkGo">Sign in</button>');
+    '<button class="log" id="sRkGo">' + TH('soc.signIn') + '</button>');
   $('sRkGo').onclick = function () {
     var btn = this; btn.disabled = true;
     api('POST', '/api/recover', {key: $('sRk').value}).then(function (j) {
-      remember(j.token, j.me); closeSheet(); toastOk('Welcome back, ' + j.me.name); renderHome(); setTimeout(friendsSheet, 300);
+      remember(j.token, j.me); closeSheet(); toastOk(T('soc.welcomeBack', {name: j.me.name})); renderHome(); setTimeout(friendsSheet, 300);
       setTimeout(function () { sync(true); }, 800); maybeOfferCloud();
     }).catch(function (err) { toast(err.message); btn.disabled = false; });
   };
@@ -383,39 +392,39 @@ function recoverSheet() {
 
 /* ---------- account settings ---------- */
 function usernameSheet() {
-  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Username</h2>' +
-    '<p class="sub" style="margin-bottom:12px">Friends can add you by @username instead of typing a code. 3–20 letters, numbers or underscores.</p>' +
-    '<input class="txt" id="sU" value="' + e(me.username || '') + '" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="username">' +
-    '<button class="log" id="sUGo">Save username</button>');
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + TH('un.title') + '</h2>' +
+    '<p class="sub" style="margin-bottom:12px">' + TH('un.sub') + '</p>' +
+    '<input class="txt" id="sU" value="' + e(me.username || '') + '" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="' + TH('un.ph') + '">' +
+    '<button class="log" id="sUGo">' + TH('un.save') + '</button>');
   $('sUGo').onclick = function () {
     this.disabled = true;
     api('POST', '/api/me/username', {username: $('sU').value}).then(function (j) {
-      remember(null, j.me); toastOk('Username saved'); closeSheet();
+      remember(null, j.me); toastOk(T('un.saved')); closeSheet();
     }).catch(function (err) { toast(err.message); if ($('sUGo')) $('sUGo').disabled = false; });
   };
 }
 function emailLinkSheet() {
   var cur = me.email
-    ? '<p class="sub" style="margin-bottom:12px">Signed in as <b>' + e(me.email) + '</b>. Use this email to sign in on a new phone or the web.</p>'
-    : '<p class="sub" style="margin-bottom:12px">Add an email so you can sign in on a new phone or the web. It is only used for the sign-in code.</p>';
-  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Email login</h2>' + cur +
+    ? '<p class="sub" style="margin-bottom:12px">' + TH('em.signedAs', {email: me.email}) + '</p>'
+    : '<p class="sub" style="margin-bottom:12px">' + TH('em.add') + '</p>';
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + TH('em.title') + '</h2>' + cur +
     '<input class="txt" id="sEl" type="email" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false">' +
-    '<button class="log" id="sElGo">Email me a code</button>' +
-    '<div id="sElBox" style="display:none"><input class="txt" id="sElC" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code">' +
-    '<button class="log" id="sElOk">Confirm email</button></div>');
+    '<button class="log" id="sElGo">' + TH('soc.emailCode') + '</button>' +
+    '<div id="sElBox" style="display:none"><input class="txt" id="sElC" inputmode="numeric" maxlength="6" placeholder="' + TH('em.codePh') + '" autocomplete="one-time-code">' +
+    '<button class="log" id="sElOk">' + TH('em.confirm') + '</button></div>');
   $('sElGo').onclick = function () {
-    var em = $('sEl').value.trim(); if (!em) { toast('Enter your email'); return; }
+    var em = $('sEl').value.trim(); if (!em) { toast(T('soc.enterEmail')); return; }
     this.disabled = true;
     api('POST', '/api/auth/link', {email: em}).then(function () {
-      $('sElBox').style.display = 'block'; toastOk('Code sent');
+      $('sElBox').style.display = 'block'; toastOk(T('soc.codeSent'));
     }).catch(function (err) {
-      toast(err.status === 502 ? 'Email is not set up on the server yet' : err.message);
+      toast(err.status === 502 ? T('em.noSetup') : err.message);
     }).then(function () { if ($('sElGo')) $('sElGo').disabled = false; });
   };
   $('sElOk').onclick = function () {
     this.disabled = true;
     api('POST', '/api/auth/link/verify', {email: $('sEl').value.trim(), code: $('sElC').value}).then(function (j) {
-      remember(null, j.me); toastOk('Email linked'); closeSheet();
+      remember(null, j.me); toastOk(T('em.linked')); closeSheet();
     }).catch(function (err) { toast(err.message); if ($('sElOk')) $('sElOk').disabled = false; });
   };
 }
@@ -426,16 +435,16 @@ function maybeOfferCloud() {
 /* ---------- friends */
 function friendsSheet() {
   var link = INVITE_URL + encodeURIComponent(me.code);
-  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Friends</h2><p class="sub" style="margin-bottom:6px">Your friend code</p>' +
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + TH('fr.title') + '</h2><p class="sub" style="margin-bottom:6px">' + TH('fr.yourCode') + '</p>' +
     '<div class="scode">' + e(me.code) + '</div>' +
-    '<div class="sbtns" style="margin-bottom:16px"><button class="pri" id="sInvite">Share invite</button><button id="sCopy">Copy code</button><button id="sProf">👤 Profile</button></div>' +
-    '<div class="scin" style="margin-bottom:16px"><input class="txt" id="sAdd" placeholder="Friend’s code or username" autocomplete="off" autocapitalize="characters"><button id="sAddGo">Add</button></div>' +
+    '<div class="sbtns" style="margin-bottom:16px"><button class="pri" id="sInvite">' + TH('fr.invite') + '</button><button id="sCopy">' + TH('fr.copyCode') + '</button><button id="sProf">' + TH('fr.profile') + '</button></div>' +
+    '<div class="scin" style="margin-bottom:16px"><input class="txt" id="sAdd" placeholder="' + TH('fr.addPh') + '" autocomplete="off" autocapitalize="characters"><button id="sAddGo">' + TH('fr.add') + '</button></div>' +
     '<div id="chCard"></div>' +
-    '<div class="label" style="margin:0 2px 8px">Your friends</div><div id="sList"><p class="sub">Loading…</p></div>');
+    '<div class="label" style="margin:0 2px 8px">' + TH('fr.yourFriends') + '</div><div id="sList"><p class="sub">' + TH('soc.loading') + '</p></div>');
   if (window.Challenges) Challenges.mount($('chCard'));       // the weekly challenge card (phase C), when there are friends
   $('sInvite').onclick = function () {
-    var txt = 'Add me on Sollevo: ' + link;
-    if (navigator.share) navigator.share({title: 'Sollevo', text: 'Add me on Sollevo (code ' + me.code + ')', url: link}).catch(function () {});
+    var txt = T('fr.addMe', {link: link});
+    if (navigator.share) navigator.share({title: 'Sollevo', text: T('fr.addMeCode', {code: me.code}), url: link}).catch(function () {});
     else copy(txt);
   };
   $('sCopy').onclick = function () { copy(me.code); };
@@ -473,23 +482,23 @@ function renderAccountSecs() {
   if (!ds || !vs) return;
   ds.style.display = vs.style.display = on ? '' : 'none';
   if (!on) return;
-  $('dashBox').innerHTML = '<div class="shome"><b style="font-size:17px">Your training on a big screen</b>' +
-    '<p>Weekly volume, consistency, level over time, muscles, strength, PRs, and your friends’ too. Read-only.</p>' +
-    '<div class="sbtns"><button class="pri" id="dOpen">🖥 Open dashboard</button></div></div>';
-  $('devBox').innerHTML = '<div class="shome"><b style="font-size:17px">Sign in on another device</b>' +
-    '<p>Get a one-time code to open the dashboard on a computer or tablet. Signing in elsewhere never signs out this phone.</p>' +
-    '<div class="sbtns"><button class="pri" id="dDev">🔗 Get a code</button></div></div>';
+  $('dashBox').innerHTML = '<div class="shome"><b style="font-size:17px">' + TH('dash.title') + '</b>' +
+    '<p>' + TH('dash.sub') + '</p>' +
+    '<div class="sbtns"><button class="pri" id="dOpen">' + TH('dash.open') + '</button></div></div>';
+  $('devBox').innerHTML = '<div class="shome"><b style="font-size:17px">' + TH('dev.title') + '</b>' +
+    '<p>' + TH('dev.sub') + '</p>' +
+    '<div class="sbtns"><button class="pri" id="dDev">' + TH('dev.get') + '</button></div></div>';
   $('dOpen').onclick = function () { buzz(); openDash(); };
   $('dDev').onclick = function () { buzz(); deviceSheet(); };
 }
 /* One-time code the web dashboard can swap for its own login (the phone stays signed in). */
 function deviceSheet() {
-  openSheet('<h2 style="margin:0 0 4px;font-size:24px">Sign in on another device</h2>' +
-    '<p class="sub" style="margin-bottom:6px">On the other device, open this address in a browser:</p>' +
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + TH('dev.title') + '</h2>' +
+    '<p class="sub" style="margin-bottom:6px">' + TH('dev.open') + '</p>' +
     '<p style="margin:0 0 12px;word-break:break-all;font-weight:600">' + e(dashUrl().replace(/^https:\/\//, '')) + '</p>' +
-    '<p class="sub" style="margin-bottom:12px">Then enter this code. It works once and expires in 5 minutes.</p>' +
+    '<p class="sub" style="margin-bottom:12px">' + TH('dev.enter') + '</p>' +
     '<div class="scode" id="sDev" style="font-size:22px;letter-spacing:.12em">…</div>' +
-    '<div class="sbtns"><button class="pri" id="sDevCopy">Copy code</button><button id="sDevDone">Done</button></div>');
+    '<div class="sbtns"><button class="pri" id="sDevCopy">' + TH('fr.copyCode') + '</button><button id="sDevDone">' + TH('rk.done') + '</button></div>');
   $('sDevDone').onclick = function () { closeSheet(); };
   api('POST', '/api/auth/device').then(function (j) {
     if (!$('sDev')) return;
@@ -501,14 +510,14 @@ function loadFriends() {
   api('GET', '/api/friends').then(function (j) {
     if (!$('sList')) return;
     $('sList').innerHTML = j.friends.length ? j.friends.map(function (f) {
-      return '<div class="sfr">' + avatar(f) + '<b class="sfn" data-u="' + e(f.id) + '">' + e(f.name) + ' <small>View ›</small></b><button data-id="' + e(f.id) + '" data-n="' + e(f.name) + '">Remove</button></div>';
-    }).join('') : '<p class="sub">No friends yet. Share your invite, or type a friend’s code above.</p>';
+      return '<div class="sfr">' + avatar(f) + '<b class="sfn" data-u="' + e(f.id) + '">' + e(f.name) + ' <small>' + TH('fr.view') + '</small></b><button data-id="' + e(f.id) + '" data-n="' + e(f.name) + '">' + TH('fr.remove') + '</button></div>';
+    }).join('') : '<p class="sub">' + TH('fr.none') + '</p>';
     Array.prototype.forEach.call($('sList').querySelectorAll('[data-u]'), function (b) {
       b.onclick = function () { buzz(); profileView(b.getAttribute('data-u')); };
     });
     Array.prototype.forEach.call($('sList').querySelectorAll('button[data-id]'), function (b) {
       b.onclick = function () {
-        if (!confirm('Remove ' + b.getAttribute('data-n') + '? You stop seeing each other’s posts.')) return;
+        if (!confirm(T('fr.removeAsk', {name: b.getAttribute('data-n')}))) return;
         api('DELETE', '/api/friends/' + b.getAttribute('data-id')).then(function () { loadFriends(); renderHome(); refreshChallenges(); }).catch(function (err) { toast(err.message); });
       };
     });
@@ -517,22 +526,22 @@ function loadFriends() {
 /* the weekly challenge card (phase C) reloads when the friends list changes */
 function refreshChallenges() { if (window.Challenges && $('chCard')) Challenges.mount($('chCard')); }
 function addFriend(input) {
-  var v = String(input || '').trim(); if (!v) { toast('Type a friend code or username'); return; }
+  var v = String(input || '').trim(); if (!v) { toast(T('fr.typeCode')); return; }
   var compact = v.replace(/[^A-Za-z0-9]/g, '');
   var body = (v.indexOf('-') >= 0 || compact.length === 8) ? {code: v} : {username: v.replace(/^@/, '')};
   return api('POST', '/api/friends', body).then(function (j) {
-    buzz([10, 40, 10]); toastOk('You and ' + j.friend.name + ' are now friends'); if ($('sAdd')) $('sAdd').value = '';
+    buzz([10, 40, 10]); toastOk(T('fr.nowFriends', {name: j.friend.name})); if ($('sAdd')) $('sAdd').value = '';
     loadFriends(); renderHome(); refreshChallenges();
   }).catch(function (err) { toast(err.message); });
 }
 function copy(t) {
-  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toastOk('Copied'); }, function () { prompt('Copy this:', t); });
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toastOk(T('soc.copied')); }, function () { prompt(T('soc.copyThis'), t); });
 }
 function acceptInvite() {
   var code = pendingInvite; pendingInvite = null;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (err) {}
   if (!code || !me || code === me.code) return;
-  if (confirm('Add the person who invited you (code ' + code + ') as a friend?')) addFriend(code);
+  if (confirm(T('fr.inviteAsk', {code: code}))) addFriend(code);
 }
 
 /* ---------- profile snapshot: what friends see on my profile page */
@@ -668,9 +677,9 @@ function upload(p) {
     .then(function (j) { return GymPhoto.setShare(p.kind, p.id, true, j.photo.id); });
 }
 function setPhotoPublic(kind, id, pub) {
-  if (!token || !window.GymPhoto) return Promise.reject(new Error('Join Friends first'));
+  if (!token || !window.GymPhoto) return Promise.reject(new Error(T('soc.joinFirst')));
   return findPhoto(kind, id).then(function (p) {
-    if (!p) throw new Error('Photo not found');
+    if (!p) throw new Error(T('soc.photoNotFound'));
     if (pub) return p.pub && p.rid ? p : upload(p);
     var del = p.rid ? api('DELETE', '/api/me/photos/' + p.rid) : Promise.resolve();
     return del.then(function () { return GymPhoto.setShare(kind, id, false); });
@@ -731,49 +740,49 @@ function achievementsLine(a) {
 function asArrayOf(v) { return Array.isArray(v) ? v : []; }
 var friendCache = {};
 function profileView(id) {
-  openSheet('<div id="pv"><p class="sub">Loading…</p></div>');
+  openSheet('<div id="pv"><p class="sub">' + TH('soc.loading') + '</p></div>');
   api('GET', '/api/users/' + encodeURIComponent(id)).then(function (j) {
     if (!$('pv')) return;
     friendCache[id] = j;
-    var p = j.profile, u = j.user, h = '<div class="pvh">' + avatar(u, 'big') + '<div><h2 style="margin:0;font-size:24px">' + e(u.name) + (j.mine ? ' <small style="color:var(--dim);font-size:13px">(you, as friends see you)</small>' : '') + '</h2>' +
-      '<div class="sub">' + (j.posts ? j.posts + ' post' + (j.posts > 1 ? 's' : '') + ' · ' : '') + (j.updated ? 'updated ' + e(ago(j.updated)) : '') + '</div></div></div>';
+    var p = j.profile, u = j.user, h = '<div class="pvh">' + avatar(u, 'big') + '<div><h2 style="margin:0;font-size:24px">' + e(u.name) + (j.mine ? ' <small style="color:var(--dim);font-size:13px">' + TH('pv.youAs') + '</small>' : '') + '</h2>' +
+      '<div class="sub">' + (j.posts ? e(T('pv.posts', {n: j.posts})) + ' · ' : '') + (j.updated ? TH('pv.updated', {when: ago(j.updated)}) : '') + '</div></div></div>';
     var photos = (j.photos || []).map(function (x) { return {kind: x.kind === 'character' ? 'character' : 'progress', id: x.id, date: x.date, lv: x.lv, src: media(x.url)}; });
-    var photosHtml = '<div class="label" style="margin:16px 2px 6px">Progress photos</div><div id="pvPh"></div>';
+    var photosHtml = '<div class="label" style="margin:16px 2px 6px">' + TH('pv.photos') + '</div><div id="pvPh"></div>';
     function drawPhotos() {
       if ($('pvPh')) GymProfile.timeline($('pvPh'), photos, {key: 'f' + id, editable: false,
-        emptyText: (j.mine ? 'You haven’t' : e(u.name) + ' hasn’t') + ' made any photos public.'});
+        emptyText: j.mine ? TH('pv.noPublicMine') : TH('pv.noPublic', {name: u.name})});
     }
     if (!p) {
-      $('pv').innerHTML = h + '<p class="sub" style="margin-top:14px">' + (j.mine ? 'Your stats aren’t shared yet. Open the app once more, or turn on Share my stats in Friends → Profile.' : e(u.name) + ' hasn’t shared their stats yet. They need the latest app version and to open it once.') + '</p>' + photosHtml;
+      $('pv').innerHTML = h + '<p class="sub" style="margin-top:14px">' + (j.mine ? TH('pv.notSharedMine') : TH('pv.notShared', {name: u.name})) + '</p>' + photosHtml;
       drawPhotos(); return;
     }
     var tc = ['#5b7a99', '#3ea8ff', '#3ee08f', '#d7ff3e', '#ffb020'], ti = p.score < 0 ? -1 : Math.min(4, Math.floor(p.score)), col = ti < 0 ? '#8d94a0' : tc[ti];
     h += aboutLine(p.body);
-    h += '<div class="pvlv"><div class="pvfig">' + (window.Lifter ? Lifter.svg(p.score) : '') + '</div><div class="pvlvt"><small>Lifter level</small>' +
-      '<b class="pvnum">' + p.lv + '</b><span style="color:' + col + ';font-weight:800">' + e(p.tier) + '</span>' +
+    h += '<div class="pvlv"><div class="pvfig">' + (window.Lifter ? Lifter.svg(p.score) : '') + '</div><div class="pvlvt"><small>' + TH('pv.lifterLevel') + '</small>' +
+      '<b class="pvnum">' + p.lv + '</b><span style="color:' + col + ';font-weight:800">' + e(LV(p.tier)) + '</span>' +
       '<div class="pvbar"><i style="width:' + Math.round(p.xp * 100) + '%;background:' + col + '"></i></div></div></div>';
     if (p.shared === false) {
-      $('pv').innerHTML = h + '<p class="sub" style="margin-top:14px" id="pvHidden">' + (j.mine ? 'Share my stats is off, so friends see only your name and level.' : e(u.name) + ' keeps their stats private: you can see their name and level.') + '</p>' + photosHtml;
+      $('pv').innerHTML = h + '<p class="sub" style="margin-top:14px" id="pvHidden">' + (j.mine ? TH('pv.offMine') : TH('pv.private', {name: u.name})) + '</p>' + photosHtml;
       drawPhotos(); return;
     }
     var s = p.stats;
-    h += '<div class="pvstats"><div><b>' + s.workouts + '</b><small>workouts</small></div><div><b>' + (U() === 'lb' ? (cvv(s.volume) >= 10000 ? Math.round(cvv(s.volume) / 1000).toLocaleString() + 'k lb' : volTxt(s.volume)) : s.volume >= 1000 ? Math.round(s.volume / 1000).toLocaleString() + 't' : s.volume + ' kg') + '</b><small>lifted</small></div>' +
-      '<div><b>' + s.streak_weeks + '</b><small>week streak</small></div><div><b>' + s.avg_week + '</b><small>per week</small></div></div>';
-    h += '<div class="label" style="margin:16px 2px 6px">Training calendar</div><div class="pvcal" id="pvCal"></div>';
-    if (p.progress) h += '<button class="log" id="pvProg" style="margin-top:12px">📈 See ' + (j.mine ? 'my' : e(u.name) + '’s') + ' full Progress</button>';
-    if (p.progress && window.Trophy) h += '<button class="pgopen" id="pvTrophy" style="margin-top:8px">🏆 Trophy wall <span>›</span></button>';
-    if (p.muscles.length) h += '<div class="label" style="margin:14px 2px 6px">Muscle levels</div>' + p.muscles.map(function (m) {
+    h += '<div class="pvstats"><div><b>' + s.workouts + '</b><small>' + TH('pv.workouts') + '</small></div><div><b>' + (U() === 'lb' ? (cvv(s.volume) >= 10000 ? Math.round(cvv(s.volume) / 1000).toLocaleString() + 'k lb' : volTxt(s.volume)) : s.volume >= 1000 ? Math.round(s.volume / 1000).toLocaleString() + 't' : s.volume + ' kg') + '</b><small>' + TH('pv.lifted') + '</small></div>' +
+      '<div><b>' + s.streak_weeks + '</b><small>' + TH('pv.weekStreak') + '</small></div><div><b>' + (window.I18n ? I18n.num(+s.avg_week) : s.avg_week) + '</b><small>' + TH('pv.perWeek') + '</small></div></div>';
+    h += '<div class="label" style="margin:16px 2px 6px">' + TH('pv.calendar') + '</div><div class="pvcal" id="pvCal"></div>';
+    if (p.progress) h += '<button class="log" id="pvProg" style="margin-top:12px">' + (j.mine ? TH('pv.seeMine') : TH('pv.seeFriend', {name: u.name})) + '</button>';
+    if (p.progress && window.Trophy) h += '<button class="pgopen" id="pvTrophy" style="margin-top:8px">🏆 ' + TH('prog.trophyWall') + ' <span>›</span></button>';
+    if (p.muscles.length) h += '<div class="label" style="margin:14px 2px 6px">' + TH('pv.muscleLevels') + '</div>' + p.muscles.map(function (m) {
       var i = m.score < 0 ? 0 : Math.min(4, Math.floor(m.score)), w = Math.max(4, Math.min(100, (m.score + 1) / 6 * 100));
-      return '<div class="pvm"><span>' + e(m.name) + '</span><div><i style="width:' + w + '%;background:' + tc[i] + '"></i></div><small>' + e(m.level) + '</small></div>';
+      return '<div class="pvm"><span>' + e(MUN(m.name)) + '</span><div><i style="width:' + w + '%;background:' + tc[i] + '"></i></div><small>' + e(LV(m.level)) + '</small></div>';
     }).join('');
-    if (p.achievements && p.achievements.count) h += '<div class="label" style="margin:14px 2px 6px">Achievements</div>' + achievementsLine(p.achievements);
-    if (window.Focus) h += '<div class="label" style="margin:14px 2px 6px">Focus areas</div><div id="pvFocus"></div>';
+    if (p.achievements && p.achievements.count) h += '<div class="label" style="margin:14px 2px 6px">' + TH('pv.achievements') + '</div>' + achievementsLine(p.achievements);
+    if (window.Focus) h += '<div class="label" style="margin:14px 2px 6px">' + TH('pv.focus') + '</div><div id="pvFocus"></div>';
     h += photosHtml;
-    h += '<div class="label" style="margin:14px 2px 6px">Recent workouts</div>' + (p.workouts.length ? p.workouts.map(function (w, i) {
+    h += '<div class="label" style="margin:14px 2px 6px">' + TH('pv.recent') + '</div>' + (p.workouts.length ? p.workouts.map(function (w, i) {
       return '<div class="pvwd">' + e(w.date) + '</div>' + (w.ex && w.ex.length
-        ? '<div class="pvwk" role="button" tabindex="0" data-wi="' + i + '">' + workoutCard(w) + '<span class="pvmore">See all sets ›</span></div>'
+        ? '<div class="pvwk" role="button" tabindex="0" data-wi="' + i + '">' + workoutCard(w) + '<span class="pvmore">' + TH('pv.allSets') + '</span></div>'
         : workoutCard(w));
-    }).join('') : '<p class="sub">No workouts yet.</p>');
+    }).join('') : '<p class="sub">' + TH('wl.none') + '</p>');
     $('pv').innerHTML = h;
     // phase Q: the scene behind the character (my own choice; a friend's only when the snapshot carries it)
     var pvFig = $('pv').querySelector ? $('pv').querySelector('.pvfig') : null;
@@ -799,7 +808,7 @@ function profileView(id) {
   }).catch(function (err) { if ($('pv')) $('pv').innerHTML = '<p class="sub">' + e(err.message) + '</p>'; });
 }
 /* One of a friend's recent workouts, every set (read-only). Built from the whitelisted snapshot, all text escaped. */
-var SET_TAG = {failure: 'to failure', drop: 'drop set', restpause: 'rest-pause', backoff: 'back-off'};
+var SET_TAG = {failure: T('st.failure'), drop: T('st.drop'), restpause: T('st.restpause'), backoff: T('st.backoff')};
 function setLine(x) {
   if (x.t === 'cardio' || x.km > 0) {
     var bits = [];
@@ -808,19 +817,19 @@ function setLine(x) {
     return bits.join(' · ') || '–';
   }
   if (!(x.r > 0) && x.sec > 0) return (x.w > 0 ? kg(x.w) + ' ' + U() + ' · ' : '') + x.sec + ' s';
-  return (x.w > 0 ? kg(x.w) + ' ' + U() + ' × ' : '') + (x.r || 0) + (x.w > 0 ? '' : ' reps');
+  return (x.w > 0 ? kg(x.w) + ' ' + U() + ' × ' : '') + (x.r || 0) + (x.w > 0 ? '' : ' ' + T('common.reps'));
 }
-var REACT = {weight: {btn: 'Add weight', say: 'add more weight!'}, reps: {btn: 'More reps', say: 'add more reps!'}, clap: {btn: '👏', say: '👏'}};
+var REACT = {weight: {btn: T('rx.weight'), say: T('rx.weightSay')}, reps: {btn: T('rx.reps'), say: T('rx.repsSay')}, clap: {btn: '👏', say: '👏'}};
 /* What a friend said, as one line: "Alice: add more weight! · Sara 👏" (names escaped). */
 function saidLine(list) {
-  return list.map(function (r) { return e(r.name) + (r.kind === 'clap' ? ' 👏' : ': ' + REACT[r.kind].say); }).join(' · ');
+  return list.map(function (r) { return e(r.name) + (r.kind === 'clap' ? ' 👏' : ': ' + e(REACT[r.kind].say)); }).join(' · ');
 }
 /* Buttons for one exercise (ex) or the whole workout (ex = ''): mine are pressed, others' counted. */
 function reactRow(rs, ex) {
   var kinds = ex ? ['weight', 'reps', 'clap'] : ['clap'];
   return '<div class="prr">' + kinds.map(function (k) {
     var all = rs.filter(function (r) { return r.ex === ex && r.kind === k; }), on = all.some(function (r) { return r.mine; });
-    var lab = ex ? REACT[k].btn : '👏 Great session';
+    var lab = ex ? e(REACT[k].btn) : TH('rx.great');
     return '<button type="button" class="prb' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-rx="' + e(ex) + '" data-rk="' + k + '">' +
       lab + (all.length ? ' <small class="num">' + all.length + '</small>' : '') + '</button>';
   }).join('') + '</div>';
@@ -829,8 +838,8 @@ function workoutDetail(w, u, mine, id, reactions) {
   if (!w) return;
   var rs = (reactions || []).filter(function (r) { return w.k && r.k === w.k; });
   var d = /^\d{4}-\d{2}-\d{2}$/.test(w.date || '') ? new Date(w.date + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}) : (w.date || '');
-  var bits = [d, w.minutes ? w.minutes + ' min' : '', w.sets ? w.sets + (w.sets === 1 ? ' set' : ' sets') : '', w.volume ? volTxt(w.volume) : ''].filter(Boolean);
-  var h = '<button type="button" class="pvback" id="pwBack">‹ ' + e(mine ? 'My profile' : u.name) + '</button>' +
+  var bits = [d, w.minutes ? w.minutes + ' min' : '', w.sets ? T('soc.nSets', {n: w.sets}) : '', w.volume ? volTxt(w.volume) : ''].filter(Boolean);
+  var h = '<button type="button" class="pvback" id="pwBack">‹ ' + e(mine ? T('pw.myProfile') : u.name) + '</button>' +
     '<h2 style="margin:8px 0 2px;font-size:24px">' + e(w.title) + '</h2><div class="sub" id="pwSub">' + e(bits.join(' · ')) + '</div>';
   var canReact = !mine && !!w.k;
   function said(ex) {
@@ -841,8 +850,8 @@ function workoutDetail(w, u, mine, id, reactions) {
     var b = canReact ? reactRow(rs, '') : said('');
     b += (w.ex || []).map(function (x) {
       var n = 0;
-      return '<div class="pwx"><b>' + e(x.n) + '</b>' + x.s.map(function (s) {
-        var lab = s.t === 'warmup' ? 'Warm-up' : s.t === 'cardio' ? '' : 'Set ' + (++n);
+      return '<div class="pwx"><b>' + e(EX(x.n)) + '</b>' + x.s.map(function (s) {
+        var lab = s.t === 'warmup' ? T('pw.warmup') : s.t === 'cardio' ? '' : T('pw.setN', {n: ++n});
         return '<div class="pws"><span>' + e(lab + (SET_TAG[s.t] ? ' · ' + SET_TAG[s.t] : '')) + '</span><b class="num">' + e(setLine(s)) + '</b></div>';
       }).join('') + (canReact ? reactRow(rs, x.n) : said(x.n)) + '</div>';
     }).join('');
@@ -893,16 +902,16 @@ function nudgeFor(name) {
 function receivedFor(start) {
   var k = String(Math.round(+start || 0)), l = received.filter(function (r) { return r.k === k; });
   if (!l.length) return '';
-  return '<div class="prs" id="weReact"><b>Friends</b> ' + l.map(function (r) {
-    return e(r.name) + (r.kind === 'clap' ? ' 👏' : ': ' + REACT[r.kind].say) + (r.ex ? ' <small>(' + e(r.ex) + ')</small>' : '');
+  return '<div class="prs" id="weReact"><b>' + TH('rx.friends') + '</b> ' + l.map(function (r) {
+    return e(r.name) + (r.kind === 'clap' ? ' 👏' : ': ' + e(REACT[r.kind].say)) + (r.ex ? ' <small>(' + e(EX(r.ex)) + ')</small>' : '');
   }).join(' · ') + '</div>';
 }
 
 /* ---------- feed */
 function feedSheet() {
-  openSheet('<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px"><h2 style="margin:0;font-size:24px">Friends</h2>' +
-    '<div class="sbtns" style="flex:none"><button class="pri" id="sNew" style="min-width:0;padding:0 14px">+ Post</button><button id="sFr2" style="min-width:0;padding:0 14px">👥</button></div></div>' +
-    '<div id="sFeed"><p class="sub">Loading…</p></div><button class="finish" id="sMore" style="display:none">Load more</button>');
+  openSheet('<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px"><h2 style="margin:0;font-size:24px">' + TH('fr.title') + '</h2>' +
+    '<div class="sbtns" style="flex:none"><button class="pri" id="sNew" style="min-width:0;padding:0 14px">' + TH('feed.post') + '</button><button id="sFr2" style="min-width:0;padding:0 14px">👥</button></div></div>' +
+    '<div id="sFeed"><p class="sub">' + TH('soc.loading') + '</p></div><button class="finish" id="sMore" style="display:none">' + TH('feed.more') + '</button>');
   $('sNew').onclick = function () { shareSheet(null); };
   $('sFr2').onclick = function () { friendsSheet(); };
   var oldest = null;
@@ -910,7 +919,7 @@ function feedSheet() {
     return api('GET', '/api/feed' + (before ? '?before=' + before : '')).then(function (j) {
       if (!$('sFeed')) return;
       if (!before) $('sFeed').innerHTML = '';
-      if (!before && !j.posts.length) $('sFeed').innerHTML = '<p class="sub">Nothing yet. Add friends and share a workout — posts are only visible to you and your friends.</p>';
+      if (!before && !j.posts.length) $('sFeed').innerHTML = '<p class="sub">' + TH('feed.empty') + '</p>';
       $('sFeed').insertAdjacentHTML('beforeend', j.posts.map(postHtml).join(''));
       if (j.posts.length) oldest = j.posts[j.posts.length - 1].created;
       $('sMore').style.display = j.posts.length >= 20 ? '' : 'none';
@@ -934,8 +943,8 @@ function feedClick(ev) {
     if (!box.hidden) { box.hidden = true; return; }
     box.hidden = false; loadComments(card, id);
   } else if (a === 'del') {
-    if (!confirm('Delete this post (and its photo, likes and comments)?')) return;
-    api('DELETE', '/api/posts/' + id).then(function () { card.remove(); toastOk('Post deleted'); renderHome(); }).catch(function (err) { toast(err.message); });
+    if (!confirm(T('feed.deleteAsk'))) return;
+    api('DELETE', '/api/posts/' + id).then(function () { card.remove(); toastOk(T('feed.deleted')); renderHome(); }).catch(function (err) { toast(err.message); });
   } else if (a === 'cdel') {
     api('DELETE', '/api/comments/' + b.getAttribute('data-c')).then(function () { loadComments(card, id); }).catch(function (err) { toast(err.message); });
   } else if (a === 'csend') {
@@ -948,8 +957,8 @@ function loadComments(card, id) {
   api('GET', '/api/posts/' + id + '/comments').then(function (j) {
     box.innerHTML = j.comments.map(function (c) {
       return '<div class="scrow">' + avatar(c.author, 'sm') + '<div><b>' + e(c.author.name) + ' · ' + e(ago(c.created)) + '</b>' + e(c.text).replace(/\n/g, '<br>') + '</div>' +
-        (c.can_delete ? '<button data-a="cdel" data-c="' + e(c.id) + '" aria-label="Delete comment">✕</button>' : '') + '</div>';
-    }).join('') + '<div class="scin"><input class="txt" maxlength="300" placeholder="Add a comment…"><button data-a="csend">Send</button></div>';
+        (c.can_delete ? '<button data-a="cdel" data-c="' + e(c.id) + '" aria-label="' + TH('feed.delComment') + '">✕</button>' : '') + '</div>';
+    }).join('') + '<div class="scin"><input class="txt" maxlength="300" placeholder="' + TH('feed.commentPh') + '"><button data-a="csend">' + TH('feed.send') + '</button></div>';
     var n = card.querySelector('[data-a="com"] span'); if (n) n.textContent = j.comments.length;
   }).catch(function (err) { box.innerHTML = '<p class="sub">' + e(err.message) + '</p>'; });
 }
@@ -965,28 +974,28 @@ function latestWorkoutCard(summary) {
 function shareSheet(summary) {
   if (!token) { joinSheet(); return; }
   var blob = null, card = null;
-  openSheet('<h2 style="margin:0 0 12px;font-size:24px">Share with friends</h2>' +
-    '<label class="stog" id="sIncW" style="display:none"><input type="checkbox" id="sInc"' + (summary ? ' checked' : '') + '><span id="sIncT">Include my latest workout</span></label>' +
+  openSheet('<h2 style="margin:0 0 12px;font-size:24px">' + TH('sh.title') + '</h2>' +
+    '<label class="stog" id="sIncW" style="display:none"><input type="checkbox" id="sInc"' + (summary ? ' checked' : '') + '><span id="sIncT">' + TH('sh.incLatest') + '</span></label>' +
     '<div id="sPrevW"></div>' +
-    '<textarea class="txt" id="sCap" maxlength="500" placeholder="Say something… (optional)" style="min-height:84px"></textarea>' +
-    photoPicker('sPh', '📸 Add a photo') +
-    '<button class="log" id="sPost">Post</button><p class="sub" style="font-size:12.5px;margin:8px 0 0">Only you and your friends can see this.</p>');
+    '<textarea class="txt" id="sCap" maxlength="500" placeholder="' + TH('sh.sayPh') + '" style="min-height:84px"></textarea>' +
+    photoPicker('sPh', TH('sh.addPhoto')) +
+    '<button class="log" id="sPost">' + TH('sh.post') + '</button><p class="sub" style="font-size:12.5px;margin:8px 0 0">' + TH('sh.only') + '</p>');
   wirePicker('sPh', false, function (b) { blob = b; });
   latestWorkoutCard(summary).then(function (c) {
     card = c; if (!c || !$('sIncW')) return;
-    $('sIncW').style.display = ''; $('sIncT').textContent = 'Include ' + c.title + ' (' + c.date + ')';
+    $('sIncW').style.display = ''; $('sIncT').textContent = T('sh.include', {title: c.title, date: c.date});
     function show() { $('sPrevW').innerHTML = $('sInc').checked ? workoutCard(c) : ''; }
     $('sInc').onchange = show; show();
   });
   $('sPost').onclick = function () {
     var caption = $('sCap').value.trim(), w = card && $('sInc') && $('sInc').checked ? card : null;
-    if (!caption && !w && !blob) { toast('Add a photo, some words or your workout'); return; }
-    var btn = this; btn.disabled = true; btn.textContent = blob ? 'Uploading…' : 'Posting…';
+    if (!caption && !w && !blob) { toast(T('sh.needSomething')); return; }
+    var btn = this; btn.disabled = true; btn.textContent = T(blob ? 'sh.uploading' : 'sh.posting');
     api('POST', '/api/posts', {caption: caption || (w ? '' : '📸'), workout: w}).then(function (j) {
       return blob ? api('PUT', '/api/posts/' + j.post.id + '/photo', undefined, blob) : j;
     }).then(function () {
-      buzz([10, 40, 10]); closeSheet(); toastOk('Shared with your friends'); renderHome();
-    }).catch(function (err) { toast(err.message); btn.disabled = false; btn.textContent = 'Post'; });
+      buzz([10, 40, 10]); closeSheet(); toastOk(T('sh.shared')); renderHome();
+    }).catch(function (err) { toast(err.message); btn.disabled = false; btn.textContent = T('sh.post'); });
   };
 }
 
