@@ -509,7 +509,7 @@ textarea.txt{min-height:96px;resize:none}
     <div class="tl" id="tl"><button id="tlPlay">▶</button><input type="range" id="tlRange" min="0" max="1" value="1"><span id="tlLab" class="num" data-i18n="home.replay">Replay your training</span></div>
     <div id="focusCard"></div></div>
   <div class="insights" id="insights"></div>
-  <div class="labelrow"><button class="label fold" id="fRoutines" aria-expanded="false" aria-controls="routinesBox"><span data-i18n="home.allRoutines">All routines</span> <span class="fcount num" id="cRoutines"></span></button><button class="mini" id="newRoutine" data-i18n="home.newRoutine">+ New routine</button></div>
+  <div class="labelrow"><button class="label fold" id="fRoutines" aria-expanded="false" aria-controls="routinesBox"><span data-i18n="home.allRoutines">All routines</span> <span class="fcount num" id="cRoutines"></span></button><button class="mini" id="programsBtn" data-i18n="prg.btn">Programs</button><button class="mini" id="newRoutine" data-i18n="home.newRoutine">+ New routine</button></div>
   <div class="foldbox" id="routinesBox"><div id="routines"><div class="skel"></div><div class="skel"></div></div></div>
   <div class="labelrow"><button class="label fold" id="fWorkouts" aria-expanded="false" aria-controls="workoutsBox"><span data-i18n="home.recentWorkouts">Recent workouts</span> <span class="fcount num" id="cWorkouts"></span></button><button class="mini" id="allWorkouts" data-i18n="common.seeAll">See all</button></div>
   <div class="foldbox" id="workoutsBox"><div id="workouts"></div></div>
@@ -536,7 +536,7 @@ textarea.txt{min-height:96px;resize:none}
     <div class="why" id="exWhy"></div>
     <div class="chips" id="exChips"></div>
     <div id="exNote"></div>
-    <div class="tools"><button id="tHist" data-i18n="work.history">📈 History</button><button id="tSwap" data-i18n="work.swap">⇄ Swap</button><button id="tNote" data-i18n="work.note">✎ Note</button></div>
+    <div class="tools"><button id="tHist" data-i18n="work.history">📈 History</button><button id="tSwap" data-i18n="work.swap">⇄ Swap</button><button id="tNote" data-i18n="work.note">✎ Note</button><button id="tHow" data-i18n="howto.btn" data-i18n-attr="aria-label:howto.aria">▶ How to</button></div>
     <div class="sets" id="exSets"></div>
     <div class="steppers">
       <div class="stp"><div class="cap" data-unit>kg</div><div class="row"><button id="wMinus">−</button><span class="val num" id="wVal">0</span><button id="wPlus">+</button></div></div>
@@ -644,6 +644,7 @@ textarea.txt{min-height:96px;resize:none}
 <script src="pwa.js"></script>
 <script src="social.js"></script>
 <script src="shareRoutine.js"></script>
+<script src="programs.js"></script>
 <script src="challenges.js"></script>
 <script src="charts.js"></script>
 <script src="bodymeas.js"></script>
@@ -660,6 +661,7 @@ textarea.txt{min-height:96px;resize:none}
 <script src="cardio.js"></script>
 <script src="watchlink.js"></script>
 <script src="restalarm.js"></script>
+<script src="push.js"></script>
 <script src="nextplan.js"></script>
 <script src="evaluate.js"></script>
 <script src="goals.js"></script>
@@ -684,6 +686,23 @@ function $(id) { return document.getElementById(id); }
 function tr(k, v) { return I18n.t(k, v); }
 function trh(k, v) { return I18n.h(k, v); }
 // coach lines stay English at the source (engine + server parity, stored with the workout); translated on screen
+/* External links (the how-to videos on YouTube): the Android app opens them with an Intent in the phone's browser
+ * (GymBridge.openExternal, ACTION_VIEW); a browser opens a new tab. Only http(s). */
+function openExternal(url) {
+  url = String(url || '');
+  if (!/^https?:\/\//i.test(url)) return;
+  if (window.GymBridge && typeof window.GymBridge.openExternal === 'function') { try { window.GymBridge.openExternal(url); return; } catch (e) {} }
+  var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+function howToUrlFor(name) { return GymCore.howToUrl(name, (window.I18n ? I18n.lang() : 'en'), exn(name)); }
+function howToRow(name, cls) {
+  return '<button type="button" class="' + (cls || 'pgopen') + ' hhow" data-how="' + esc(howToUrlFor(name)) + '" aria-label="' + esc(tr('howto.aria')) + '"><span>' + trh('howto.btn') + '</span></button>';
+}
+function wireHow(root) {
+  var b = root && root.querySelector && root.querySelector('.hhow');
+  if (b) b.onclick = function () { buzz(); openExternal(b.getAttribute('data-how')); };
+}
 function coachTx(s) {
   return I18n.tx(s, 'coach.', function (v, arg) {          // "Coming back on lower back": the muscle too
     var id = typeof v === 'string' && arg === 'm' ? v.replace(/ /g, '_') : '';
@@ -2169,12 +2188,19 @@ function restNextText() {
   var t = nextTarget(ex);
   return ex.name + ' · ' + (t.w ? wT(t.w) + ' × ' : '') + t.r;
 }
+function pushNextText() {   // the browser push body: localized exercise name ("Panca piana · 80 kg × 5")
+  var ex = curEx();
+  if (!ex) return '';
+  var t = nextTarget(ex);
+  return (exn(ex.name) || ex.name) + ' · ' + (t.w ? wT(t.w) + ' × ' : '') + t.r;
+}
 function syncRestAlarm() {
   if (!window.RestAlarm) return;
   RestAlarm.sync(live, {
     now: now(), foreground: !document.hidden, mode: restAlertMode,
     watchSeenAt: window.GymWatch && GymWatch.lastSeen ? GymWatch.lastSeen() : 0,
-    next: restNextText()
+    next: restNextText(),
+    push: window.Push ? Push.backend() : null, pushNext: pushNextText()
   });
 }
 document.addEventListener('visibilitychange', function () {
@@ -2577,7 +2603,7 @@ function historySheet(name) {
   };
   Store.history(name).then(function (h) {
     var S = h.sessions || [];
-    if (!S.length) { $('sheetBody').innerHTML = '<h2 style="margin:0;font-size:22px">' + esc(exn(name)) + '</h2><p class="sub">' + trh('hist.empty') + '</p>'; return; }
+    if (!S.length) { $('sheetBody').innerHTML = '<h2 style="margin:0;font-size:22px">' + esc(exn(name)) + '</h2><p class="sub">' + trh('hist.empty') + '</p>' + howToRow(name, 'pgopen'); wireHow($('sheetBody')); return; }
     var best = S.reduce(function (a, b) { return b.e1rm > a.e1rm ? b : a; }, S[0]);
     var heaviest = S.reduce(function (a, b) { return b.w > a.w ? b : a; }, S[0]);
     var html = '<h2 style="margin:0 0 2px;font-size:22px">' + esc(exn(name)) + '</h2>' +
@@ -2593,7 +2619,10 @@ function historySheet(name) {
           (x.note ? '<div class="hnote">' + esc(x.note) + '</div>' : '');
       }).join('');
     $('sheetBody').innerHTML = html;
-    $('sheetBody').insertBefore(chartsLink(), $('sheetBody').children[2] || null);
+    var cl_ = chartsLink(), hw_ = document.createElement('div'); hw_.innerHTML = howToRow(name, 'pgopen');
+    $('sheetBody').insertBefore(hw_.firstChild, $('sheetBody').children[2] || null);
+    $('sheetBody').insertBefore(cl_, $('sheetBody').children[2] || null);
+    wireHow($('sheetBody'));
     drawMap($('hMap'), exFills([{muscles: h.muscles}]));
     var ln = $('sheetBody').querySelector('.ln');
     if (ln) { var L = ln.getTotalLength(); ln.style.strokeDasharray = L; ln.style.strokeDashoffset = L; ln.getBoundingClientRect(); ln.style.transition = 'stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1)'; ln.style.strokeDashoffset = 0; }
@@ -2745,6 +2774,7 @@ function swapSheet(idx, name) {
 $('tHist').onclick = function () { buzz(); historySheet(curEx().name); };
 $('tSwap').onclick = function () { buzz(); swapSheet(live.current, curEx().name); };
 $('tNote').onclick = function () { buzz(); noteSheet(live.current); };
+$('tHow').onclick = function () { buzz(); openExternal(howToUrlFor(curEx().name)); };
 /* A toast with one action (Undo). It stays a little longer than a plain one; the button is a real 44 px target. */
 function toastAction(msg, label, fn) {
   var t = $('toast');
@@ -3256,6 +3286,9 @@ function settingsSheet() {
     (IS_PUBLIC ? cycleRow() : '') +
     (window.RestAlarm && RestAlarm.available() ? choiceRow('restAlert', trh('settings.restAlert'),
       [{id: 'on', name: trh('common.on')}, {id: 'watch', name: trh('settings.restAlert.watch')}], restAlertMode) : '') +
+    (window.Push && Push.supported() ? choiceRow('pushrest', trh('push.setting'),
+      [{id: 'on', name: trh('common.on')}, {id: 'off', name: trh('push.offLabel')}], Push.isOn() ? 'on' : 'off') +
+      '<p class="sub" style="margin:0 2px 8px;font-size:12.5px">' + trh('push.settingSub') + '</p>' : '') +
     '<button class="finish" id="setEstimates">' + trh('settings.estimates') + '</button>' +
     '<button class="log" id="setBackup" style="margin-top:4px">↓ ' + trh('settings.backupJson') + '</button>' +
     '<button class="finish" id="setCsv">↓ ' + trh('settings.csv') + '</button>' +
@@ -3329,6 +3362,12 @@ function settingsSheet() {
       Store.set('restAlert', restAlertMode).then(syncRestAlarm, function () {});
     });
   }
+  if (window.Push && Push.supported()) {            // browser (PWA): opt-in push from the Friends server
+    wireChoiceRow('pushrest', {value: Push.isOn() ? 'on' : 'off'}, function (id) {
+      if (id === 'on') Push.enable().then(function (ok) { markChoice('pushrest', ok ? 'on' : 'off'); syncRestAlarm(); });
+      else Push.disable().then(function () { markChoice('pushrest', 'off'); syncRestAlarm(); });
+    });
+  }
   $('setEstimates').onclick = function () { buzz(); estimatesSheet(); };
   $('setHelp').onclick = function () { buzz(); helpSheet(); };
   $('setBackup').onclick = function () { Backup.exportJson(); };
@@ -3392,8 +3431,9 @@ GymStore.create({}).then(function (s) {
   loadRestAlert();                                // phase F: the rest-alert setting (Android app only, 'on' by default)
   if (window.Wrap) Wrap.refreshTile();            // the Wrap-up tile needs a Store with wrap() (public builds)
   if (window.Nav) Nav.init();                      // bottom tabs / tablet rail + feature search
+  if (window.Programs) Programs.wire();            // multi-week programs: Home routines row entry
   if (window.Social) {
-    Social.init();
+    Promise.resolve(Social.init()).then(function () { if (window.Push) Push.init(); syncRestAlarm(); });
     $('doneShare').style.display = Social.enabled() ? '' : 'none';
     $('doneShare').onclick = function () { buzz(); Social.share((live && live.summary) || {}); };
   }

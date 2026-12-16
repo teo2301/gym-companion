@@ -1,1 +1,2261 @@
-{"version":1,"exercises":[{"name":"Bench Press (Barbell)","equipment":"barbell","primary":["chest"],"secondary":["front_delts","triceps"]},{"name":"Incline Bench Press (Barbell)","equipment":"barbell","primary":["chest","front_delts"],"secondary":["triceps"]},{"name":"Decline Bench Press (Barbell)","equipment":"barbell","primary":["chest"],"secondary":["triceps","front_delts"]},{"name":"Bench Press (Dumbbell)","equipment":"dumbbell","primary":["chest"],"secondary":["front_delts","triceps"]},{"name":"Incline Bench Press (Dumbbell)","equipment":"dumbbell","primary":["chest","front_delts"],"secondary":["triceps"]},{"name":"Decline Bench Press (Dumbbell)","equipment":"dumbbell","primary":["chest"],"secondary":["triceps","front_delts"]},{"name":"Bench Press (Smith Machine)","equipment":"smith machine","primary":["chest"],"secondary":["front_delts","triceps"]},{"name":"Incline Bench Press (Smith Machine)","equipment":"smith machine","primary":["chest","front_delts"],"secondary":["triceps"]},{"name":"Decline Bench Press (Smith Machine)","equipment":"smith machine","primary":["chest"],"secondary":["triceps","front_delts"]},{"name":"Bench Press - Close Grip (Barbell)","equipment":"barbell","primary":["triceps","chest"],"secondary":["front_delts"]},{"name":"Chest Press (Machine)","equipment":"machine","primary":["chest"],"secondary":["front_delts","triceps"]},{"name":"Incline Chest Press (Machine)","equipment":"machine","primary":["chest","front_delts"],"secondary":["triceps"]},{"name":"Chest Fly (Dumbbell)","equipment":"dumbbell","primary":["chest"],"secondary":["front_delts"]},{"name":"Incline Chest Fly (Dumbbell)","equipment":"dumbbell","primary":["chest"],"secondary":["front_delts"]},{"name":"Butterfly (Pec Deck)","equipment":"machine","primary":["chest"],"secondary":["front_delts"]},{"name":"Cable Fly Crossovers","equipment":"cable","primary":["chest"],"secondary":["front_delts"]},{"name":"Low to High Cable Fly","equipment":"cable","primary":["chest","front_delts"],"secondary":[]},{"name":"High to Low Cable Fly","equipment":"cable","primary":["chest"],"secondary":[]},{"name":"Push Up","equipment":"bodyweight","primary":["chest"],"secondary":["triceps","front_delts","abs"]},{"name":"Diamond Push Up","equipment":"bodyweight","primary":["triceps","chest"],"secondary":["front_delts"]},{"name":"Incline Push Up","equipment":"bodyweight","primary":["chest"],"secondary":["triceps","front_delts"]},{"name":"Decline Push Up","equipment":"bodyweight","primary":["chest","front_delts"],"secondary":["triceps"]},{"name":"Chest Dip","equipment":"bodyweight","primary":["chest","triceps"],"secondary":["front_delts"]},{"name":"Chest Dip (Weighted)","equipment":"bodyweight","primary":["chest","triceps"],"secondary":["front_delts"]},{"name":"Floor Press (Barbell)","equipment":"barbell","primary":["chest","triceps"],"secondary":["front_delts"]},{"name":"Pullover (Dumbbell)","equipment":"dumbbell","primary":["chest","lats"],"secondary":["triceps"]},{"name":"Overhead Press (Barbell)","equipment":"barbell","primary":["front_delts"],"secondary":["side_delts","triceps","upper_back"]},{"name":"Overhead Press (Dumbbell)","equipment":"dumbbell","primary":["front_delts"],"secondary":["side_delts","triceps"]},{"name":"Shoulder Press (Dumbbell)","equipment":"dumbbell","primary":["front_delts"],"secondary":["side_delts","triceps"]},{"name":"Shoulder Press (Machine)","equipment":"machine","primary":["front_delts"],"secondary":["side_delts","triceps"]},{"name":"Seated Overhead Press (Barbell)","equipment":"barbell","primary":["front_delts"],"secondary":["side_delts","triceps"]},{"name":"Overhead Press (Smith Machine)","equipment":"smith machine","primary":["front_delts"],"secondary":["side_delts","triceps"]},{"name":"Arnold Press (Dumbbell)","equipment":"dumbbell","primary":["front_delts","side_delts"],"secondary":["triceps"]},{"name":"Push Press","equipment":"barbell","primary":["front_delts"],"secondary":["side_delts","triceps","quads"]},{"name":"Landmine Press","equipment":"barbell","primary":["front_delts","chest"],"secondary":["triceps"]},{"name":"Lateral Raise (Dumbbell)","equipment":"dumbbell","primary":["side_delts"],"secondary":[]},{"name":"Lateral Raise (Cable)","equipment":"cable","primary":["side_delts"],"secondary":[]},{"name":"Lateral Raise (Machine)","equipment":"machine","primary":["side_delts"],"secondary":[]},{"name":"Front Raise (Dumbbell)","equipment":"dumbbell","primary":["front_delts"],"secondary":["side_delts"]},{"name":"Front Raise (Cable)","equipment":"cable","primary":["front_delts"],"secondary":["side_delts"]},{"name":"Front Raise (Plate)","equipment":"plate","primary":["front_delts"],"secondary":["side_delts"]},{"name":"Rear Delt Reverse Fly (Dumbbell)","equipment":"dumbbell","primary":["rear_delts"],"secondary":["upper_back"]},{"name":"Rear Delt Reverse Fly (Machine)","equipment":"machine","primary":["rear_delts"],"secondary":["upper_back"]},{"name":"Rear Delt Reverse Fly (Cable)","equipment":"cable","primary":["rear_delts"],"secondary":["upper_back"]},{"name":"Face Pull","equipment":"cable","primary":["rear_delts"],"secondary":["upper_back","traps"]},{"name":"Upright Row (Barbell)","equipment":"barbell","primary":["side_delts","traps"],"secondary":["biceps"]},{"name":"Upright Row (Cable)","equipment":"cable","primary":["side_delts","traps"],"secondary":["biceps"]},{"name":"Shrug (Barbell)","equipment":"barbell","primary":["traps"],"secondary":["forearms"]},{"name":"Shrug (Dumbbell)","equipment":"dumbbell","primary":["traps"],"secondary":["forearms"]},{"name":"Shrug (Machine)","equipment":"machine","primary":["traps"],"secondary":[]},{"name":"Handstand Push Up","equipment":"bodyweight","primary":["front_delts"],"secondary":["triceps","side_delts"]},{"name":"Pike Push Up","equipment":"bodyweight","primary":["front_delts"],"secondary":["triceps"]},{"name":"Pull Up","equipment":"bodyweight","primary":["lats"],"secondary":["biceps","upper_back"]},{"name":"Pull Up (Weighted)","equipment":"bodyweight","primary":["lats"],"secondary":["biceps","upper_back"]},{"name":"Pull Up (Assisted)","equipment":"machine","primary":["lats"],"secondary":["biceps","upper_back"]},{"name":"Chin Up","equipment":"bodyweight","primary":["lats","biceps"],"secondary":["upper_back"]},{"name":"Chin Up (Weighted)","equipment":"bodyweight","primary":["lats","biceps"],"secondary":["upper_back"]},{"name":"Lat Pulldown (Cable)","equipment":"cable","primary":["lats"],"secondary":["biceps","upper_back"]},{"name":"Lat Pulldown - Close Grip (Cable)","equipment":"cable","primary":["lats"],"secondary":["biceps","upper_back"]},{"name":"Lat Pulldown - Wide Grip (Cable)","equipment":"cable","primary":["lats"],"secondary":["upper_back","biceps"]},{"name":"Lat Pulldown (Machine)","equipment":"machine","primary":["lats"],"secondary":["biceps","upper_back"]},{"name":"Straight Arm Pulldown (Cable)","equipment":"cable","primary":["lats"],"secondary":["triceps"]},{"name":"Bent Over Row (Barbell)","equipment":"barbell","primary":["upper_back","lats"],"secondary":["biceps","rear_delts","lower_back"]},{"name":"Bent Over Row (Dumbbell)","equipment":"dumbbell","primary":["upper_back","lats"],"secondary":["biceps","rear_delts"]},{"name":"Dumbbell Row","equipment":"dumbbell","primary":["lats","upper_back"],"secondary":["biceps","rear_delts"]},{"name":"Pendlay Row (Barbell)","equipment":"barbell","primary":["upper_back","lats"],"secondary":["biceps","lower_back"]},{"name":"T Bar Row","equipment":"barbell","primary":["upper_back","lats"],"secondary":["biceps","rear_delts"]},{"name":"Chest Supported Row (Dumbbell)","equipment":"dumbbell","primary":["upper_back"],"secondary":["lats","rear_delts","biceps"]},{"name":"Seated Cable Row - Bar Grip","equipment":"cable","primary":["upper_back","lats"],"secondary":["biceps","rear_delts"]},{"name":"Seated Cable Row - V Grip (Cable)","equipment":"cable","primary":["upper_back","lats"],"secondary":["biceps"]},{"name":"Seated Row (Machine)","equipment":"machine","primary":["upper_back","lats"],"secondary":["biceps","rear_delts"]},{"name":"Iso-Lateral Row (Machine)","equipment":"machine","primary":["upper_back","lats"],"secondary":["biceps","rear_delts"]},{"name":"Inverted Row","equipment":"bodyweight","primary":["upper_back"],"secondary":["lats","biceps","rear_delts"]},{"name":"Meadows Row","equipment":"barbell","primary":["lats","upper_back"],"secondary":["biceps"]},{"name":"Deadlift (Barbell)","equipment":"barbell","primary":["glutes","hamstrings","lower_back"],"secondary":["quads","traps","forearms"]},{"name":"Deadlift (Dumbbell)","equipment":"dumbbell","primary":["glutes","hamstrings","lower_back"],"secondary":["quads","forearms"]},{"name":"Deadlift (Trap Bar)","equipment":"trap bar","primary":["quads","glutes"],"secondary":["hamstrings","lower_back","traps"]},{"name":"Sumo Deadlift","equipment":"barbell","primary":["glutes","adductors","quads"],"secondary":["hamstrings","lower_back"]},{"name":"Rack Pull","equipment":"barbell","primary":["lower_back","traps","glutes"],"secondary":["hamstrings","forearms"]},{"name":"Back Extension","equipment":"bodyweight","primary":["lower_back"],"secondary":["glutes","hamstrings"]},{"name":"Back Extension (Weighted)","equipment":"plate","primary":["lower_back"],"secondary":["glutes","hamstrings"]},{"name":"Good Morning (Barbell)","equipment":"barbell","primary":["hamstrings","lower_back"],"secondary":["glutes"]},{"name":"Superman","equipment":"bodyweight","primary":["lower_back"],"secondary":["glutes"]},{"name":"Bicep Curl (Barbell)","equipment":"barbell","primary":["biceps"],"secondary":["forearms"]},{"name":"Bicep Curl (Dumbbell)","equipment":"dumbbell","primary":["biceps"],"secondary":["forearms"]},{"name":"Bicep Curl (Cable)","equipment":"cable","primary":["biceps"],"secondary":["forearms"]},{"name":"Bicep Curl (EZ Bar)","equipment":"ez bar","primary":["biceps"],"secondary":["forearms"]},{"name":"Bicep Curl (Machine)","equipment":"machine","primary":["biceps"],"secondary":["forearms"]},{"name":"Hammer Curl (Dumbbell)","equipment":"dumbbell","primary":["biceps","forearms"],"secondary":[]},{"name":"Hammer Curl (Cable)","equipment":"cable","primary":["biceps","forearms"],"secondary":[]},{"name":"Preacher Curl (Dumbbell)","equipment":"dumbbell","primary":["biceps"],"secondary":[]},{"name":"Preacher Curl (Barbell)","equipment":"barbell","primary":["biceps"],"secondary":[]},{"name":"Preacher Curl (Machine)","equipment":"machine","primary":["biceps"],"secondary":[]},{"name":"Incline Curl (Dumbbell)","equipment":"dumbbell","primary":["biceps"],"secondary":[]},{"name":"Concentration Curl","equipment":"dumbbell","primary":["biceps"],"secondary":[]},{"name":"Spider Curl (Dumbbell)","equipment":"dumbbell","primary":["biceps"],"secondary":[]},{"name":"Reverse Curl (Barbell)","equipment":"barbell","primary":["forearms","biceps"],"secondary":[]},{"name":"Behind the Back Curl (Cable)","equipment":"cable","primary":["biceps"],"secondary":[]},{"name":"Bayesian Curl (Cable)","equipment":"cable","primary":["biceps"],"secondary":[]},{"name":"Triceps Pushdown","equipment":"cable","primary":["triceps"],"secondary":[]},{"name":"Triceps Rope Pushdown","equipment":"cable","primary":["triceps"],"secondary":[]},{"name":"Overhead Triceps Extension (Cable)","equipment":"cable","primary":["triceps"],"secondary":[]},{"name":"Overhead Triceps Extension (Dumbbell)","equipment":"dumbbell","primary":["triceps"],"secondary":[]},{"name":"Skullcrusher (Barbell)","equipment":"barbell","primary":["triceps"],"secondary":[]},{"name":"Skullcrusher (Dumbbell)","equipment":"dumbbell","primary":["triceps"],"secondary":[]},{"name":"Skullcrusher (EZ Bar)","equipment":"ez bar","primary":["triceps"],"secondary":[]},{"name":"Triceps Dip","equipment":"bodyweight","primary":["triceps"],"secondary":["chest","front_delts"]},{"name":"Bench Dip","equipment":"bodyweight","primary":["triceps"],"secondary":["front_delts"]},{"name":"Triceps Kickback (Dumbbell)","equipment":"dumbbell","primary":["triceps"],"secondary":[]},{"name":"Triceps Kickback (Cable)","equipment":"cable","primary":["triceps"],"secondary":[]},{"name":"Triceps Extension (Machine)","equipment":"machine","primary":["triceps"],"secondary":[]},{"name":"Smith Machine Close Grip Bench","equipment":"smith machine","primary":["triceps","chest"],"secondary":["front_delts"]},{"name":"Wrist Curl (Dumbbell)","equipment":"dumbbell","primary":["forearms"],"secondary":[]},{"name":"Wrist Curl (Barbell)","equipment":"barbell","primary":["forearms"],"secondary":[]},{"name":"Reverse Wrist Curl (Dumbbell)","equipment":"dumbbell","primary":["forearms"],"secondary":[]},{"name":"Farmer's Walk","equipment":"dumbbell","primary":["forearms","traps"],"secondary":["abs","glutes"]},{"name":"Dead Hang","equipment":"bodyweight","primary":["forearms"],"secondary":["lats"]},{"name":"Squat (Barbell)","equipment":"barbell","primary":["quads","glutes"],"secondary":["adductors","lower_back","hamstrings"]},{"name":"Front Squat (Barbell)","equipment":"barbell","primary":["quads"],"secondary":["glutes","abs","upper_back"]},{"name":"Squat (Smith Machine)","equipment":"smith machine","primary":["quads","glutes"],"secondary":["adductors"]},{"name":"Goblet Squat","equipment":"dumbbell","primary":["quads","glutes"],"secondary":["adductors","abs"]},{"name":"Hack Squat (Machine)","equipment":"machine","primary":["quads"],"secondary":["glutes","adductors"]},{"name":"Pendulum Squat (Machine)","equipment":"machine","primary":["quads"],"secondary":["glutes"]},{"name":"Squat (Bodyweight)","equipment":"bodyweight","primary":["quads","glutes"],"secondary":[]},{"name":"Box Squat (Barbell)","equipment":"barbell","primary":["quads","glutes"],"secondary":["hamstrings","adductors"]},{"name":"Leg Press (Machine)","equipment":"machine","primary":["quads","glutes"],"secondary":["adductors","hamstrings"]},{"name":"Leg Press Horizontal (Machine)","equipment":"machine","primary":["quads","glutes"],"secondary":["adductors","hamstrings"]},{"name":"Single Leg Press (Machine)","equipment":"machine","primary":["quads","glutes"],"secondary":["adductors"]},{"name":"Leg Extension (Machine)","equipment":"machine","primary":["quads"],"secondary":[]},{"name":"Sissy Squat","equipment":"bodyweight","primary":["quads"],"secondary":[]},{"name":"Lunge (Dumbbell)","equipment":"dumbbell","primary":["quads","glutes"],"secondary":["hamstrings","adductors"]},{"name":"Lunge (Barbell)","equipment":"barbell","primary":["quads","glutes"],"secondary":["hamstrings","adductors"]},{"name":"Walking Lunge (Dumbbell)","equipment":"dumbbell","primary":["quads","glutes"],"secondary":["hamstrings","adductors"]},{"name":"Reverse Lunge (Dumbbell)","equipment":"dumbbell","primary":["glutes","quads"],"secondary":["hamstrings"]},{"name":"Bulgarian Split Squat (Dumbbell)","equipment":"dumbbell","primary":["quads","glutes"],"secondary":["hamstrings","adductors"]},{"name":"Bulgarian Split Squat (Barbell)","equipment":"barbell","primary":["quads","glutes"],"secondary":["hamstrings","adductors"]},{"name":"Split Squat (Dumbbell)","equipment":"dumbbell","primary":["quads","glutes"],"secondary":["hamstrings","adductors"]},{"name":"Split Squat (Barbell)","equipment":"barbell","primary":["quads","glutes"],"secondary":["hamstrings","adductors"]},{"name":"Split Squat (Bodyweight)","equipment":"bodyweight","primary":["quads","glutes"],"secondary":["hamstrings","adductors"]},{"name":"Step Up (Dumbbell)","equipment":"dumbbell","primary":["quads","glutes"],"secondary":["hamstrings"]},{"name":"Pistol Squat","equipment":"bodyweight","primary":["quads","glutes"],"secondary":["abs"]},{"name":"Romanian Deadlift (Barbell)","equipment":"barbell","primary":["hamstrings","glutes"],"secondary":["lower_back"]},{"name":"Romanian Deadlift (Dumbbell)","equipment":"dumbbell","primary":["hamstrings","glutes"],"secondary":["lower_back"]},{"name":"Stiff Leg Deadlift (Barbell)","equipment":"barbell","primary":["hamstrings"],"secondary":["glutes","lower_back"]},{"name":"Single Leg Romanian Deadlift (Dumbbell)","equipment":"dumbbell","primary":["hamstrings","glutes"],"secondary":["lower_back","abs"]},{"name":"Lying Leg Curl (Machine)","equipment":"machine","primary":["hamstrings"],"secondary":["calves"]},{"name":"Seated Leg Curl (Machine)","equipment":"machine","primary":["hamstrings"],"secondary":[]},{"name":"Standing Leg Curl (Machine)","equipment":"machine","primary":["hamstrings"],"secondary":[]},{"name":"Nordic Hamstring Curl","equipment":"bodyweight","primary":["hamstrings"],"secondary":[]},{"name":"Glute Ham Raise","equipment":"bodyweight","primary":["hamstrings","glutes"],"secondary":[]},{"name":"Hip Thrust (Barbell)","equipment":"barbell","primary":["glutes"],"secondary":["hamstrings","quads"]},{"name":"Hip Thrust (Machine)","equipment":"machine","primary":["glutes"],"secondary":["hamstrings"]},{"name":"Glute Bridge","equipment":"bodyweight","primary":["glutes"],"secondary":["hamstrings"]},{"name":"Glute Kickback (Cable)","equipment":"cable","primary":["glutes"],"secondary":["hamstrings"]},{"name":"Glute Kickback (Machine)","equipment":"machine","primary":["glutes"],"secondary":["hamstrings"]},{"name":"Cable Pull Through","equipment":"cable","primary":["glutes","hamstrings"],"secondary":["lower_back"]},{"name":"Hip Abduction (Machine)","equipment":"machine","primary":["glutes"],"secondary":[]},{"name":"Hip Adduction (Machine)","equipment":"machine","primary":["adductors"],"secondary":[]},{"name":"Kettlebell Swing","equipment":"kettlebell","primary":["glutes","hamstrings"],"secondary":["lower_back","front_delts"]},{"name":"Standing Calf Raise (Machine)","equipment":"machine","primary":["calves"],"secondary":[]},{"name":"Standing Calf Raise (Barbell)","equipment":"barbell","primary":["calves"],"secondary":[]},{"name":"Standing Calf Raise (Dumbbell)","equipment":"dumbbell","primary":["calves"],"secondary":[]},{"name":"Seated Calf Raise","equipment":"machine","primary":["calves"],"secondary":[]},{"name":"Calf Press (Machine)","equipment":"machine","primary":["calves"],"secondary":[]},{"name":"Calf Raise (Bodyweight)","equipment":"bodyweight","primary":["calves"],"secondary":[]},{"name":"Crunch","equipment":"bodyweight","primary":["abs"],"secondary":[]},{"name":"Crunch (Machine)","equipment":"machine","primary":["abs"],"secondary":[]},{"name":"Cable Crunch","equipment":"cable","primary":["abs"],"secondary":["obliques"]},{"name":"Decline Crunch","equipment":"bodyweight","primary":["abs"],"secondary":[]},{"name":"Sit Up","equipment":"bodyweight","primary":["abs"],"secondary":["obliques"]},{"name":"Plank","equipment":"bodyweight","primary":["abs"],"secondary":["obliques","lower_back"],"timed":true},{"name":"Side Plank","equipment":"bodyweight","primary":["obliques"],"secondary":["abs"],"timed":true},{"name":"Hanging Leg Raise","equipment":"bodyweight","primary":["abs"],"secondary":["obliques","forearms"]},{"name":"Hanging Knee Raise","equipment":"bodyweight","primary":["abs"],"secondary":["obliques"]},{"name":"Lying Leg Raise","equipment":"bodyweight","primary":["abs"],"secondary":[]},{"name":"Captain's Chair Leg Raise","equipment":"bodyweight","primary":["abs"],"secondary":["obliques"]},{"name":"Ab Wheel Rollout","equipment":"bodyweight","primary":["abs"],"secondary":["lats","obliques"]},{"name":"Russian Twist","equipment":"bodyweight","primary":["obliques"],"secondary":["abs"]},{"name":"Cable Woodchopper","equipment":"cable","primary":["obliques"],"secondary":["abs"]},{"name":"Pallof Press","equipment":"cable","primary":["obliques"],"secondary":["abs"]},{"name":"Dead Bug","equipment":"bodyweight","primary":["abs"],"secondary":[]},{"name":"Bicycle Crunch","equipment":"bodyweight","primary":["obliques","abs"],"secondary":[]},{"name":"Mountain Climber","equipment":"bodyweight","primary":["abs"],"secondary":["front_delts","quads"]},{"name":"Hollow Hold","equipment":"bodyweight","primary":["abs"],"secondary":[]},{"name":"Side Bend (Dumbbell)","equipment":"dumbbell","primary":["obliques"],"secondary":[]},{"name":"Power Clean","equipment":"barbell","primary":["traps","glutes","hamstrings"],"secondary":["quads","lower_back","front_delts"]},{"name":"Clean and Jerk","equipment":"barbell","primary":["quads","glutes","front_delts"],"secondary":["traps","triceps"]},{"name":"Snatch","equipment":"barbell","primary":["glutes","quads","traps"],"secondary":["front_delts","lower_back"]},{"name":"Thruster (Barbell)","equipment":"barbell","primary":["quads","front_delts"],"secondary":["glutes","triceps"]},{"name":"Burpee","equipment":"bodyweight","primary":["quads","chest"],"secondary":["front_delts","triceps","abs"]},{"name":"Kettlebell Goblet Squat","equipment":"kettlebell","primary":["quads","glutes"],"secondary":["adductors"]},{"name":"Turkish Get Up","equipment":"kettlebell","primary":["front_delts","abs"],"secondary":["glutes","obliques"]},{"name":"Sled Push","equipment":"other","primary":["quads","glutes"],"secondary":["calves"]},{"name":"Treadmill","equipment":"cardio machine","primary":["quads","calves"],"secondary":["hamstrings","glutes"],"cardio":true},{"name":"Incline Walk (Treadmill)","equipment":"cardio machine","primary":["quads","glutes","calves"],"secondary":["hamstrings"],"cardio":true},{"name":"Cycling","equipment":"cardio machine","primary":["quads"],"secondary":["hamstrings","glutes","calves"],"cardio":true},{"name":"Rowing Machine","equipment":"cardio machine","primary":["upper_back","quads"],"secondary":["lats","hamstrings","biceps","abs"],"cardio":true},{"name":"Elliptical","equipment":"cardio machine","primary":["quads","glutes"],"secondary":["hamstrings","calves"],"cardio":true}]}
+{
+ "version": 1,
+ "exercises": [
+  {
+   "name": "Bench Press (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts",
+    "triceps"
+   ],
+   "yt": "barbell bench press technique"
+  },
+  {
+   "name": "Incline Bench Press (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "chest",
+    "front_delts"
+   ],
+   "secondary": [
+    "triceps"
+   ],
+   "yt": "barbell incline bench press technique"
+  },
+  {
+   "name": "Decline Bench Press (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "triceps",
+    "front_delts"
+   ],
+   "yt": "barbell decline bench press technique"
+  },
+  {
+   "name": "Bench Press (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts",
+    "triceps"
+   ],
+   "yt": "dumbbell bench press technique"
+  },
+  {
+   "name": "Incline Bench Press (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "chest",
+    "front_delts"
+   ],
+   "secondary": [
+    "triceps"
+   ],
+   "yt": "dumbbell incline bench press technique"
+  },
+  {
+   "name": "Decline Bench Press (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "triceps",
+    "front_delts"
+   ],
+   "yt": "dumbbell decline bench press technique"
+  },
+  {
+   "name": "Bench Press (Smith Machine)",
+   "equipment": "smith machine",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts",
+    "triceps"
+   ],
+   "yt": "smith machine bench press technique"
+  },
+  {
+   "name": "Incline Bench Press (Smith Machine)",
+   "equipment": "smith machine",
+   "primary": [
+    "chest",
+    "front_delts"
+   ],
+   "secondary": [
+    "triceps"
+   ],
+   "yt": "smith machine incline bench press technique"
+  },
+  {
+   "name": "Decline Bench Press (Smith Machine)",
+   "equipment": "smith machine",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "triceps",
+    "front_delts"
+   ],
+   "yt": "smith machine decline bench press technique"
+  },
+  {
+   "name": "Bench Press - Close Grip (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "triceps",
+    "chest"
+   ],
+   "secondary": [
+    "front_delts"
+   ],
+   "yt": "barbell bench press close grip technique"
+  },
+  {
+   "name": "Chest Press (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts",
+    "triceps"
+   ],
+   "yt": "machine chest press technique"
+  },
+  {
+   "name": "Incline Chest Press (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "chest",
+    "front_delts"
+   ],
+   "secondary": [
+    "triceps"
+   ],
+   "yt": "machine incline chest press technique"
+  },
+  {
+   "name": "Chest Fly (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts"
+   ],
+   "yt": "dumbbell chest fly technique"
+  },
+  {
+   "name": "Incline Chest Fly (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts"
+   ],
+   "yt": "dumbbell incline chest fly technique"
+  },
+  {
+   "name": "Butterfly (Pec Deck)",
+   "equipment": "machine",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts"
+   ],
+   "yt": "pec deck butterfly technique"
+  },
+  {
+   "name": "Cable Fly Crossovers",
+   "equipment": "cable",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts"
+   ],
+   "yt": "cable crossover fly technique"
+  },
+  {
+   "name": "Low to High Cable Fly",
+   "equipment": "cable",
+   "primary": [
+    "chest",
+    "front_delts"
+   ],
+   "secondary": [],
+   "yt": "low to high cable fly technique"
+  },
+  {
+   "name": "High to Low Cable Fly",
+   "equipment": "cable",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [],
+   "yt": "high to low cable fly technique"
+  },
+  {
+   "name": "Push Up",
+   "equipment": "bodyweight",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "triceps",
+    "front_delts",
+    "abs"
+   ],
+   "yt": "push up technique"
+  },
+  {
+   "name": "Diamond Push Up",
+   "equipment": "bodyweight",
+   "primary": [
+    "triceps",
+    "chest"
+   ],
+   "secondary": [
+    "front_delts"
+   ],
+   "yt": "diamond push up technique"
+  },
+  {
+   "name": "Incline Push Up",
+   "equipment": "bodyweight",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "triceps",
+    "front_delts"
+   ],
+   "yt": "incline push up technique"
+  },
+  {
+   "name": "Decline Push Up",
+   "equipment": "bodyweight",
+   "primary": [
+    "chest",
+    "front_delts"
+   ],
+   "secondary": [
+    "triceps"
+   ],
+   "yt": "decline push up technique"
+  },
+  {
+   "name": "Chest Dip",
+   "equipment": "bodyweight",
+   "primary": [
+    "chest",
+    "triceps"
+   ],
+   "secondary": [
+    "front_delts"
+   ],
+   "yt": "chest dip technique"
+  },
+  {
+   "name": "Chest Dip (Weighted)",
+   "equipment": "bodyweight",
+   "primary": [
+    "chest",
+    "triceps"
+   ],
+   "secondary": [
+    "front_delts"
+   ],
+   "yt": "weighted chest dip technique"
+  },
+  {
+   "name": "Floor Press (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "chest",
+    "triceps"
+   ],
+   "secondary": [
+    "front_delts"
+   ],
+   "yt": "barbell floor press technique"
+  },
+  {
+   "name": "Pullover (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "chest",
+    "lats"
+   ],
+   "secondary": [
+    "triceps"
+   ],
+   "yt": "dumbbell pullover technique"
+  },
+  {
+   "name": "Overhead Press (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "front_delts"
+   ],
+   "secondary": [
+    "side_delts",
+    "triceps",
+    "upper_back"
+   ],
+   "yt": "barbell overhead press technique"
+  },
+  {
+   "name": "Overhead Press (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "front_delts"
+   ],
+   "secondary": [
+    "side_delts",
+    "triceps"
+   ],
+   "yt": "dumbbell overhead press technique"
+  },
+  {
+   "name": "Shoulder Press (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "front_delts"
+   ],
+   "secondary": [
+    "side_delts",
+    "triceps"
+   ],
+   "yt": "dumbbell shoulder press technique"
+  },
+  {
+   "name": "Shoulder Press (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "front_delts"
+   ],
+   "secondary": [
+    "side_delts",
+    "triceps"
+   ],
+   "yt": "machine shoulder press technique"
+  },
+  {
+   "name": "Seated Overhead Press (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "front_delts"
+   ],
+   "secondary": [
+    "side_delts",
+    "triceps"
+   ],
+   "yt": "barbell seated overhead press technique"
+  },
+  {
+   "name": "Overhead Press (Smith Machine)",
+   "equipment": "smith machine",
+   "primary": [
+    "front_delts"
+   ],
+   "secondary": [
+    "side_delts",
+    "triceps"
+   ],
+   "yt": "smith machine overhead press technique"
+  },
+  {
+   "name": "Arnold Press (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "front_delts",
+    "side_delts"
+   ],
+   "secondary": [
+    "triceps"
+   ],
+   "yt": "dumbbell arnold press technique"
+  },
+  {
+   "name": "Push Press",
+   "equipment": "barbell",
+   "primary": [
+    "front_delts"
+   ],
+   "secondary": [
+    "side_delts",
+    "triceps",
+    "quads"
+   ],
+   "yt": "barbell push press technique"
+  },
+  {
+   "name": "Landmine Press",
+   "equipment": "barbell",
+   "primary": [
+    "front_delts",
+    "chest"
+   ],
+   "secondary": [
+    "triceps"
+   ],
+   "yt": "barbell landmine press technique"
+  },
+  {
+   "name": "Lateral Raise (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "side_delts"
+   ],
+   "secondary": [],
+   "yt": "dumbbell lateral raise technique"
+  },
+  {
+   "name": "Lateral Raise (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "side_delts"
+   ],
+   "secondary": [],
+   "yt": "cable lateral raise technique"
+  },
+  {
+   "name": "Lateral Raise (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "side_delts"
+   ],
+   "secondary": [],
+   "yt": "machine lateral raise technique"
+  },
+  {
+   "name": "Front Raise (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "front_delts"
+   ],
+   "secondary": [
+    "side_delts"
+   ],
+   "yt": "dumbbell front raise technique"
+  },
+  {
+   "name": "Front Raise (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "front_delts"
+   ],
+   "secondary": [
+    "side_delts"
+   ],
+   "yt": "cable front raise technique"
+  },
+  {
+   "name": "Front Raise (Plate)",
+   "equipment": "plate",
+   "primary": [
+    "front_delts"
+   ],
+   "secondary": [
+    "side_delts"
+   ],
+   "yt": "plate front raise technique"
+  },
+  {
+   "name": "Rear Delt Reverse Fly (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "rear_delts"
+   ],
+   "secondary": [
+    "upper_back"
+   ],
+   "yt": "dumbbell rear delt reverse fly technique"
+  },
+  {
+   "name": "Rear Delt Reverse Fly (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "rear_delts"
+   ],
+   "secondary": [
+    "upper_back"
+   ],
+   "yt": "machine rear delt reverse fly technique"
+  },
+  {
+   "name": "Rear Delt Reverse Fly (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "rear_delts"
+   ],
+   "secondary": [
+    "upper_back"
+   ],
+   "yt": "cable rear delt reverse fly technique"
+  },
+  {
+   "name": "Face Pull",
+   "equipment": "cable",
+   "primary": [
+    "rear_delts"
+   ],
+   "secondary": [
+    "upper_back",
+    "traps"
+   ],
+   "yt": "cable face pull technique"
+  },
+  {
+   "name": "Upright Row (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "side_delts",
+    "traps"
+   ],
+   "secondary": [
+    "biceps"
+   ],
+   "yt": "barbell upright row technique"
+  },
+  {
+   "name": "Upright Row (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "side_delts",
+    "traps"
+   ],
+   "secondary": [
+    "biceps"
+   ],
+   "yt": "cable upright row technique"
+  },
+  {
+   "name": "Shrug (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "traps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "yt": "barbell shrug technique"
+  },
+  {
+   "name": "Shrug (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "traps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "yt": "dumbbell shrug technique"
+  },
+  {
+   "name": "Shrug (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "traps"
+   ],
+   "secondary": [],
+   "yt": "machine shrug technique"
+  },
+  {
+   "name": "Handstand Push Up",
+   "equipment": "bodyweight",
+   "primary": [
+    "front_delts"
+   ],
+   "secondary": [
+    "triceps",
+    "side_delts"
+   ],
+   "yt": "handstand push up technique"
+  },
+  {
+   "name": "Pike Push Up",
+   "equipment": "bodyweight",
+   "primary": [
+    "front_delts"
+   ],
+   "secondary": [
+    "triceps"
+   ],
+   "yt": "pike push up technique"
+  },
+  {
+   "name": "Pull Up",
+   "equipment": "bodyweight",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "upper_back"
+   ],
+   "yt": "pull up technique"
+  },
+  {
+   "name": "Pull Up (Weighted)",
+   "equipment": "bodyweight",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "upper_back"
+   ],
+   "yt": "weighted pull up technique"
+  },
+  {
+   "name": "Pull Up (Assisted)",
+   "equipment": "machine",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "upper_back"
+   ],
+   "yt": "assisted pull up technique"
+  },
+  {
+   "name": "Chin Up",
+   "equipment": "bodyweight",
+   "primary": [
+    "lats",
+    "biceps"
+   ],
+   "secondary": [
+    "upper_back"
+   ],
+   "yt": "chin up technique"
+  },
+  {
+   "name": "Chin Up (Weighted)",
+   "equipment": "bodyweight",
+   "primary": [
+    "lats",
+    "biceps"
+   ],
+   "secondary": [
+    "upper_back"
+   ],
+   "yt": "weighted chin up technique"
+  },
+  {
+   "name": "Lat Pulldown (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "upper_back"
+   ],
+   "yt": "cable lat pulldown technique"
+  },
+  {
+   "name": "Lat Pulldown - Close Grip (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "upper_back"
+   ],
+   "yt": "cable lat pulldown close grip technique"
+  },
+  {
+   "name": "Lat Pulldown - Wide Grip (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "upper_back",
+    "biceps"
+   ],
+   "yt": "cable lat pulldown wide grip technique"
+  },
+  {
+   "name": "Lat Pulldown (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "upper_back"
+   ],
+   "yt": "machine lat pulldown technique"
+  },
+  {
+   "name": "Straight Arm Pulldown (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "triceps"
+   ],
+   "yt": "cable straight arm pulldown technique"
+  },
+  {
+   "name": "Bent Over Row (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "rear_delts",
+    "lower_back"
+   ],
+   "yt": "barbell bent over row technique"
+  },
+  {
+   "name": "Bent Over Row (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "rear_delts"
+   ],
+   "yt": "dumbbell bent over row technique"
+  },
+  {
+   "name": "Dumbbell Row",
+   "equipment": "dumbbell",
+   "primary": [
+    "lats",
+    "upper_back"
+   ],
+   "secondary": [
+    "biceps",
+    "rear_delts"
+   ],
+   "yt": "dumbbell row technique"
+  },
+  {
+   "name": "Pendlay Row (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "lower_back"
+   ],
+   "yt": "barbell pendlay row technique"
+  },
+  {
+   "name": "T Bar Row",
+   "equipment": "barbell",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "rear_delts"
+   ],
+   "yt": "barbell t bar row technique"
+  },
+  {
+   "name": "Chest Supported Row (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "upper_back"
+   ],
+   "secondary": [
+    "lats",
+    "rear_delts",
+    "biceps"
+   ],
+   "yt": "dumbbell chest supported row technique"
+  },
+  {
+   "name": "Seated Cable Row - Bar Grip",
+   "equipment": "cable",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "rear_delts"
+   ],
+   "yt": "seated cable row bar grip technique"
+  },
+  {
+   "name": "Seated Cable Row - V Grip (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "biceps"
+   ],
+   "yt": "seated cable row v grip technique"
+  },
+  {
+   "name": "Seated Row (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "rear_delts"
+   ],
+   "yt": "machine seated row technique"
+  },
+  {
+   "name": "Iso-Lateral Row (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "rear_delts"
+   ],
+   "yt": "machine iso-lateral row technique"
+  },
+  {
+   "name": "Inverted Row",
+   "equipment": "bodyweight",
+   "primary": [
+    "upper_back"
+   ],
+   "secondary": [
+    "lats",
+    "biceps",
+    "rear_delts"
+   ],
+   "yt": "inverted row technique"
+  },
+  {
+   "name": "Meadows Row",
+   "equipment": "barbell",
+   "primary": [
+    "lats",
+    "upper_back"
+   ],
+   "secondary": [
+    "biceps"
+   ],
+   "yt": "barbell meadows row technique"
+  },
+  {
+   "name": "Deadlift (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "glutes",
+    "hamstrings",
+    "lower_back"
+   ],
+   "secondary": [
+    "quads",
+    "traps",
+    "forearms"
+   ],
+   "yt": "barbell deadlift technique"
+  },
+  {
+   "name": "Deadlift (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "glutes",
+    "hamstrings",
+    "lower_back"
+   ],
+   "secondary": [
+    "quads",
+    "forearms"
+   ],
+   "yt": "dumbbell deadlift technique"
+  },
+  {
+   "name": "Deadlift (Trap Bar)",
+   "equipment": "trap bar",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "lower_back",
+    "traps"
+   ],
+   "yt": "trap bar deadlift technique"
+  },
+  {
+   "name": "Sumo Deadlift",
+   "equipment": "barbell",
+   "primary": [
+    "glutes",
+    "adductors",
+    "quads"
+   ],
+   "secondary": [
+    "hamstrings",
+    "lower_back"
+   ],
+   "yt": "barbell sumo deadlift technique"
+  },
+  {
+   "name": "Rack Pull",
+   "equipment": "barbell",
+   "primary": [
+    "lower_back",
+    "traps",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "forearms"
+   ],
+   "yt": "barbell rack pull technique"
+  },
+  {
+   "name": "Back Extension",
+   "equipment": "bodyweight",
+   "primary": [
+    "lower_back"
+   ],
+   "secondary": [
+    "glutes",
+    "hamstrings"
+   ],
+   "yt": "back extension technique"
+  },
+  {
+   "name": "Back Extension (Weighted)",
+   "equipment": "plate",
+   "primary": [
+    "lower_back"
+   ],
+   "secondary": [
+    "glutes",
+    "hamstrings"
+   ],
+   "yt": "weighted back extension technique"
+  },
+  {
+   "name": "Good Morning (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "hamstrings",
+    "lower_back"
+   ],
+   "secondary": [
+    "glutes"
+   ],
+   "yt": "barbell good morning technique"
+  },
+  {
+   "name": "Superman",
+   "equipment": "bodyweight",
+   "primary": [
+    "lower_back"
+   ],
+   "secondary": [
+    "glutes"
+   ],
+   "yt": "superman technique"
+  },
+  {
+   "name": "Bicep Curl (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "yt": "barbell bicep curl technique"
+  },
+  {
+   "name": "Bicep Curl (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "yt": "dumbbell bicep curl technique"
+  },
+  {
+   "name": "Bicep Curl (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "yt": "cable bicep curl technique"
+  },
+  {
+   "name": "Bicep Curl (EZ Bar)",
+   "equipment": "ez bar",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "yt": "ez bar bicep curl technique"
+  },
+  {
+   "name": "Bicep Curl (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "yt": "machine bicep curl technique"
+  },
+  {
+   "name": "Hammer Curl (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "biceps",
+    "forearms"
+   ],
+   "secondary": [],
+   "yt": "dumbbell hammer curl technique"
+  },
+  {
+   "name": "Hammer Curl (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "biceps",
+    "forearms"
+   ],
+   "secondary": [],
+   "yt": "cable hammer curl technique"
+  },
+  {
+   "name": "Preacher Curl (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [],
+   "yt": "dumbbell preacher curl technique"
+  },
+  {
+   "name": "Preacher Curl (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [],
+   "yt": "barbell preacher curl technique"
+  },
+  {
+   "name": "Preacher Curl (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [],
+   "yt": "machine preacher curl technique"
+  },
+  {
+   "name": "Incline Curl (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [],
+   "yt": "dumbbell incline curl technique"
+  },
+  {
+   "name": "Concentration Curl",
+   "equipment": "dumbbell",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [],
+   "yt": "dumbbell concentration curl technique"
+  },
+  {
+   "name": "Spider Curl (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [],
+   "yt": "dumbbell spider curl technique"
+  },
+  {
+   "name": "Reverse Curl (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "forearms",
+    "biceps"
+   ],
+   "secondary": [],
+   "yt": "barbell reverse curl technique"
+  },
+  {
+   "name": "Behind the Back Curl (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [],
+   "yt": "cable behind the back curl technique"
+  },
+  {
+   "name": "Bayesian Curl (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [],
+   "yt": "cable bayesian curl technique"
+  },
+  {
+   "name": "Triceps Pushdown",
+   "equipment": "cable",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "yt": "cable triceps pushdown technique"
+  },
+  {
+   "name": "Triceps Rope Pushdown",
+   "equipment": "cable",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "yt": "cable triceps rope pushdown technique"
+  },
+  {
+   "name": "Overhead Triceps Extension (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "yt": "cable overhead triceps extension technique"
+  },
+  {
+   "name": "Overhead Triceps Extension (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "yt": "dumbbell overhead triceps extension technique"
+  },
+  {
+   "name": "Skullcrusher (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "yt": "barbell skullcrusher technique"
+  },
+  {
+   "name": "Skullcrusher (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "yt": "dumbbell skullcrusher technique"
+  },
+  {
+   "name": "Skullcrusher (EZ Bar)",
+   "equipment": "ez bar",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "yt": "ez bar skullcrusher technique"
+  },
+  {
+   "name": "Triceps Dip",
+   "equipment": "bodyweight",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "chest",
+    "front_delts"
+   ],
+   "yt": "triceps dip technique"
+  },
+  {
+   "name": "Bench Dip",
+   "equipment": "bodyweight",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "front_delts"
+   ],
+   "yt": "bench dip technique"
+  },
+  {
+   "name": "Triceps Kickback (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "yt": "dumbbell triceps kickback technique"
+  },
+  {
+   "name": "Triceps Kickback (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "yt": "cable triceps kickback technique"
+  },
+  {
+   "name": "Triceps Extension (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "yt": "machine triceps extension technique"
+  },
+  {
+   "name": "Smith Machine Close Grip Bench",
+   "equipment": "smith machine",
+   "primary": [
+    "triceps",
+    "chest"
+   ],
+   "secondary": [
+    "front_delts"
+   ],
+   "yt": "smith machine close grip bench technique"
+  },
+  {
+   "name": "Wrist Curl (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "forearms"
+   ],
+   "secondary": [],
+   "yt": "dumbbell wrist curl technique"
+  },
+  {
+   "name": "Wrist Curl (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "forearms"
+   ],
+   "secondary": [],
+   "yt": "barbell wrist curl technique"
+  },
+  {
+   "name": "Reverse Wrist Curl (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "forearms"
+   ],
+   "secondary": [],
+   "yt": "dumbbell reverse wrist curl technique"
+  },
+  {
+   "name": "Farmer's Walk",
+   "equipment": "dumbbell",
+   "primary": [
+    "forearms",
+    "traps"
+   ],
+   "secondary": [
+    "abs",
+    "glutes"
+   ],
+   "yt": "farmer's walk technique"
+  },
+  {
+   "name": "Dead Hang",
+   "equipment": "bodyweight",
+   "primary": [
+    "forearms"
+   ],
+   "secondary": [
+    "lats"
+   ],
+   "yt": "dead hang technique"
+  },
+  {
+   "name": "Squat (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors",
+    "lower_back",
+    "hamstrings"
+   ],
+   "yt": "barbell squat technique"
+  },
+  {
+   "name": "Front Squat (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [
+    "glutes",
+    "abs",
+    "upper_back"
+   ],
+   "yt": "barbell front squat technique"
+  },
+  {
+   "name": "Squat (Smith Machine)",
+   "equipment": "smith machine",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors"
+   ],
+   "yt": "smith machine squat technique"
+  },
+  {
+   "name": "Goblet Squat",
+   "equipment": "dumbbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors",
+    "abs"
+   ],
+   "yt": "dumbbell goblet squat technique"
+  },
+  {
+   "name": "Hack Squat (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [
+    "glutes",
+    "adductors"
+   ],
+   "yt": "machine hack squat technique"
+  },
+  {
+   "name": "Pendulum Squat (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [
+    "glutes"
+   ],
+   "yt": "machine pendulum squat technique"
+  },
+  {
+   "name": "Squat (Bodyweight)",
+   "equipment": "bodyweight",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [],
+   "yt": "squat technique"
+  },
+  {
+   "name": "Box Squat (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "adductors"
+   ],
+   "yt": "barbell box squat technique"
+  },
+  {
+   "name": "Leg Press (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors",
+    "hamstrings"
+   ],
+   "yt": "machine leg press technique"
+  },
+  {
+   "name": "Leg Press Horizontal (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors",
+    "hamstrings"
+   ],
+   "yt": "machine leg press horizontal technique"
+  },
+  {
+   "name": "Single Leg Press (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors"
+   ],
+   "yt": "machine single leg press technique"
+  },
+  {
+   "name": "Leg Extension (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [],
+   "yt": "machine leg extension technique"
+  },
+  {
+   "name": "Sissy Squat",
+   "equipment": "bodyweight",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [],
+   "yt": "sissy squat technique"
+  },
+  {
+   "name": "Lunge (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "adductors"
+   ],
+   "yt": "dumbbell lunge technique"
+  },
+  {
+   "name": "Lunge (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "adductors"
+   ],
+   "yt": "barbell lunge technique"
+  },
+  {
+   "name": "Walking Lunge (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "adductors"
+   ],
+   "yt": "dumbbell walking lunge technique"
+  },
+  {
+   "name": "Reverse Lunge (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "glutes",
+    "quads"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "yt": "dumbbell reverse lunge technique"
+  },
+  {
+   "name": "Bulgarian Split Squat (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "adductors"
+   ],
+   "yt": "dumbbell bulgarian split squat technique"
+  },
+  {
+   "name": "Bulgarian Split Squat (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "adductors"
+   ],
+   "yt": "barbell bulgarian split squat technique"
+  },
+  {
+   "name": "Split Squat (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "adductors"
+   ],
+   "yt": "dumbbell split squat technique"
+  },
+  {
+   "name": "Split Squat (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "adductors"
+   ],
+   "yt": "barbell split squat technique"
+  },
+  {
+   "name": "Split Squat (Bodyweight)",
+   "equipment": "bodyweight",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "adductors"
+   ],
+   "yt": "split squat technique"
+  },
+  {
+   "name": "Step Up (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "yt": "dumbbell step up technique"
+  },
+  {
+   "name": "Pistol Squat",
+   "equipment": "bodyweight",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "abs"
+   ],
+   "yt": "pistol squat technique"
+  },
+  {
+   "name": "Romanian Deadlift (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "hamstrings",
+    "glutes"
+   ],
+   "secondary": [
+    "lower_back"
+   ],
+   "yt": "barbell romanian deadlift technique"
+  },
+  {
+   "name": "Romanian Deadlift (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "hamstrings",
+    "glutes"
+   ],
+   "secondary": [
+    "lower_back"
+   ],
+   "yt": "dumbbell romanian deadlift technique"
+  },
+  {
+   "name": "Stiff Leg Deadlift (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [
+    "glutes",
+    "lower_back"
+   ],
+   "yt": "barbell stiff leg deadlift technique"
+  },
+  {
+   "name": "Single Leg Romanian Deadlift (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "hamstrings",
+    "glutes"
+   ],
+   "secondary": [
+    "lower_back",
+    "abs"
+   ],
+   "yt": "dumbbell single leg romanian deadlift technique"
+  },
+  {
+   "name": "Lying Leg Curl (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [
+    "calves"
+   ],
+   "yt": "machine lying leg curl technique"
+  },
+  {
+   "name": "Seated Leg Curl (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [],
+   "yt": "machine seated leg curl technique"
+  },
+  {
+   "name": "Standing Leg Curl (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [],
+   "yt": "machine standing leg curl technique"
+  },
+  {
+   "name": "Nordic Hamstring Curl",
+   "equipment": "bodyweight",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [],
+   "yt": "nordic hamstring curl technique"
+  },
+  {
+   "name": "Glute Ham Raise",
+   "equipment": "bodyweight",
+   "primary": [
+    "hamstrings",
+    "glutes"
+   ],
+   "secondary": [],
+   "yt": "glute ham raise technique"
+  },
+  {
+   "name": "Hip Thrust (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "quads"
+   ],
+   "yt": "barbell hip thrust technique"
+  },
+  {
+   "name": "Hip Thrust (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "yt": "machine hip thrust technique"
+  },
+  {
+   "name": "Glute Bridge",
+   "equipment": "bodyweight",
+   "primary": [
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "yt": "glute bridge technique"
+  },
+  {
+   "name": "Glute Kickback (Cable)",
+   "equipment": "cable",
+   "primary": [
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "yt": "cable glute kickback technique"
+  },
+  {
+   "name": "Glute Kickback (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "yt": "machine glute kickback technique"
+  },
+  {
+   "name": "Cable Pull Through",
+   "equipment": "cable",
+   "primary": [
+    "glutes",
+    "hamstrings"
+   ],
+   "secondary": [
+    "lower_back"
+   ],
+   "yt": "cable pull through technique"
+  },
+  {
+   "name": "Hip Abduction (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "glutes"
+   ],
+   "secondary": [],
+   "yt": "machine hip abduction technique"
+  },
+  {
+   "name": "Hip Adduction (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "adductors"
+   ],
+   "secondary": [],
+   "yt": "machine hip adduction technique"
+  },
+  {
+   "name": "Kettlebell Swing",
+   "equipment": "kettlebell",
+   "primary": [
+    "glutes",
+    "hamstrings"
+   ],
+   "secondary": [
+    "lower_back",
+    "front_delts"
+   ],
+   "yt": "kettlebell swing technique"
+  },
+  {
+   "name": "Standing Calf Raise (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "calves"
+   ],
+   "secondary": [],
+   "yt": "machine standing calf raise technique"
+  },
+  {
+   "name": "Standing Calf Raise (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "calves"
+   ],
+   "secondary": [],
+   "yt": "barbell standing calf raise technique"
+  },
+  {
+   "name": "Standing Calf Raise (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "calves"
+   ],
+   "secondary": [],
+   "yt": "dumbbell standing calf raise technique"
+  },
+  {
+   "name": "Seated Calf Raise",
+   "equipment": "machine",
+   "primary": [
+    "calves"
+   ],
+   "secondary": [],
+   "yt": "machine seated calf raise technique"
+  },
+  {
+   "name": "Calf Press (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "calves"
+   ],
+   "secondary": [],
+   "yt": "machine calf press technique"
+  },
+  {
+   "name": "Calf Raise (Bodyweight)",
+   "equipment": "bodyweight",
+   "primary": [
+    "calves"
+   ],
+   "secondary": [],
+   "yt": "calf raise technique"
+  },
+  {
+   "name": "Crunch",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [],
+   "yt": "crunch technique"
+  },
+  {
+   "name": "Crunch (Machine)",
+   "equipment": "machine",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [],
+   "yt": "machine crunch technique"
+  },
+  {
+   "name": "Cable Crunch",
+   "equipment": "cable",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "obliques"
+   ],
+   "yt": "cable crunch technique"
+  },
+  {
+   "name": "Decline Crunch",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [],
+   "yt": "decline crunch technique"
+  },
+  {
+   "name": "Sit Up",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "obliques"
+   ],
+   "yt": "sit up technique"
+  },
+  {
+   "name": "Plank",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "obliques",
+    "lower_back"
+   ],
+   "timed": true,
+   "yt": "plank technique"
+  },
+  {
+   "name": "Side Plank",
+   "equipment": "bodyweight",
+   "primary": [
+    "obliques"
+   ],
+   "secondary": [
+    "abs"
+   ],
+   "timed": true,
+   "yt": "side plank technique"
+  },
+  {
+   "name": "Hanging Leg Raise",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "obliques",
+    "forearms"
+   ],
+   "yt": "hanging leg raise technique"
+  },
+  {
+   "name": "Hanging Knee Raise",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "obliques"
+   ],
+   "yt": "hanging knee raise technique"
+  },
+  {
+   "name": "Lying Leg Raise",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [],
+   "yt": "lying leg raise technique"
+  },
+  {
+   "name": "Captain's Chair Leg Raise",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "obliques"
+   ],
+   "yt": "captain's chair leg raise technique"
+  },
+  {
+   "name": "Ab Wheel Rollout",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "lats",
+    "obliques"
+   ],
+   "yt": "ab wheel rollout technique"
+  },
+  {
+   "name": "Russian Twist",
+   "equipment": "bodyweight",
+   "primary": [
+    "obliques"
+   ],
+   "secondary": [
+    "abs"
+   ],
+   "yt": "russian twist technique"
+  },
+  {
+   "name": "Cable Woodchopper",
+   "equipment": "cable",
+   "primary": [
+    "obliques"
+   ],
+   "secondary": [
+    "abs"
+   ],
+   "yt": "cable woodchopper technique"
+  },
+  {
+   "name": "Pallof Press",
+   "equipment": "cable",
+   "primary": [
+    "obliques"
+   ],
+   "secondary": [
+    "abs"
+   ],
+   "yt": "cable pallof press technique"
+  },
+  {
+   "name": "Dead Bug",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [],
+   "yt": "dead bug technique"
+  },
+  {
+   "name": "Bicycle Crunch",
+   "equipment": "bodyweight",
+   "primary": [
+    "obliques",
+    "abs"
+   ],
+   "secondary": [],
+   "yt": "bicycle crunch technique"
+  },
+  {
+   "name": "Mountain Climber",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "front_delts",
+    "quads"
+   ],
+   "yt": "mountain climber technique"
+  },
+  {
+   "name": "Hollow Hold",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [],
+   "yt": "hollow hold technique"
+  },
+  {
+   "name": "Side Bend (Dumbbell)",
+   "equipment": "dumbbell",
+   "primary": [
+    "obliques"
+   ],
+   "secondary": [],
+   "yt": "dumbbell side bend technique"
+  },
+  {
+   "name": "Power Clean",
+   "equipment": "barbell",
+   "primary": [
+    "traps",
+    "glutes",
+    "hamstrings"
+   ],
+   "secondary": [
+    "quads",
+    "lower_back",
+    "front_delts"
+   ],
+   "yt": "barbell power clean technique"
+  },
+  {
+   "name": "Clean and Jerk",
+   "equipment": "barbell",
+   "primary": [
+    "quads",
+    "glutes",
+    "front_delts"
+   ],
+   "secondary": [
+    "traps",
+    "triceps"
+   ],
+   "yt": "barbell clean and jerk technique"
+  },
+  {
+   "name": "Snatch",
+   "equipment": "barbell",
+   "primary": [
+    "glutes",
+    "quads",
+    "traps"
+   ],
+   "secondary": [
+    "front_delts",
+    "lower_back"
+   ],
+   "yt": "barbell snatch technique"
+  },
+  {
+   "name": "Thruster (Barbell)",
+   "equipment": "barbell",
+   "primary": [
+    "quads",
+    "front_delts"
+   ],
+   "secondary": [
+    "glutes",
+    "triceps"
+   ],
+   "yt": "barbell thruster technique"
+  },
+  {
+   "name": "Burpee",
+   "equipment": "bodyweight",
+   "primary": [
+    "quads",
+    "chest"
+   ],
+   "secondary": [
+    "front_delts",
+    "triceps",
+    "abs"
+   ],
+   "yt": "burpee technique"
+  },
+  {
+   "name": "Kettlebell Goblet Squat",
+   "equipment": "kettlebell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors"
+   ],
+   "yt": "kettlebell goblet squat technique"
+  },
+  {
+   "name": "Turkish Get Up",
+   "equipment": "kettlebell",
+   "primary": [
+    "front_delts",
+    "abs"
+   ],
+   "secondary": [
+    "glutes",
+    "obliques"
+   ],
+   "yt": "kettlebell turkish get up technique"
+  },
+  {
+   "name": "Sled Push",
+   "equipment": "other",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "calves"
+   ],
+   "yt": "sled push technique"
+  },
+  {
+   "name": "Treadmill",
+   "equipment": "cardio machine",
+   "primary": [
+    "quads",
+    "calves"
+   ],
+   "secondary": [
+    "hamstrings",
+    "glutes"
+   ],
+   "cardio": true,
+   "yt": "treadmill running technique"
+  },
+  {
+   "name": "Incline Walk (Treadmill)",
+   "equipment": "cardio machine",
+   "primary": [
+    "quads",
+    "glutes",
+    "calves"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "cardio": true,
+   "yt": "treadmill incline walk technique"
+  },
+  {
+   "name": "Cycling",
+   "equipment": "cardio machine",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [
+    "hamstrings",
+    "glutes",
+    "calves"
+   ],
+   "cardio": true,
+   "yt": "stationary bike cycling technique"
+  },
+  {
+   "name": "Rowing Machine",
+   "equipment": "cardio machine",
+   "primary": [
+    "upper_back",
+    "quads"
+   ],
+   "secondary": [
+    "lats",
+    "hamstrings",
+    "biceps",
+    "abs"
+   ],
+   "cardio": true,
+   "yt": "rowing machine technique"
+  },
+  {
+   "name": "Elliptical",
+   "equipment": "cardio machine",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "calves"
+   ],
+   "cardio": true,
+   "yt": "elliptical trainer technique"
+  }
+ ]
+}

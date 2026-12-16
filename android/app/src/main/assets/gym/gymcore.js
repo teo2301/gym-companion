@@ -614,6 +614,58 @@ function checkinState(log, day) {
     energy: e, soreness: s, baseEnergy: be, baseSoreness: bs};
 }
 
+/* ---------- multi-week programs ----------
+ * programTarget(ex, week, program, opts) returns the sets for one exercise in a 1-based week
+ * ({w, r} repeated). programRuleAt returns 'deload' on deload weeks, else ex.rule.
+ * Rules: linear, double, pct, deload. Mirror of gym_api.program_target / program_rule_at.
+ * opts: {e1rm (kg, 0 when unknown), step (kg; defaults to step(ex.name))}. Weight is rounded once,
+ * after any deload reduction, with roundTo(x, step); never negative. */
+function programRuleAt(ex, week, program) {
+  program = program || {};
+  week = Math.max(1, Math.floor(num(week, 1)));
+  var every = num(program.deloadEvery, 0);
+  if (every > 0 && week % every === 0) return 'deload';
+  var rule = ex && ex.rule;
+  return rule === 'double' || rule === 'pct' || rule === 'linear' ? rule : 'linear';
+}
+function programTarget(ex, week, program, opts) {
+  ex = ex || {}; program = program || {}; opts = opts || {};
+  week = Math.max(1, Math.floor(num(week, 1)));
+  var st = num(opts.step);
+  if (!(st > 0)) st = num(step(ex.name)) || 0.5;
+  var rule = programRuleAt(ex, week, program);
+  var real = rule === 'deload' ? (ex.rule === 'double' || ex.rule === 'pct' || ex.rule === 'linear' ? ex.rule : 'linear') : rule;
+  var sets = Math.max(1, Math.min(10, Math.round(num(ex.sets, 3))));
+  var reps = Math.max(1, Math.min(30, Math.round(num(ex.reps, 5))));
+  var start = Math.max(0, num(ex.start, 0));
+  var inc = Math.max(0, num(ex.inc, 0));
+  var w, r;
+  if (real === 'double') {
+    var top = Math.max(reps, Math.min(30, Math.round(num(ex.repsTop, reps))));
+    var span = top - reps + 1, cyc = Math.floor((week - 1) / span), pos = (week - 1) % span;
+    w = start + inc * cyc;
+    r = reps + pos;
+  } else if (real === 'pct') {
+    var pct = num(ex.pct, 70) + num(ex.incPct, 0) * (week - 1);
+    var e1 = Math.max(0, num(opts.e1rm, 0));
+    w = e1 > 0 ? e1 * pct / 100 : start;
+    r = reps;
+  } else {
+    w = start + inc * (week - 1);
+    r = reps;
+  }
+  if (rule === 'deload') {
+    sets = Math.max(1, sets - 1);
+    w = w * (num(program.deloadPct, 60) || 60) / 100;
+  }
+  w = Math.max(0, roundTo(w, st));
+  r = Math.max(1, Math.min(30, Math.round(r)));
+  var out = [];
+  for (var i = 0; i < sets; i++) out.push({w: w, r: r});
+  return out;
+}
+function programDefaults() { return {weeks: 8, deloadEvery: 4, deloadPct: 60}; }
+
 /* ---------- next-time plan (phase N) ---------- */
 /* Which planned set is next after `done` logged sets. The live workout picks its draft from here and
  * the Next time list (nextplan.js) uses the same function, so there is one copy of the pick.
@@ -737,12 +789,23 @@ function setPresets(list) {
   PRESETS = {}; PRESET_NAMES = []; CARDIO = {}; TIMED = {};
   asArray(list).forEach(function (x) {
     if (!x || !x.name || !asArray(x.primary).length) return;
-    PRESETS[x.name] = {primary: asArray(x.primary).slice(), secondary: asArray(x.secondary).slice(), equipment: x.equipment || ''};
+    PRESETS[x.name] = {primary: asArray(x.primary).slice(), secondary: asArray(x.secondary).slice(), equipment: x.equipment || '', yt: x.yt || ''};
     if (x.cardio) CARDIO[x.name] = 1;
     if (x.timed) TIMED[x.name] = 1;
     PRESET_NAMES.push(x.name);
   });
   return PRESET_NAMES.length;
+}
+/* How-to search (YouTube): the curated English phrase in exercises.json (`yt`); in Italian the shown Italian
+ * name without the equipment brackets plus "tecnica". Anything without a preset (custom exercises) uses its name. */
+function howToQuery(name, lang, shown) {
+  var n = String(name || '');
+  if (lang === 'it') return (String(shown || n).replace(/ \(.*\)$/, '')).trim() + ' tecnica';
+  if (has(PRESETS, n) && PRESETS[n].yt) return PRESETS[n].yt;
+  return n.replace(/ \(.*\)$/, '').trim() + ' technique';
+}
+function howToUrl(name, lang, shown) {
+  return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(howToQuery(name, lang, shown));
 }
 /* Full preset library for the Focus card: name, equipment and muscles (cardio flagged). */
 function exerciseDb() {
@@ -2711,8 +2774,9 @@ global.GymCore = {
   e1rm: e1rm, step: step, goalReps: goalReps, percentTable: percentTable, percentBase: percentBase, target: target, warmup: warmup, rpeOf: rpeOf, effortWord: effortWord, coachTip: coachTip, setCheck: setCheck, usualReps: usualReps, checkinState: checkinState,
   projection: projection, e1rmFit: e1rmFit,
   planSet: planSet, plannedNext: plannedNext,
+  programTarget: programTarget, programRuleAt: programRuleAt, programDefaults: programDefaults,
   musclesFor: musclesFor, alternatives: alternatives, equipmentOf: equipmentOf, swapStart: swapStart, classify: classify, setPresets: setPresets,
-  presets: function () { return PRESET_NAMES.slice(); }, exerciseDb: exerciseDb,
+  presets: function () { return PRESET_NAMES.slice(); }, exerciseDb: exerciseDb, howToQuery: howToQuery, howToUrl: howToUrl,
   rateLift: rateLift, score: score, muscleLevels: muscleLevels, overall: overall, progress: progress,
   bwRatio: bwRatio, weighInNear: weighInNear, latestWeighIn: latestWeighIn, perBodyweight: perBodyweight, bwStrength: bwStrength,
   bodyWeek: bodyWeek, weekStats: weekStats, history: exerciseHistory, buildPlan: buildPlan,

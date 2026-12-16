@@ -82,7 +82,7 @@ from collections import defaultdict, deque
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlsplit
 
 from PIL import Image, ImageOps
 
@@ -102,6 +102,15 @@ MAX_SYNC_JSON = 6 * 1024 * 1024          # owner-only workout sync (whole histor
 OWNER_UPSTREAM = os.environ.get("OWNER_UPSTREAM", "").rstrip("/")   # the owner's private gym server (proxied for the owner only)
 OWNER_SRV = {"plan", "progress", "live", "op", "history", "workouts", "stats", "workout", "note", "routine", "custom", "backup"}
 DASHBOARD_URL = os.environ.get("DASHBOARD_URL", "")   # shown to the owner only, never baked into the public app
+# Web Push (PWA rest alert: "Rest over"). VAPID keys in social.env (base64url); unset = the feature is off and
+# /api/me/push says so. Only known push services are allowed as endpoints (the server posts to them).
+VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:teo2301@users.noreply.github.com").strip()
+PUSH_ENABLED = bool(VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY)
+PUSH_HOSTS = ("fcm.googleapis.com", "android.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com", "notify.windows.com")
+PUSH_TTL = 600
+REST_MAX_AHEAD = 30 * 60 * 1000      # a rest timer further than 30 minutes ahead is not a real rest
 MAX_IMAGE = 8 * 1024 * 1024          # upload cap; the app resizes to ~1600px first, so ~0.3-1 MB
 PHOTO_PX, AVATAR_PX = 1600, 256
 MEDIA_TTL = 6 * 3600                 # signed media links last 6 h (feeds are refetched often)
@@ -209,6 +218,15 @@ def init_db():
       wk TEXT NOT NULL, ex TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL, created INTEGER NOT NULL,
       PRIMARY KEY (to_user, from_user, wk, ex, kind));
     CREATE INDEX IF NOT EXISTS reactions_to ON reactions(to_user, created);
+    CREATE TABLE IF NOT EXISTS push_subs (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL,
+      lang TEXT NOT NULL DEFAULT 'en', created INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS push_subs_by_user ON push_subs(user_id);
+    CREATE TABLE IF NOT EXISTS rest_due (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      until INTEGER NOT NULL, next TEXT NOT NULL DEFAULT '', updated INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS rest_due_by_until ON rest_due(until);
     """)
     if not con.execute("SELECT v FROM meta WHERE k='media_key'").fetchone():
         con.execute("INSERT INTO meta VALUES ('media_key', ?)", (secrets.token_hex(32),))
@@ -802,6 +820,101 @@ def post_json(con, p, viewer):
             "likes": likes, "liked": mine, "comments": ncom}
 
 
+# ---------------------------------------------------------------- web push (PWA rest alert)
+def clean_subscription(body):
+    """{subscription: {endpoint, keys: {p256dh, auth}}} -> cleaned dict, or None. The endpoint must be https on a
+    known push service (the server makes a request to it)."""
+    b = body if isinstance(body, dict) else {}
+    sub = b.get("subscription") if isinstance(b.get("subscription"), dict) else b
+    ep = sub.get("endpoint")
+    keys = sub.get("keys") if isinstance(sub.get("keys"), dict) else {}
+    if not isinstance(ep, str) or len(ep) > 1024:
+        return None
+    try:
+        u = urlsplit(ep)
+    except ValueError:
+        return None
+    host = (u.hostname or "").lower()
+    if u.scheme != "https" or not host or not any(host == h or host.endswith("." + h) for h in PUSH_HOSTS):
+        return None
+    p256 = keys.get("p256dh"); auth = keys.get("auth")
+    if not (isinstance(p256, str) and isinstance(auth, str) and re.fullmatch(r"[A-Za-z0-9_\-]{16,200}={0,2}", p256)
+            and re.fullmatch(r"[A-Za-z0-9_\-]{8,100}={0,2}", auth)):
+        return None
+    lang = str(b.get("lang") or "en").strip().lower()[:2]
+    return {"endpoint": ep, "p256dh": p256, "auth": auth, "lang": lang if lang in ("en", "it") else "en"}
+
+
+def rest_push_payload(lang, next_text):
+    """The notification for a finished rest. Titles are in the subscription's language; `next` comes from the app
+    already in that language (or empty -> the generic line)."""
+    it = lang == "it"
+    body = (next_text or ("È ora della prossima serie" if it else "Time for your next set"))[:120]
+    return {"title": "Recupero finito" if it else "Rest over", "body": body, "tag": "sollevo-rest", "url": "./"}
+
+
+def send_push(sub, payload):
+    """Deliver one web push. Returns (ok, http_status_or_None); 404/410 means the subscription is gone."""
+    try:
+        from pywebpush import webpush, WebPushException
+    except Exception:
+        return False, None
+    try:
+        kw = dict(subscription_info={"endpoint": sub["endpoint"], "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]}},
+                  data=json.dumps(payload, ensure_ascii=False), vapid_private_key=VAPID_PRIVATE_KEY,
+                  vapid_claims={"sub": VAPID_SUBJECT}, ttl=PUSH_TTL)
+        try:
+            webpush(timeout=10, **kw)
+        except TypeError:                    # older pywebpush has no timeout kwarg
+            webpush(**kw)
+        return True, None
+    except Exception as e:
+        status = getattr(getattr(e, "response", None), "status_code", None)
+        return False, status
+
+
+def flush_due_rest(now=None, sender=None):
+    """Send the push for every rest that is over (one shot), dropping subscriptions the push service rejected."""
+    now = now_ms() if now is None else now
+    sender = sender or send_push
+    with _db_lock:
+        con = db()
+        try:
+            due = [dict(r) for r in con.execute("SELECT r.* FROM rest_due r JOIN users u ON u.id = r.user_id WHERE r.until <= ?",
+                                                 (now,)).fetchall()]
+        finally:
+            con.close()
+    for r in due:
+        con = db()
+        try:
+            subs = [dict(x) for x in con.execute("SELECT * FROM push_subs WHERE user_id=?", (r["user_id"],)).fetchall()]
+        finally:
+            con.close()
+        gone = []
+        for s in subs:
+            payload = rest_push_payload(s["lang"], r["next"])     # each device in its own language
+            ok, status = sender(s, payload)
+            if not ok and status in (404, 410):
+                gone.append(s["id"])
+        with _db_lock:
+            con = db()
+            try:
+                con.execute("DELETE FROM rest_due WHERE user_id=? AND until=?", (r["user_id"], r["until"]))
+                for sid in gone:
+                    con.execute("DELETE FROM push_subs WHERE id=?", (sid,))
+            finally:
+                con.close()
+
+
+def push_loop():
+    while True:
+        try:
+            flush_due_rest()
+        except Exception as e:
+            sys.stderr.write("push loop: %r\n" % (e,))
+        time.sleep(1)
+
+
 # ---------------------------------------------------------------- HTTP
 class ApiError(Exception):
     def __init__(self, code, msg):
@@ -1148,6 +1261,53 @@ class Handler(BaseHTTPRequestHandler):
                 con.execute("DELETE FROM backups WHERE user_id=?", (uid,))
                 return 200, {"ok": True}
 
+        if path == "/api/me/push":
+            nsubs = con.execute("SELECT COUNT(*) FROM push_subs WHERE user_id=?", (uid,)).fetchone()[0]
+            if method == "GET":
+                return 200, {"ok": True, "enabled": PUSH_ENABLED, "key": VAPID_PUBLIC_KEY if PUSH_ENABLED else "", "subs": nsubs}
+            if method == "POST":
+                if not PUSH_ENABLED:
+                    raise ApiError(503, "push is not set up on the server")
+                sub = clean_subscription(self._json())
+                if not sub:
+                    raise ApiError(400, "unsupported push service")
+                con.execute("INSERT INTO push_subs (id, user_id, endpoint, p256dh, auth, lang, created) VALUES (?,?,?,?,?,?,?) "
+                            "ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id, p256dh=excluded.p256dh, "
+                            "auth=excluded.auth, lang=excluded.lang",
+                            (secrets.token_hex(8), uid, sub["endpoint"], sub["p256dh"], sub["auth"], sub["lang"], now_ms()))
+                olds = con.execute("SELECT id FROM push_subs WHERE user_id=? ORDER BY created DESC LIMIT -1 OFFSET 10", (uid,)).fetchall()
+                for o in olds:
+                    con.execute("DELETE FROM push_subs WHERE id=?", (o["id"],))        # keep the 10 newest devices
+                return 200, {"ok": True, "subs": con.execute("SELECT COUNT(*) FROM push_subs WHERE user_id=?", (uid,)).fetchone()[0]}
+            if method == "DELETE":
+                ep = self._json().get("endpoint")
+                if isinstance(ep, str) and ep:
+                    con.execute("DELETE FROM push_subs WHERE user_id=? AND endpoint=?", (uid, ep))
+                return 200, {"ok": True, "subs": con.execute("SELECT COUNT(*) FROM push_subs WHERE user_id=?", (uid,)).fetchone()[0]}
+            raise ApiError(405, "method not allowed")
+        if path == "/api/me/rest":
+            if method not in ("POST", "DELETE"):
+                raise ApiError(405, "method not allowed")
+            b = self._json() if method == "POST" else {}
+            if method == "DELETE" or not (b.get("until") or 0):
+                con.execute("DELETE FROM rest_due WHERE user_id=?", (uid,))
+                return 200, {"ok": True, "scheduled": False}
+            if method == "POST":
+                until = b.get("until")
+                if not isinstance(until, (int, float)) or isinstance(until, bool):
+                    raise ApiError(400, "bad rest time")
+                now = now_ms()
+                until = int(until)
+                nxt = clean_text(b.get("next"), 80)
+                nsubs = con.execute("SELECT COUNT(*) FROM push_subs WHERE user_id=?", (uid,)).fetchone()[0]
+                if not PUSH_ENABLED or not nsubs or until <= now or until > now + REST_MAX_AHEAD:
+                    con.execute("DELETE FROM rest_due WHERE user_id=?", (uid,))
+                    return 200, {"ok": True, "scheduled": False}
+                con.execute("INSERT INTO rest_due (user_id, until, next, updated) VALUES (?,?,?,?) ON CONFLICT(user_id) "
+                            "DO UPDATE SET until=excluded.until, next=excluded.next, updated=excluded.updated",
+                            (uid, until, nxt, now))
+                return 200, {"ok": True, "scheduled": True, "until": until}
+            raise ApiError(405, "method not allowed")
         if path == "/api/me":
             if method == "GET":
                 out = {"ok": True, "me": user_json(me, me=True)}
@@ -1417,6 +1577,8 @@ def main():
     global MEDIA_KEY
     init_db()
     MEDIA_KEY = media_key()
+    if PUSH_ENABLED:
+        threading.Thread(target=push_loop, name="rest-push", daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     srv.daemon_threads = True
     print("gym-social on :%d (data %s)" % (PORT, DATA), flush=True)

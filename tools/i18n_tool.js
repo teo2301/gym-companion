@@ -498,8 +498,8 @@ function check() {
   });
   var u = usedKeys();
   Object.keys(u.used).forEach(function (k) { if (en[k] === undefined) errors.push(u.used[k] + ' uses ' + k + ', which is not in en.json'); });
-  // keys used outside the web app: the Wear OS watch strings (wat.*) and the Friends server's emails (mail.*)
-  Object.keys(en).forEach(function (k) { if (!u.used[k] && !/^(?:wat|mail)\./.test(k)) errors.push('en.json ' + k + ' is never used (or list it in an i18n-keys comment)'); });
+  // keys used outside the web app: the Wear OS watch strings (wat.*), the Friends server's emails (mail.*) and push titles (push.rest.*)
+  Object.keys(en).forEach(function (k) { if (!u.used[k] && !/^(?:wat\.|mail\.|push\.rest\.)/.test(k)) errors.push('en.json ' + k + ' is never used (or list it in an i18n-keys comment)'); });
   u.dynamic.forEach(function (f) { warnings.push(f + ' calls tr()/trh() with a computed key; list those keys in an /* i18n-keys: … */ comment'); });
   markupMismatches(en).forEach(function (x) { errors.push('index.html ' + x); });
   if (!fs.existsSync(path.join(SRC, 'lang.js')) || fs.readFileSync(path.join(SRC, 'lang.js'), 'utf8') !== packed())

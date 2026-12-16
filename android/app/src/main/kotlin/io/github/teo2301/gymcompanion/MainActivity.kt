@@ -273,6 +273,14 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class GymBridge {
+
+        /** Opens an external http(s) link (the exercise how-to videos) with the system browser (Intent.ACTION_VIEW). */
+        @JavascriptInterface
+        fun openExternal(url: String) {
+            val uri = Uri.parse(url)
+            if (uri.scheme != "https" && uri.scheme != "http") return
+            runOnUiThread { try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (e: Exception) { } }
+        }
         @JavascriptInterface
         fun saveFile(fileName: String, text: String): Boolean = saveToDownloads(safeFileName(fileName), text)
 

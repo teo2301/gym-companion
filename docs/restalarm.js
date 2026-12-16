@@ -21,6 +21,7 @@
 'use strict';
 
 var lastUntil = 0, lastNext = '';
+var lastPushKey = '', lastPushB = null;   // the Web Push backend (push.js): schedule/cancel the server reminder
 
 /* How fresh a watch reading has to be to count as "the watch is running this workout": the watch sends
  * a heart rate every 15 s while a session is live (GymService.onSensorChanged). */
@@ -50,35 +51,54 @@ function watchMuted(o, now) {
  */
 function sync(live, o) {
   o = o || {};
-  var B = bridge(o);
-  if (!available(B)) return 'none';
+  var B = bridge(o), P = o.push && typeof o.push.schedule === 'function' ? o.push : null;
+  if (!available(B) && !P) return 'none';
   var now = o.now || Date.now();
   var until = untilOf(live, now);
   if (until && (o.foreground || watchMuted(o, now))) until = 0;   // in-page buzz, or the watch's own buzz
+  if (available(B)) {
+    if (!until) {
+      if (!lastUntil) return 'none';
+      lastUntil = 0; lastNext = '';
+      try { B.restCancel(); } catch (e) {}
+      return 'cancel';
+    }
+    var next = String(o.next == null ? '' : o.next);
+    if (until === lastUntil && next === lastNext) return 'none';     // unchanged: leave the notification alone
+    lastUntil = until; lastNext = next;
+    try { B.restAlarm(until, next); } catch (e) {}
+    return 'alarm';
+  }
+  /* browser + Friends push (no native bridge): ask the server to push at the rest end while in the background */
+  if (!P) return 'none';
+  lastPushB = P;
   if (!until) {
-    if (!lastUntil) return 'none';
-    lastUntil = 0; lastNext = '';
-    try { B.restCancel(); } catch (e) {}
+    if (!lastPushKey) return 'none';
+    lastPushKey = '';
+    try { P.cancel(); } catch (e) {}
     return 'cancel';
   }
-  var next = String(o.next == null ? '' : o.next);
-  if (until === lastUntil && next === lastNext) return 'none';     // unchanged: leave the notification alone
-  lastUntil = until; lastNext = next;
-  try { B.restAlarm(until, next); } catch (e) {}
+  var pnext = String(o.pushNext == null ? '' : o.pushNext);
+  var pk = until + '|' + pnext;
+  if (pk === lastPushKey) return 'none';
+  lastPushKey = pk;
+  try { P.schedule(until, pnext); } catch (e) {}
   return 'alarm';
 }
 
 /** Take the native alert away and forget it (page became visible, or the workout ended). */
 function cancel(o) {
   lastUntil = 0; lastNext = '';
-  var B = bridge(o);
-  if (!available(B)) return false;
-  try { B.restCancel(); } catch (e) {}
-  return true;
+  var B = bridge(o), done = false;
+  if (available(B)) { try { B.restCancel(); done = true; } catch (e) {} }
+  var P = (o && o.push) || lastPushB;
+  if (lastPushKey && P && typeof P.cancel === 'function') { try { P.cancel(); done = true; } catch (e) {} }
+  lastPushKey = '';
+  return done;
 }
 
 /** Forget what was armed without talking to the app (tests, and after a reload). */
-function reset() { lastUntil = 0; lastNext = ''; }
+function reset() { lastUntil = 0; lastNext = ''; lastPushKey = ''; lastPushB = null; }
 
 g.RestAlarm = {
   sync: sync,
@@ -87,6 +107,7 @@ g.RestAlarm = {
   untilOf: untilOf,
   available: function (o) { return available(bridge(o)); },
   state: function () { return {until: lastUntil, next: lastNext}; },
+  pushState: function () { return lastPushKey; },
   WATCH_RECENT: WATCH_RECENT
 };
 })(window);

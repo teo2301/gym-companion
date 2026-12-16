@@ -3,9 +3,9 @@
  * Strategy: serve from cache, refresh in the background; a new CACHE name drops old copies.
  * Bump CACHE whenever any shipped file changes (tools/build.sh does this from a content hash).
  */
-var CACHE = 'gym-public-d81fc9d02fef';
+var CACHE = 'gym-public-4faf344ab1fd';
 var SHELL = ['./', 'index.html', 'config.js', 'i18n.js', 'lang.js', 'body.js', 'character.js', 'gymcore.js', 'importer.js', 'gymcache.js', 'gymstore.js',
-  'backup.js', 'pwa.js', 'photo.js', 'social.js', 'shareRoutine.js', 'challenges.js', 'charts.js', 'bodymeas.js', 'ratings.js', 'progress.js', 'photocmp.js', 'wrap.js', 'focus.js', 'injury.js', 'achieve.js', 'bg.js', 'cardio.js', 'watchlink.js', 'restalarm.js', 'nextplan.js', 'evaluate.js', 'goals.js', 'solo.js', 'trophy.js', 'story.js', 'sharecard.js', 'nav.js', 'fonts/inter-var.woff2', 'design.css', 'exercises.json',
+  'backup.js', 'pwa.js', 'photo.js', 'social.js', 'shareRoutine.js', 'programs.js', 'challenges.js', 'charts.js', 'bodymeas.js', 'ratings.js', 'progress.js', 'photocmp.js', 'wrap.js', 'focus.js', 'injury.js', 'achieve.js', 'bg.js', 'cardio.js', 'watchlink.js', 'restalarm.js', 'push.js', 'nextplan.js', 'evaluate.js', 'goals.js', 'solo.js', 'trophy.js', 'story.js', 'sharecard.js', 'nav.js', 'fonts/inter-var.woff2', 'design.css', 'exercises.json',
   'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'revamp.css'].concat(
   ['m', 'f'].reduce(function (a, b) { for (var i = 1; i <= 5; i++) a.push('lifter/' + b + i + '.webp', 'lifter/' + b + i + '.skin.png'); return a; }, []))
   // Extra hairstyles: written by avatar/tools/cut.py --register (one line per style = 10 paths).
@@ -69,5 +69,24 @@ self.addEventListener('fetch', function (e) {
       }).catch(function () { return hit || c.match('index.html'); });
       return hit || net;
     });
+  }));
+});
+
+/* Web Push for the browser rest alert (push.js + Friends server): the server sends "Rest over" when a rest ends
+ * while the app is in the background; tapping the notification focuses an open app window or opens the app. */
+self.addEventListener('push', function (e) {
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { try { d = {body: e.data ? e.data.text() : ''}; } catch (y) {} }
+  e.waitUntil(self.registration.showNotification(d.title || 'Sollevo', {
+    body: d.body || '', tag: d.tag || 'sollevo-rest', renotify: true, icon: 'icon-192.png', badge: 'icon-192.png',
+    data: {url: d.url || './'}
+  }));
+});
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(function (list) {
+    for (var i = 0; i < list.length; i++) if (list[i].focus) return list[i].focus();
+    return self.clients.openWindow ? self.clients.openWindow(url) : null;
   }));
 });

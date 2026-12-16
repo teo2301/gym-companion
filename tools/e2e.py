@@ -2283,6 +2283,8 @@ def run_i18n(pw, engine: str, device: str, url: str) -> list[str]:
         problems.append(f"Italian weights should use a decimal comma: {w0!r} -> {page.inner_text('#wVal')!r}")
     if "obiettivo" not in page.inner_text("#exSets"):
         problems.append("the current set should read 'obiettivo'")
+    if page.evaluate("howToUrlFor('Bench Press (Barbell)')").split("search_query=")[1] != "Panca%20piana%20tecnica":
+        problems.append("the Italian how-to search should be the Italian name + tecnica: " + page.evaluate("howToUrlFor('Bench Press (Barbell)')"))
     page.screenshot(path=SHOTS / f"i18n_{engine}_work_it.png", full_page=True)
     page.click("#logBtn"); page.wait_for_selector("#rest.on", timeout=5000); page.wait_for_timeout(300)
     if not page.inner_text("#restRate").strip().startswith("Quanto è stata dura"):
@@ -2397,6 +2399,117 @@ def run_routine_share(pw, engine: str, device: str, url: str) -> list[str]:
     return problems
 
 
+def run_howto(pw, engine: str, device: str, url: str) -> list[str]:
+    """Exercise how-to links: the live exercise card has a How to button (▶ How to) that opens a YouTube search
+    with the exercise's curated phrase, and the exercise's History sheet offers the same link."""
+    problems: list[str] = []
+    browser = getattr(pw, engine).launch()
+    ctx = browser.new_context(**pw.devices[device], service_workers="allow", locale="en-GB")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(f"howto pageerror: {e}"))
+    page.goto(url)
+    page.wait_for_selector("#onSave", state="visible", timeout=15000)
+    page.fill('.cxw[data-ex="Bench Press (Barbell)"]', "60")
+    tap(page, "#onSave")
+    page.wait_for_function("document.getElementById('lvNum').textContent.trim() !== '–'", timeout=10000)
+    page.wait_for_timeout(1500); tap(page, "#lvup")
+    tap(page, "#goSug"); page.wait_for_selector("#work.on", timeout=10000); page.wait_for_timeout(400)
+    if not page.locator("#tHow").is_visible() or "How to" not in page.inner_text("#tHow"):
+        problems.append("the live exercise card should offer a ▶ How to button")
+    with ctx.expect_page(timeout=6000) as pop:
+        page.click("#tHow")
+    pp = pop.value
+    pp.wait_for_load_state("domcontentloaded", timeout=8000)
+    if "youtube.com/results" not in pp.url or "search_query=barbell%20bench%20press%20technique" not in pp.url and "search_query=barbell+bench+press+technique" not in pp.url:
+        problems.append(f"the how-to link should open a YouTube search for the curated phrase: {pp.url!r}")
+    pp.close()
+    tap(page, "#tHist"); page.wait_for_selector("#sheetBody .hhow", timeout=8000)
+    href = page.evaluate("document.querySelector('#sheetBody .hhow').getAttribute('data-how')")
+    if "youtube.com/results?search_query=barbell%20bench%20press%20technique" not in href:
+        problems.append(f"the history sheet should carry the same how-to link: {href!r}")
+    page.evaluate("closeSheet()")
+    browser.close()
+    print(f"  {engine}: howto ok" if not problems else f"  {engine}: howto problems {len(problems)}")
+    return problems
+
+
+def run_programs(pw, engine: str, device: str, url: str) -> list[str]:
+    """Multi-week programs: Programs button in the Home routines row -> built-in detail -> start week 1 day 1 ->
+    the live workout's first exercise target matches GymCore.programTarget and programRun advances ->
+    copy the built-in to the editor, rename, change weeks/sets, save and verify the stored user program."""
+    problems: list[str] = []
+    browser = getattr(pw, engine).launch()
+    ctx = browser.new_context(**pw.devices[device], service_workers="allow", locale="en-GB")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(f"programs pageerror: {e}"))
+    page.goto(url)
+    page.wait_for_selector("#onSave", state="visible", timeout=15000)
+    page.fill('.cxw[data-ex="Bench Press (Barbell)"]', "80")
+    page.fill('.cxw[data-ex="Squat (Barbell)"]', "100")
+    page.fill('.cxw[data-ex="Deadlift (Barbell)"]', "120")
+    tap(page, "#onSave")
+    page.wait_for_function("document.getElementById('lvNum').textContent.trim() !== '–'", timeout=10000)
+    page.wait_for_timeout(1500); tap(page, "#lvup")
+    page.wait_for_timeout(400)
+
+    if not page.locator("#programsBtn").is_visible() or "Programs" not in page.inner_text("#programsBtn"):
+        problems.append("the Home routines row should show a Programs button")
+        browser.close()
+        return problems
+    tap(page, "#programsBtn")
+    page.wait_for_selector("#sheet.on", timeout=5000)
+    page.wait_for_selector('#sheetBody [data-open="b_strength"]', state="visible", timeout=5000)
+    if "Built-in programs" not in page.inner_text("#sheetBody"):
+        problems.append("Programs sheet should list Built-in programs")
+    page.click('#sheetBody [data-open="b_strength"]')
+    page.wait_for_selector("#prgStart0", state="visible", timeout=5000)
+    expected = page.evaluate("""() => {
+      var p = Programs.library().filter(function (x) { return x.id === 'b_strength'; })[0];
+      var ex = p.days[0].exercises[0];
+      var e = (plan.exercises || []).filter(function (x) { return x.name === ex.name; })[0];
+      var e1 = e && e.best ? Number(e.best.e1rm) || 0 : 0;
+      var t = GymCore.programTarget(ex, 1, p, {e1rm: e1});
+      return {name: ex.name, w: t[0].w, r: t[0].r, n: t.length};
+    }""")
+    tap(page, "#prgStart0")
+    page.wait_for_selector("#work.on", timeout=10000)
+    page.wait_for_timeout(500)
+    live_first = page.evaluate("""() => {
+      var e = live && live.exercises && live.exercises[0];
+      if (!e || !e.target || !e.target[0]) return null;
+      return {name: e.name, w: e.target[0].w, r: e.target[0].r, n: e.target.length};
+    }""")
+    if live_first != expected:
+        problems.append(f"started program workout target {live_first!r} != GymCore.programTarget {expected!r}")
+    run = page.evaluate("Store.get('programRun')")
+    if run != {"pid": "b_strength", "week": 1, "day": 1}:
+        problems.append(f"programRun should advance to week 1 day 2: {run!r}")
+
+    # copy a built-in to the editor, rename + change weeks/sets, save, verify stored
+    page.evaluate("Programs.open()")
+    page.wait_for_selector('#sheetBody [data-open="b_strength"]', state="visible", timeout=5000)
+    page.click('#sheetBody [data-open="b_strength"]')
+    page.wait_for_selector("#prgCopy", state="visible", timeout=5000)
+    page.click("#prgCopy")
+    page.wait_for_selector("#prgName", state="visible", timeout=5000)
+    page.fill("#prgName", "My Test Program")
+    page.fill("#prgWeeks", "6")
+    first_sets = page.locator('#prgDays [data-f="sets"]').first
+    first_sets.fill("4")
+    tap(page, "#prgSave")
+    page.wait_for_selector("#prgEdit", state="visible", timeout=5000)
+    saved = page.evaluate("""() => Store.get('programs').then(function (list) {
+      var p = (list || []).filter(function (x) { return x.name === 'My Test Program'; })[0];
+      return p ? {id: p.id, name: p.name, weeks: p.weeks, sets: p.days[0].exercises[0].sets} : null;
+    })""")
+    if not saved or not str(saved.get("id", "")).startswith("u_") or saved["name"] != "My Test Program" \
+            or saved["weeks"] != 6 or saved["sets"] != 4:
+        problems.append(f"the copied program should be stored renamed with weeks 6 and 4 sets: {saved!r}")
+    browser.close()
+    print(f"  {engine}: programs ok" if not problems else f"  {engine}: programs problems {len(problems)}")
+    return problems
+
+
 def main() -> int:
     SHOTS.mkdir(exist_ok=True)
     body_photo()
@@ -2417,6 +2530,8 @@ def main() -> int:
                 problems += run_import(pw, engine, device, url)
                 problems += run_i18n(pw, engine, device, url)
                 problems += run_routine_share(pw, engine, device, url)
+                problems += run_howto(pw, engine, device, url)
+                problems += run_programs(pw, engine, device, url)
             except Exception as e:  # a timeout means a step never happened
                 where = next((f"line {fr.lineno}: " for fr in reversed(traceback.extract_tb(e.__traceback__)) if fr.filename == __file__), "")
                 problems = [where + f"{type(e).__name__}: " + " | ".join(l.strip() for l in str(e).splitlines()[:12])]

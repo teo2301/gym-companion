@@ -6,7 +6,7 @@
 'use strict';
 
 var DB_NAME = 'gym-companion';
-var KEYS = ['bodyweight', 'lastLv', 'lastBackupAt', 'onboarded', 'seedBests', 'routines', 'notes', 'custom', 'snapshot', 'skinTone', 'charBody', 'charHair', 'charHairColor', 'charTop', 'charTopColor', 'charBottom', 'charBottomColor', 'charBg', 'socialToken', 'socialMe', 'bwLog', 'bodyLog', 'userName', 'namePrompted', 'deletedWorkouts', 'sex', 'goal', 'height', 'favLift', 'shareBody', 'recoveryKey', 'seenAchievements', 'injuries', 'liftGoals', 'soloChallenges', 'workoutRatings', 'checkins', 'units', 'lang', 'imports', 'importMap'];
+var KEYS = ['bodyweight', 'lastLv', 'lastBackupAt', 'onboarded', 'seedBests', 'routines', 'notes', 'custom', 'snapshot', 'skinTone', 'charBody', 'charHair', 'charHairColor', 'charTop', 'charTopColor', 'charBottom', 'charBottomColor', 'charBg', 'socialToken', 'socialMe', 'bwLog', 'bodyLog', 'userName', 'namePrompted', 'deletedWorkouts', 'sex', 'goal', 'height', 'favLift', 'shareBody', 'recoveryKey', 'seenAchievements', 'injuries', 'liftGoals', 'soloChallenges', 'workoutRatings', 'checkins', 'units', 'lang', 'imports', 'importMap', 'programs', 'programRun'];
 var LS_KEYS = {
   bodyweight: 'gymBodyweight', lastLv: 'gymLv', lastBackupAt: 'gymLastBackupAt',
   onboarded: 'gymOnboarded', seedBests: 'gymSeedBests', routines: 'gymRoutines',
@@ -18,7 +18,8 @@ var LS_KEYS = {
   sex: 'gymSex', goal: 'gymGoal', cycle: 'gymCycle', height: 'gymHeight', favLift: 'gymFavLift', shareBody: 'gymShareBody',
   recoveryKey: 'gymRecoveryKey', injuries: 'gymInjuries', bodyLog: 'gymBodyLog', checkins: 'gymCheckins',
   liftGoals: 'gymLiftGoals', soloChallenges: 'gymSoloChallenges', workoutRatings: 'gymWorkoutRatings',
-  restAlert: 'gymRestAlert', units: 'gymUnits', lang: 'gymLang', imports: 'gymImports', importMap: 'gymImportMap'
+  restAlert: 'gymRestAlert', units: 'gymUnits', lang: 'gymLang', imports: 'gymImports', importMap: 'gymImportMap',
+  programs: 'gymPrograms', programRun: 'gymProgramRun'
 };
 var UPPER = ['chest', 'front_delts', 'side_delts', 'rear_delts', 'triceps', 'biceps', 'lats', 'upper_back', 'traps', 'forearms', 'abs', 'obliques'];
 var LOWER = ['quads', 'hamstrings', 'glutes', 'calves', 'adductors', 'lower_back'];
@@ -248,6 +249,29 @@ function cleanCheckins(v) {
     if (so >= 1 && so <= 5) row.soreness = so;
     if (row.energy || row.soreness) out[k] = row;
   });
+  return out;
+}
+/* Multi-week programs (phase Prg): stored user programs and the current run. Use Programs.clean when the
+ * module is loaded; a backup restored without it still keeps only program-shaped entries. */
+function cleanPrograms(v) {
+  var P = global.Programs, out = [];
+  asArray(v).forEach(function (p) {
+    if (P && typeof P.clean === 'function') {
+      var c = P.clean(p);
+      if (c) out.push(c);
+    } else if (p && typeof p === 'object' && typeof p.name === 'string' && p.name.trim()) {
+      out.push(clone(p));
+    }
+  });
+  return out;
+}
+function cleanProgramRun(r) {
+  var P = global.Programs;
+  if (P && typeof P.cleanRun === 'function') return P.cleanRun(r);
+  if (!r || typeof r !== 'object' || !r.pid) return null;
+  var out = {pid: String(r.pid).slice(0, 80), week: Math.max(1, Math.min(16, Math.floor(num(r.week, 1)))),
+    day: Math.max(0, Math.min(6, Math.floor(num(r.day, 0))))};
+  if (r.finished) out.finished = true;
   return out;
 }
 function cfgObject(v) {
@@ -742,7 +766,8 @@ function makePublic(c) {
   store.backupData = function (opts) {
     return Promise.all([kvGet('seedBests'), sessionsAll(), kvGet('routines'), kvGet('notes'),
       kvGet('custom'), kvGet('bodyweight'), kvGet('lastLv'), publicSettings(), kvGet('cycle'), kvGet('injuries'),
-      kvGet('bodyLog'), kvGet('liftGoals'), kvGet('soloChallenges'), kvGet('workoutRatings'), kvGet('checkins')]).then(function (v) {
+      kvGet('bodyLog'), kvGet('liftGoals'), kvGet('soloChallenges'), kvGet('workoutRatings'), kvGet('checkins'),
+      kvGet('programs'), kvGet('programRun')]).then(function (v) {
       var settings = v[7] || {}; settings.snapshot = null;  // don't nest snapshots inside snapshots
       settings.injuries = null;                            // carried at the top level, below (phase H)
       settings.workoutRatings = null;                      // carried at the top level too (phase R)
@@ -757,17 +782,20 @@ function makePublic(c) {
         liftGoals: asArray(v[11]),                        // lift goals (phase L): device-local, restored here
         soloChallenges: asArray(v[12]),                   // solo challenges (phase P): only the challenge itself
         workoutRatings: core().cleanRatings(v[13]),      // session ratings (phase R): device-local
-        checkins: v[14] && typeof v[14] === 'object' ? v[14] : {}};   // daily check-ins (phase V): device-local, restored
+        checkins: v[14] && typeof v[14] === 'object' ? v[14] : {},   // daily check-ins (phase V): device-local, restored
+        programs: cleanPrograms(v[15]),                   // user programs (phase Prg): device-local, restored
+        programRun: cleanProgramRun(v[16])};              // current program position (phase Prg)
     });
   };
   store.restore = function (data, strategy) {
     if (!data || data.schemaVersion !== 1) return Promise.resolve({ok: false, error: T('sto.err.unsupported')});
     strategy = strategy === 'replace' ? 'replace' : 'merge';
-    var counts = {sessions: 0, sessionsAdded: 0, seedBests: 0, routines: 0, notes: 0, custom: 0};
+    var counts = {sessions: 0, sessionsAdded: 0, seedBests: 0, routines: 0, notes: 0, custom: 0, programs: 0};
     return Promise.all([sessionsAll(), kvGet('seedBests'), kvGet('routines'), kvGet('notes'),
       kvGet('custom'), kvGet('bodyweight'), kvGet('lastLv'), kvGet('socialToken'), kvGet('bwLog'),
       kvGet('seenAchievements'), kvGet('injuries'), kvGet('bodyLog'), kvGet('liftGoals'),
-      kvGet('soloChallenges'), kvGet('workoutRatings'), kvGet('checkins')]).then(function (v) {
+      kvGet('soloChallenges'), kvGet('workoutRatings'), kvGet('checkins'),
+      kvGet('programs'), kvGet('programRun')]).then(function (v) {
       var existing = asArray(v[0]), incoming = asArray(data.sessions), next = {}, tasks = [];
       counts.sessions = incoming.length;
       var pick = function (key, fallback) {
@@ -800,6 +828,8 @@ function makePublic(c) {
         next.soloChallenges = asArray(pick('soloChallenges', []));   // phase P: the challenge, never its progress
         next.workoutRatings = core().cleanRatings(pick('workoutRatings', {}));   // phase R: session ratings
         next.checkins = cleanCheckins(pick('checkins', {})); // phase V: daily check-ins
+        next.programs = cleanPrograms(pick('programs', [])); // phase Prg: user programs restored
+        next.programRun = cleanProgramRun(pick('programRun', null));   // phase Prg: run position
         // achievements are derived; only the ids already shown travel with a backup (phase D)
         var seenRep = pick('seenAchievements', null);
         if (seenRep) next.seenAchievements = asArray(seenRep);
@@ -888,6 +918,16 @@ function makePublic(c) {
         var prevCk = cleanCheckins(v[15]);
         Object.keys(prevCk).forEach(function (k) { if (!ck[k]) ck[k] = prevCk[k]; });
         if (Object.keys(ck).length) next.checkins = ck;
+        var prgs = cleanPrograms(v[16]), prgSeen = {};     // phase Prg: merge user programs by id, this phone's win
+        prgs.forEach(function (p) { if (p.id) prgSeen[p.id] = 1; });
+        cleanPrograms(pick('programs', [])).forEach(function (p) {
+          if (p.id && !prgSeen[p.id]) { prgs.push(p); prgSeen[p.id] = 1; }
+        });
+        next.programs = prgs;
+        if (!cleanProgramRun(v[17])) {                     // keep a run on this phone; otherwise take the backup's
+          var prIn = cleanProgramRun(pick('programRun', null));
+          if (prIn) next.programRun = prIn;
+        }
         var un = pick('userName', null);                 // merge: keep your name unless this phone has none
         if (un) tasks.push(kvGet('userName').then(function (cur) { if (!cur) return kvSet('userName', un); }));
         var cyc = pick('cycle', null);
@@ -902,6 +942,7 @@ function makePublic(c) {
       counts.routines = Object.keys(next.routines.templates || {}).length;
       counts.notes = Object.keys(next.notes || {}).length;
       counts.custom = next.custom.length;
+      counts.programs = asArray(next.programs).length;
       KEYS.forEach(function (key) { if (has(next, key)) tasks.push(kvSet(key, next[key])); });
       if (next.cycle) tasks.push(kvSet('cycle', next.cycle));   // opt-in only; never in KEYS/backups by default
       tasks.push(kvSet('onboarded', true));

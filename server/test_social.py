@@ -65,6 +65,89 @@ def jpeg_with_gps(w=3000, h=2000):
     out = io.BytesIO(); im.save(out, "JPEG", exif=exif); return out.getvalue()
 
 
+def push_checks(base, data):
+    """Web push for the PWA rest alert: /api/me/push stores subscriptions (only known push services),
+    /api/me/rest schedules one notification at the end of a rest and cancels it."""
+    ip = [0]
+    def c(method, path, body=None, token=None):
+        ip[0] += 1
+        return call(base, method, path, body, token=token, ip="10.22.0.%d" % (ip[0] % 250 + 1))
+    check(c("GET", "/api/me/push")[0] == 401, "push: needs a Friends login")
+    s, r, _ = c("POST", "/api/register", {"name": "Push Tester"})
+    T = r["token"]
+    s, r, _ = c("GET", "/api/me/push", token=T)
+    check(s == 200 and r["enabled"] is True and r["key"].startswith("BFakePublicKey") and r["subs"] == 0, "push: key and status for a signed-in user")
+    good = {"endpoint": "https://fcm.googleapis.com/fcm/send/abc123", "keys": {"p256dh": "B" + "A" * 86 + "==", "auth": "x" * 22 + "=="}}
+    check(c("POST", "/api/me/push", {"subscription": {"endpoint": "http://fcm.googleapis.com/x", "keys": good["keys"]}}, token=T)[0] == 400, "push: http endpoint refused")
+    check(c("POST", "/api/me/push", {"subscription": {"endpoint": "https://evil.example.com/x", "keys": good["keys"]}}, token=T)[0] == 400, "push: unknown push service refused")
+    check(c("POST", "/api/me/push", {"subscription": {"endpoint": good["endpoint"], "keys": {"p256dh": "short", "auth": "short"}}}, token=T)[0] == 400, "push: tiny keys refused")
+    s, r, _ = c("POST", "/api/me/push", {"subscription": good, "lang": "it"}, token=T)
+    check(s == 200 and r["subs"] == 1, "push: subscription stored")
+    good2 = {"endpoint": "https://web.push.apple.com/abc", "keys": {"p256dh": "C" * 87, "auth": "Y" * 22}}
+    check(c("POST", "/api/me/push", {"subscription": good2}, token=T)[1]["subs"] == 2, "push: a second device is a second subscription")
+    check(c("POST", "/api/me/push", {"subscription": good, "lang": "it"}, token=T)[1]["subs"] == 2, "push: the same endpoint updates in place")
+    soon = int(time.time() * 1000) + 600000
+    s, r, _ = c("POST", "/api/me/rest", {"until": soon, "next": "Panca piana · 80 kg × 5"}, token=T)
+    check(s == 200 and r.get("scheduled") is True, "rest: scheduled for a future rest")
+    k = sqlite3.connect(str(data / "social.db")); row = k.execute("SELECT until, next FROM rest_due").fetchone(); k.close()
+    check(row == (soon, "Panca piana · 80 kg × 5"), "rest: due time and next text saved")
+    check(c("POST", "/api/me/rest", {"until": soon - 1200000}, token=T)[1].get("scheduled") is False, "rest: too far ahead is not scheduled")
+    k = sqlite3.connect(str(data / "social.db")); n = k.execute("SELECT COUNT(*) FROM rest_due").fetchone()[0]; k.close()
+    check(n == 0, "rest: an out-of-range rest cancels the pending one")
+    c("POST", "/api/me/rest", {"until": soon}, token=T)
+    check(c("POST", "/api/me/rest", {"until": 0}, token=T)[1].get("scheduled") is False, "rest: until 0 cancels (skip/finish)")
+    check(c("POST", "/api/me/rest", {"until": "soon"}, token=T)[0] == 400, "rest: non-numeric time refused")
+    check(c("POST", "/api/me/rest", {"until": soon})[0] == 401, "rest: needs a login")
+    s, r, _ = c("DELETE", "/api/me/push", {"endpoint": good["endpoint"]}, token=T)
+    check(s == 200 and r["subs"] == 1, "push: unsubscribe one device")
+    s, r, _ = c("DELETE", "/api/me/push", {"endpoint": good2["endpoint"]}, token=T)
+    check(r["subs"] == 0 and c("POST", "/api/me/rest", {"until": soon}, token=T)[1].get("scheduled") is False, "rest: nothing scheduled without a subscription")
+    check("Traceback" not in json.dumps(r), "push endpoints respond cleanly")
+
+
+def push_unit(data):
+    """In-process: the due-rest flush sends one notification in the subscription's language and drops subscriptions
+    the push service rejected (404/410)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("gym_social_push_unit", str(HERE / "social.py"))
+    soc = importlib.util.module_from_spec(spec); spec.loader.exec_module(soc)
+    tmp = Path(tempfile.mkdtemp(prefix="gym-push-unit-"))
+    soc.DATA = tmp; soc.MEDIA = tmp / "media"; soc.DB_PATH = tmp / "social.db"
+    soc.init_db()
+    con = soc.db()
+    con.execute("INSERT INTO users (id, token_hash, name, code, created) VALUES ('u1','h','A','C1',1)")
+    con.execute("INSERT INTO push_subs VALUES ('s1','u1','https://fcm.googleapis.com/fcm/send/a','p','a','it',1)")
+    con.execute("INSERT INTO push_subs VALUES ('s2','u1','https://web.push.apple.com/b','p','a','en',2)")
+    con.execute("INSERT INTO rest_due VALUES ('u1', 5000, 'Panca piana · 80 kg × 5', 1)")
+    con.close()
+    sent = []
+    def fake(sub, payload):
+        sent.append((sub["id"], payload))
+        return (False, 410) if sub["id"] == "s2" else (True, None)
+    soc.flush_due_rest(now=4999, sender=fake)
+    check(sent == [], "flush: nothing before the rest is over")
+    soc.flush_due_rest(now=5000, sender=fake)
+    check(len(sent) == 2 and sent[0][1]["title"] == "Recupero finito" and sent[0][1]["body"] == "Panca piana · 80 kg × 5"
+          and sent[0][1]["tag"] == "sollevo-rest", "flush: one notification per device, title in its language, next text as body")
+    check(sent[1][1]["title"] == "Rest over", "flush: English subscription gets the English title")
+    con = soc.db()
+    check(con.execute("SELECT COUNT(*) FROM push_subs WHERE id='s2'").fetchone()[0] == 0
+          and con.execute("SELECT COUNT(*) FROM push_subs WHERE id='s1'").fetchone()[0] == 1,
+          "flush: 410 subscription dropped, good one kept")
+    check(con.execute("SELECT COUNT(*) FROM rest_due").fetchone()[0] == 0, "flush: due rest removed (one shot)")
+    con.close()
+    check(soc.rest_push_payload("en", "")["body"] == "Time for your next set" and soc.rest_push_payload("it", "")["body"] == "È ora della prossima serie",
+          "push text defaults")
+    check(soc.clean_subscription({"subscription": {"endpoint": "https://updates.push.services.mozilla.com/wpush/v2/x",
+          "keys": {"p256dh": "A" * 87, "auth": "B" * 22}}})["lang"] == "en", "subscription defaults to English")
+    src = Path(os.environ.get("GYM_SRC", os.path.expanduser("~/projects/services/serverchat/static/gym"))) / "lang" / "it.json"
+    if src.exists():
+        it = json.loads(src.read_text("utf-8"))
+        check(it.get("push.rest.title") == "Recupero finito" and it.get("push.rest.body") == "È ora della prossima serie",
+              "push: server's Italian push title/default body equal the app's lang/it.json")
+    import shutil; shutil.rmtree(tmp, ignore_errors=True)
+
+
 def mail_lang(base):
     """Emails follow the app's language: `lang` in the request (it -> Italian, anything else -> English)."""
     import importlib.util
@@ -268,6 +351,7 @@ def main():
         def log_message(self, *a): pass
     stub = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Stub); threading.Thread(target=stub.serve_forever, daemon=True).start()
     env = dict(os.environ, DATA_DIR=str(data), PORT=str(port), AUTH_DEBUG="1",
+               VAPID_PUBLIC_KEY="BFakePublicKeyForTests_0123456789abcdef", VAPID_PRIVATE_KEY="fake-private-key-for-tests",
                OWNER_UPSTREAM="http://127.0.0.1:%d" % stub.server_address[1])
     proc = subprocess.Popen([sys.executable, str(HERE / "social.py")], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     base = "http://127.0.0.1:%d" % port
@@ -537,6 +621,8 @@ def main():
         check(codes.count(429) >= 1, "register is rate limited per IP")
         check(call(base, "POST", "/api/posts", {"caption": "x" * 20000}, token=B)[0] == 413, "oversized JSON -> 413")
 
+        push_checks(base, data)
+        push_unit(data)
         accounts(base)
         mail_lang(base)
         challenges(base)
