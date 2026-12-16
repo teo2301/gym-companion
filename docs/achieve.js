@@ -22,10 +22,13 @@
 'use strict';
 
 var DAY = 86400000;
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }     // plain text
+function TH(k, v) { return global.I18n ? global.I18n.h(k, v) : k; }    // HTML: values escaped
 var MOUNT = 'weekQuests';
 var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /* Achievement count -> profile badge. Plain words, no grades or scores. */
-var BADGES = [[20, 'Seasoned'], [15, 'Well travelled'], [10, 'Strong'], [6, 'Consistent'], [3, 'Building habits'], [0, 'Getting started']];
+var BADGES = [[20, T('ach.badge.seasoned')], [15, T('ach.badge.travelled')], [10, T('ach.badge.strong')], [6, T('ach.badge.consistent')],
+  [3, T('ach.badge.habits')], [0, T('ach.badge.starting')]];
 /* Hairstyle unlocks by position in Lifter.hairs(): the first two are free, the rest arrive with
  * achievements. The style the person is already wearing always stays available. */
 /* Gym backgrounds (phase Q): the scene unlock rules, as data. The five named scenes arrive with a
@@ -47,7 +50,7 @@ var OUTFIT_AT = {
   'top:goldtrim': {ach: 'tier_advanced'}, 'bottom:goldtrim': {ach: 'tier_advanced'}
 };
 var TARGETS = {muscle_sets: 6, workouts: 3, sets: 40, minutes: 120, volume: 8000};
-var GROUP_TITLES = {consistency: 'Consistency', strength: 'Strength', exploration: 'Exploration', level: 'Level'};
+var GROUP_TITLES = {consistency: T('ach.group.consistency'), strength: T('ach.group.strength'), exploration: T('ach.group.exploration'), level: T('ach.group.level')};
 var GROUPS = ['consistency', 'strength', 'exploration', 'level'];
 
 var state = {count: 0, data: null}, cache = {sig: null, data: null}, bootP = null;
@@ -64,7 +67,10 @@ function byName(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
 // Weights are stored in kg and shown in the chosen unit (Settings → Units).
 function U() { var G = global.GymCore; return G && G.unit ? G.unit() : 'kg'; }
 function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
-function fmt(n) { return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function fmt(n) {
+  if (global.I18n) return global.I18n.num(Math.round(num(n)), {maximumFractionDigits: 0});   // 8,000 / 8000 (it)
+  return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
 function esc(t) {
   return global.esc ? global.esc(t) : String(t == null ? '' : t).replace(/[&<>"]/g, function (c) {
     return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
@@ -77,60 +83,60 @@ function esc(t) {
 function lvl(c, key) { return c.rates[key] ? c.rates[key].level_index : -1; }
 
 var DEFS = [
-  {id: 'first_workout', group: 'consistency', rank: 1, title: 'First workout', desc: 'Log your first workout.',
+  {id: 'first_workout', group: 'consistency', rank: 1, title: T('ach.firstWorkout.title'), desc: T('ach.firstWorkout.desc'),
     test: function (c) { return c.sessionCount >= 1; }},
-  {id: 'workouts_10', group: 'consistency', rank: 1, title: '10 workouts', desc: 'Log 10 workouts.',
+  {id: 'workouts_10', group: 'consistency', rank: 1, title: T('ach.workouts.title', {n: 10}), desc: T('ach.workouts.desc', {n: 10}),
     test: function (c) { return c.sessionCount >= 10; }},
-  {id: 'workouts_50', group: 'consistency', rank: 2, title: '50 workouts', desc: 'Log 50 workouts.',
+  {id: 'workouts_50', group: 'consistency', rank: 2, title: T('ach.workouts.title', {n: 50}), desc: T('ach.workouts.desc', {n: 50}),
     test: function (c) { return c.sessionCount >= 50; }},
-  {id: 'workouts_100', group: 'consistency', rank: 3, title: '100 workouts', desc: 'Log 100 workouts.',
+  {id: 'workouts_100', group: 'consistency', rank: 3, title: T('ach.workouts.title', {n: 100}), desc: T('ach.workouts.desc', {n: 100}),
     test: function (c) { return c.sessionCount >= 100; }},
-  {id: 'streak_4', group: 'consistency', rank: 2, title: '4-week streak', desc: 'Train in 4 weeks in a row.',
+  {id: 'streak_4', group: 'consistency', rank: 2, title: T('ach.streak.title', {n: 4}), desc: T('ach.streak.desc', {n: 4}),
     test: function (c) { return c.streak >= 4; }},
-  {id: 'streak_12', group: 'consistency', rank: 3, title: '12-week streak', desc: 'Train in 12 weeks in a row.',
+  {id: 'streak_12', group: 'consistency', rank: 3, title: T('ach.streak.title', {n: 12}), desc: T('ach.streak.desc', {n: 12}),
     test: function (c) { return c.streak >= 12; }},
-  {id: 'challenge_done', group: 'consistency', rank: 2, title: 'Challenge complete', desc: 'Reach the target of a solo challenge.',
+  {id: 'challenge_done', group: 'consistency', rank: 2, title: T('ach.challengeDone.title'), desc: T('ach.challengeDone.desc'),
     test: function (c) { return num(c.challengesDone) >= 1; }},
 
-  {id: 'first_pr', group: 'strength', rank: 1, title: 'First record', desc: 'Beat one of your own bests.',
+  {id: 'first_pr', group: 'strength', rank: 1, title: T('ach.firstPr.title'), desc: T('ach.firstPr.desc'),
     test: function (c) { return c.prs >= 1; }},
-  {id: 'bench_bw', group: 'strength', rank: 2, title: 'Bench bodyweight', desc: 'Bench press 1\u00d7 your bodyweight (estimated 1RM).',
+  {id: 'bench_bw', group: 'strength', rank: 2, title: T('ach.benchBw.title'), desc: T('ach.benchBw.desc'),
     test: function (c) { return lvl(c, 'bench') >= 2; }},
-  {id: 'squat_150', group: 'strength', rank: 2, title: 'Squat 1.5\u00d7 bodyweight', desc: 'Squat 1.5\u00d7 your bodyweight (estimated 1RM).',
+  {id: 'squat_150', group: 'strength', rank: 2, title: T('ach.squat150.title'), desc: T('ach.squat150.desc'),
     test: function (c) { return lvl(c, 'squat') >= 2; }},
-  {id: 'deadlift_200', group: 'strength', rank: 3, title: 'Deadlift 2\u00d7 bodyweight', desc: 'Deadlift 2\u00d7 your bodyweight (estimated 1RM).',
+  {id: 'deadlift_200', group: 'strength', rank: 3, title: T('ach.deadlift200.title'), desc: T('ach.deadlift200.desc'),
     test: function (c) { return lvl(c, 'deadlift') >= 2; }},
-  {id: 'press_075', group: 'strength', rank: 2, title: 'Press 0.75\u00d7 bodyweight', desc: 'Overhead press 0.75\u00d7 your bodyweight (estimated 1RM).',
+  {id: 'press_075', group: 'strength', rank: 2, title: T('ach.press075.title'), desc: T('ach.press075.desc'),
     test: function (c) { return lvl(c, 'press') >= 2; }},
-  {id: 'advanced_lift', group: 'strength', rank: 3, title: 'Advanced lift', desc: 'Reach Advanced on any lift.',
+  {id: 'advanced_lift', group: 'strength', rank: 3, title: T('ach.advancedLift.title'), desc: T('ach.advancedLift.desc'),
     test: function (c) { return c.advanced; }},
-  {id: 'goal_reached', group: 'strength', rank: 2, title: 'Goal reached', desc: 'Reach a lift goal you set.',
+  {id: 'goal_reached', group: 'strength', rank: 2, title: T('ach.goalReached.title'), desc: T('ach.goalReached.desc'),
     test: function (c) { return num(c.goalsReached) >= 1; }},
 
-  {id: 'ex_10', group: 'exploration', rank: 1, title: '10 exercises', desc: 'Try 10 different exercises.',
+  {id: 'ex_10', group: 'exploration', rank: 1, title: T('ach.ex.title', {n: 10}), desc: T('ach.ex.desc', {n: 10}),
     test: function (c) { return c.exercises >= 10; }},
-  {id: 'ex_25', group: 'exploration', rank: 2, title: '25 exercises', desc: 'Try 25 different exercises.',
+  {id: 'ex_25', group: 'exploration', rank: 2, title: T('ach.ex.title', {n: 25}), desc: T('ach.ex.desc', {n: 25}),
     test: function (c) { return c.exercises >= 25; }},
-  {id: 'ex_40', group: 'exploration', rank: 3, title: '40 exercises', desc: 'Try 40 different exercises.',
+  {id: 'ex_40', group: 'exploration', rank: 3, title: T('ach.ex.title', {n: 40}), desc: T('ach.ex.desc', {n: 40}),
     test: function (c) { return c.exercises >= 40; }},
-  {id: 'all_muscles', group: 'exploration', rank: 3, title: 'Full coverage', desc: 'Train all 18 muscles at least once.',
+  {id: 'all_muscles', group: 'exploration', rank: 3, title: T('ach.allMuscles.title'), desc: T('ach.allMuscles.desc'),
     test: function (c) { return c.musclesTrained >= 18; }},
-  {id: 'core_work', group: 'exploration', rank: 1, title: 'Core work', desc: 'Log a set for your abs or obliques.',
+  {id: 'core_work', group: 'exploration', rank: 1, title: T('ach.coreWork.title'), desc: T('ach.coreWork.desc'),
     test: function (c) { return c.core; }},
-  {id: 'cardio', group: 'exploration', rank: 1, title: 'Cardio too', desc: 'Log a cardio session.',
+  {id: 'cardio', group: 'exploration', rank: 1, title: T('ach.cardio.title'), desc: T('ach.cardio.desc'),
     test: function (c) { return c.cardio; }},
 
-  {id: 'lv_5', group: 'level', rank: 1, title: 'Level 5', desc: 'Reach lifter level 5.',
+  {id: 'lv_5', group: 'level', rank: 1, title: T('ach.lv.title', {n: 5}), desc: T('ach.lv.desc', {n: 5}),
     test: function (c) { return c.lv >= 5; }},
-  {id: 'lv_10', group: 'level', rank: 1, title: 'Level 10', desc: 'Reach lifter level 10.',
+  {id: 'lv_10', group: 'level', rank: 1, title: T('ach.lv.title', {n: 10}), desc: T('ach.lv.desc', {n: 10}),
     test: function (c) { return c.lv >= 10; }},
-  {id: 'lv_20', group: 'level', rank: 2, title: 'Level 20', desc: 'Reach lifter level 20.',
+  {id: 'lv_20', group: 'level', rank: 2, title: T('ach.lv.title', {n: 20}), desc: T('ach.lv.desc', {n: 20}),
     test: function (c) { return c.lv >= 20; }},
-  {id: 'lv_30', group: 'level', rank: 3, title: 'Level 30', desc: 'Reach lifter level 30.',
+  {id: 'lv_30', group: 'level', rank: 3, title: T('ach.lv.title', {n: 30}), desc: T('ach.lv.desc', {n: 30}),
     test: function (c) { return c.lv >= 30; }},
-  {id: 'lv_40', group: 'level', rank: 4, title: 'Level 40', desc: 'Reach lifter level 40.',
+  {id: 'lv_40', group: 'level', rank: 4, title: T('ach.lv.title', {n: 40}), desc: T('ach.lv.desc', {n: 40}),
     test: function (c) { return c.lv >= 40; }},
-  {id: 'tier_advanced', group: 'level', rank: 4, title: 'Advanced tier', desc: 'Reach the Advanced tier.',
+  {id: 'tier_advanced', group: 'level', rank: 4, title: T('ach.tierAdvanced.title'), desc: T('ach.tierAdvanced.desc'),
     test: function (c) { return c.tierIndex >= 3; }}
 ];
 
@@ -298,16 +304,16 @@ function focusMuscle(ctx, sessions, opts) {
 function questDefs(muscle) {
   return [
     {kind: 'muscle_sets', muscle: muscle, icon: '\uD83C\uDFAF', unit: 'sets', target: TARGETS.muscle_sets,
-      title: TARGETS.muscle_sets + ' sets for ' + lower(muscle),
-      desc: 'Do ' + TARGETS.muscle_sets + ' sets for ' + lower(muscle) + ' this week \u2014 it has had the least work lately.'},
+      title: T('ach.q.muscle.title', {n: TARGETS.muscle_sets, muscle: lower(muscle)}),
+      desc: T('ach.q.muscle.desc', {n: TARGETS.muscle_sets, muscle: lower(muscle)})},
     {kind: 'workouts', icon: '\uD83D\uDCC5', unit: 'workouts', target: TARGETS.workouts,
-      title: 'Train ' + TARGETS.workouts + ' times', desc: 'Any session counts \u2014 a short one is still a win.'},
+      title: T('ach.q.workouts.title', {n: TARGETS.workouts}), desc: T('ach.q.workouts.desc')},
     {kind: 'sets', icon: '\uD83C\uDFCB', unit: 'sets', target: TARGETS.sets,
-      title: TARGETS.sets + ' working sets', desc: 'Log ' + TARGETS.sets + ' working sets this week.'},
+      title: T('ach.q.sets.title', {n: TARGETS.sets}), desc: T('ach.q.sets.desc', {n: TARGETS.sets})},
     {kind: 'minutes', icon: '\u23F1', unit: 'minutes', target: TARGETS.minutes,
-      title: TARGETS.minutes + ' minutes of training', desc: 'Steady time on your feet adds up.'},
+      title: T('ach.q.minutes.title', {n: TARGETS.minutes}), desc: T('ach.q.minutes.desc')},
     {kind: 'volume', icon: '\u2696\uFE0F', unit: 'kg', target: TARGETS.volume,
-      title: fmt(cvv(TARGETS.volume)) + ' ' + U() + ' lifted', desc: 'Total weight moved, by Sunday.'}
+      title: T('ach.q.volume.title', {w: fmt(cvv(TARGETS.volume)), unit: U()}), desc: T('ach.q.volume.desc')}
   ];
 }
 
@@ -456,12 +462,12 @@ function sortedQuests(data) {
   });
 }
 function progressText(q) {
-  if (q.done) return 'Done';
+  if (q.done) return T('ach.q.done');
   var v = Math.round(q.progress);
-  if (q.unit === 'sets') return v + ' of ' + q.target + ' sets';
-  if (q.unit === 'workouts') return v + ' of ' + q.target + ' workouts';
-  if (q.unit === 'minutes') return v + ' of ' + q.target + ' minutes';
-  return fmt(cvv(v)) + ' of ' + fmt(cvv(q.target)) + ' ' + U();
+  if (q.unit === 'sets') return T('ach.q.ofSets', {v: v, n: q.target});
+  if (q.unit === 'workouts') return T('ach.q.ofWorkouts', {v: v, n: q.target});
+  if (q.unit === 'minutes') return T('ach.q.ofMinutes', {v: v, n: q.target});
+  return T('ach.q.ofWeight', {v: fmt(cvv(v)), n: fmt(cvv(q.target)), unit: U()});
 }
 
 function questNode(q) {
@@ -511,12 +517,12 @@ function renderCard(el, data) {
   if (!rows.length) { el.style.display = 'none'; return; }
   el.style.display = '';
   var card = node('div', 'tw'), head = node('div', 'twh');
-  head.appendChild(node('b', null, 'This week'));
+  head.appendChild(node('b', null, T('wk.thisWeek')));
   var done = data.quests.filter(function (q) { return q.done; }).length;
-  head.appendChild(node('small', null, done ? done + ' of ' + data.quests.length + ' done' : data.weekLabel));
+  head.appendChild(node('small', null, done ? T('ach.card.done', {d: done, n: data.quests.length}) : data.weekLabel));
   card.appendChild(head);
   rows.slice(0, 3).forEach(function (r) { card.appendChild(r.node); });
-  var btn = node('button', 'twbtn', 'See all');
+  var btn = node('button', 'twbtn', T('common.seeAll'));
   btn.type = 'button';
   btn.onclick = function () { if (global.buzz) global.buzz(); openAll(data); };
   card.appendChild(btn);
@@ -538,9 +544,9 @@ function openAll(data) {
   var earnedIds = asArray(data.earned);
   /* phase L: the goals have their own small group at the top of the sheet, above the achievements */
   var goalList = global.Goals && global.Goals.rows ? global.Goals.rows() : [];
-  var goalsBlock = goalList.length ? '<div class="achhead" style="margin-top:18px"><b>Lift goals</b><small>' +
-    goalList.length + ' of ' + (global.Goals.MAX || 3) + '</small></div>' +
-    '<p class="sub" style="margin:2px 0 4px">Set from an exercise\u2019s page, in Progress.</p>' +
+  var goalsBlock = goalList.length ? '<div class="achhead" style="margin-top:18px"><b>' + TH('prog.liftGoals') + '</b><small>' +
+    TH('ach.nOf', {n: goalList.length, m: global.Goals.MAX || 3}) + '</small></div>' +
+    '<p class="sub" style="margin:2px 0 4px">' + TH('ach.goalsSub') + '</p>' +
     global.Goals.sheetRows(goalList) : '';
   /* phase P: solo challenges have their own small group too, with the one button that makes them */
   var soloBlock = (global.Solo && global.Solo.sheetBlock) ? global.Solo.sheetBlock() : '';
@@ -554,11 +560,11 @@ function openAll(data) {
           '<span>' + esc(d.desc) + '</span></div></div>';
       }).join('') + '</div>';
   }).join('');
-  global.openSheet('<h2 style="margin:0 0 2px;font-size:24px">This week</h2>' +
-    '<p class="sub" style="margin-bottom:10px">' + esc(label) + ' \u00b7 new quests on Monday.</p>' + rows + goalsBlock + soloBlock +
-    '<div class="achhead" style="margin-top:18px"><b>Achievements</b><small>' + earnedIds.length + ' of ' + data.list.length + '</small></div>' +
+  global.openSheet('<h2 style="margin:0 0 2px;font-size:24px">' + TH('wk.thisWeek') + '</h2>' +
+    '<p class="sub" style="margin-bottom:10px">' + TH('ach.sheetSub', {label: label}) + '</p>' + rows + goalsBlock + soloBlock +
+    '<div class="achhead" style="margin-top:18px"><b>' + TH('pv.achievements') + '</b><small>' + TH('ach.nOf', {n: earnedIds.length, m: data.list.length}) + '</small></div>' +
     '<p class="sub" style="margin:2px 0 10px">\uD83C\uDFC5 ' + esc(badge(earnedIds.length).name) + '</p>' + ach +
-    '<button class="twbtn" id="achDone">Done</button>');
+    '<button class="twbtn" id="achDone">' + TH('common.done') + '</button>');
   var b = document.getElementById('achDone');
   if (b) b.onclick = function () { if (global.closeSheet) global.closeSheet(); };
   if (goalsBlock && global.Goals && global.Goals.wireSheetRows) global.Goals.wireSheetRows(document.getElementById('sheetBody'));
@@ -578,7 +584,7 @@ function renderProfile(el, card) {
     if (!data.count) return;
     var head = node('div', 'achhead');
     head.appendChild(node('b', null, badge(data.count).name));
-    head.appendChild(node('small', null, data.count + ' of ' + data.list.length));
+    head.appendChild(node('small', null, T('ach.nOf', {n: data.count, m: data.list.length})));
     el.appendChild(head);
     earnedRows(data, 6).forEach(function (d) {
       var row = node('div', 'achrow on');
@@ -590,7 +596,7 @@ function renderProfile(el, card) {
       t.appendChild(node('span', null, d.desc));
       row.appendChild(ic); row.appendChild(t); el.appendChild(row);
     });
-    var btn = node('button', 'twbtn', 'See all ' + data.list.length);
+    var btn = node('button', 'twbtn', T('ach.seeAllN', {n: data.list.length}));
     btn.type = 'button';
     btn.onclick = function () { if (global.buzz) global.buzz(); openAll(data); };
     el.appendChild(btn);
@@ -624,11 +630,10 @@ function firstRunSheet(data) {
     return '<div class="achrow on" data-ach="' + d.id + '"><span class="achic" aria-hidden="true">\u2713</span>' +
       '<div class="acht"><b>' + esc(d.title) + '</b><span>' + esc(d.desc) + '</span></div></div>';
   }).join('');
-  global.openSheet('<h2 style="margin:0 0 4px;font-size:24px">You\u2019ve already earned ' + data.count + '</h2>' +
-    '<p class="sub" style="margin-bottom:10px">Worked out from your history \u2014 nothing to catch up on. ' +
-    'New ones arrive as you train; nothing here changes your level.</p>' +
-    '<div class="achhead"><b>' + esc(badge(data.count).name) + '</b><small>' + data.count + ' of ' + data.list.length + '</small></div>' +
-    rows + '<button class="twbtn" id="achDone">Done</button>');
+  global.openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + TH('ach.first.title', {n: data.count}) + '</h2>' +
+    '<p class="sub" style="margin-bottom:10px">' + TH('ach.first.sub') + '</p>' +
+    '<div class="achhead"><b>' + esc(badge(data.count).name) + '</b><small>' + TH('ach.nOf', {n: data.count, m: data.list.length}) + '</small></div>' +
+    rows + '<button class="twbtn" id="achDone">' + TH('common.done') + '</button>');
   var b = document.getElementById('achDone');
   if (b) b.onclick = function () { if (global.closeSheet) global.closeSheet(); };
 }
@@ -641,7 +646,7 @@ function notify(data) {
     if (!ch.fresh.length) return;
     return global.Store.set('seenAchievements', unionSeen(seen, data.earned)).then(function () {
       var last = ch.fresh[ch.fresh.length - 1], d = byId(last);
-      if (global.toastOk) global.toastOk(ch.fresh.length === 1 ? 'Achievement: ' + (d ? d.title : '') : ch.fresh.length + ' new achievements');
+      if (global.toastOk) global.toastOk(ch.fresh.length === 1 ? T('ach.toast.one', {title: d ? d.title : ''}) : T('ach.toast.many', {n: ch.fresh.length}));
     });
   }).catch(function () {});
 }

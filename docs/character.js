@@ -81,6 +81,22 @@
   var outfit = {top: {id: 'kit', colour: null}, bottom: {id: 'kit', colour: null}};
   var cache = {}, busy = {}, layerArt = {};
 
+  /* Names shown in Settings: the English here is the fallback, the language's word comes from lang/ by id.
+     i18n-prefix: chr.hair. chr.hairColour. chr.colour. chr.top. chr.bottom. */
+  function TH(k, v) { return window.I18n ? window.I18n.h(k, v) : k; }
+  function named(item, key) {
+    var o = {}, k;
+    for (k in item) if (Object.prototype.hasOwnProperty.call(item, k)) o[k] = item[k];
+    if (window.I18n) o.name = window.I18n.tOr(key, item.name);
+    return o;
+  }
+  function wearList(list, slot) {
+    return list.map(function (it) {
+      var o = named(it, 'chr.' + slot + '.' + it.id);
+      if (it.colourways) o.colourways = it.colourways.map(function (c) { return named(c, 'chr.colour.' + c.id); });
+      return o;
+    });
+  }
   function rgb(hex) { var n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
   function level(score) { return !(score >= 0) ? 1 : Math.min(5, Math.floor(score) + 1); }
   function bodyNow() { return body || (sexHint === 'female' ? 'f' : 'm'); }
@@ -276,7 +292,7 @@
     var url = stock(tone) ? src(b, lv) : (cache[k] || src(b, lv));
     if (!stock(tone) && !cache[k]) tint(b, lv, tone);
     var o = '<svg class="lifter lv' + lv + (opts.cls ? ' ' + opts.cls : '') + '" viewBox="0 0 ' + BOX + ' ' + BOX +
-      '" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-label="Lifter level ' + lv + '">';
+      '" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-label="' + TH('chr.levelAria', {lv: lv}) + '">';
     if (lv >= 4) {   // the sheet's level 4 (accent) and level 5 (gold) glows; style= so var() resolves
       var gc = lv >= 5 ? '#ffc23a' : 'var(--volt,#d7ff3e)', id = 'lfa' + lv;
       o += '<defs><radialGradient id="' + id + '" cx="50%" cy="50%" r="50%"><stop offset="0" style="stop-color:' + gc + ';stop-opacity:' + (lv >= 5 ? '.42' : '.28') + '"/>' +
@@ -292,9 +308,10 @@
     tones: function () { return TONE_ORDER.map(function (k) { return {id: k, color: TONES[k][0]}; }); },
     setBody: setBody, setSex: setSex, body: bodyNow, chosenBody: function () { return body; }, level: level,
     setHair: setHair, hair: function () { return hairNow(bodyNow()); },
-    hairs: function () { return HAIRS[bodyNow()].slice(); }, watchImages: watchImages,
-    setHairColor: setHairColor, hairColor: function () { return hairColor; }, hairColors: function () { return HAIR_COLORS.slice(); },
+    hairs: function () { var b = bodyNow(); return HAIRS[b].map(function (h) { return named(h, 'chr.hair.' + b + '.' + h.id); }); }, watchImages: watchImages,
+    setHairColor: setHairColor, hairColor: function () { return hairColor; },
+    hairColors: function () { return HAIR_COLORS.map(function (c) { return named(c, 'chr.hairColour.' + c.id); }); },
     setTop: setTop, setBottom: setBottom, top: function () { return worn('top'); }, bottom: function () { return worn('bottom'); },
-    tops: function () { return TOPS.slice(); }, bottoms: function () { return BOTTOMS.slice(); },
-    garmentColors: function () { return WEAR_COLORS.slice(); }};
+    tops: function () { return wearList(TOPS, 'top'); }, bottoms: function () { return wearList(BOTTOMS, 'bottom'); },
+    garmentColors: function () { return WEAR_COLORS.map(function (c) { return named(c, 'chr.colour.' + c.id); }); }};
 })();

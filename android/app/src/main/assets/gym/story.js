@@ -31,12 +31,18 @@ function esc(t) {
   return global.esc ? global.esc(String(t == null ? '' : t)) : String(t == null ? '' : t)
     .replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; });
 }
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }
+function TH(k, v) { return global.I18n ? global.I18n.h(k, v) : k; }
+function N(x, o) { return global.I18n ? global.I18n.num(x, o) : String(x); }
 function tick() { if (typeof global.buzz === 'function') global.buzz(); }
-function fmt(n) { return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function fmt(n) {
+  if (global.I18n && global.I18n.lang && global.I18n.lang() !== 'en') return N(Math.round(num(n)));
+  return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
 // Weights are stored in kg and shown in the chosen unit (Settings → Units).
 function U() { var G = global.GymCore; return G && G.unit ? G.unit() : 'kg'; }
 function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
-function kg(w) { return String(Math.round(cvv(w) * 10) / 10); }
+function kg(w) { var v = Math.round(cvv(w) * 10) / 10; return global.I18n ? N(v, {maximumFractionDigits: 1, useGrouping: false}) : String(v); }
 function niceDate(ds) {
   return /^\d{4}-\d{2}-\d{2}$/.test(String(ds || ''))
     ? new Date(ds + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {day: 'numeric', month: 'short', year: 'numeric'})
@@ -44,13 +50,18 @@ function niceDate(ds) {
 }
 /* "Bench Press (Barbell)" -> "Bench Press": the equipment suffix is noise on a card. */
 function shortName(n) {
-  return String(n || '').replace(/\s*\((Barbell|Dumbbell|Machine|Cable|Smith Machine|Bodyweight|Band|Kettlebell)\)\s*$/i, '');
+  var s = String(n || '').replace(/\s*\((Barbell|Dumbbell|Machine|Cable|Smith Machine|Bodyweight|Band|Kettlebell)\)\s*$/i, '');
+  return global.I18n && global.I18n.exName ? global.I18n.exName(s) : s;
 }
 function hours(min) { var m = num(min); return m >= 60 ? Math.round(m / 60) + ' h' : Math.round(m) + ' min'; }
 /* The engine labels year months "Jan"…; the card says the whole name. */
 function fullMonth(label) {
   var l = String(label || '');
-  for (var i = 0; i < MONTHS.length; i++) if (MONTHS[i].slice(0, 3) === l.slice(0, 3)) return MONTHS[i];
+  for (var i = 0; i < MONTHS.length; i++) if (MONTHS[i].slice(0, 3) === l.slice(0, 3)) {
+    if (!global.I18n || global.I18n.lang() === 'en') return MONTHS[i];
+    var m = global.I18n.date(new Date(2000, i, 15), {month: 'long'});
+    return m.charAt(0).toUpperCase() + m.slice(1);
+  }
   return l;
 }
 function muscleName(id) {
@@ -63,7 +74,8 @@ function muscleName(id) {
 function tierOf(lv) { return Math.max(0, Math.min(4, Math.floor((Math.max(1, num(lv, 1)) - 1) / 10))); }
 function tierName(t) {
   var L = (global.GymCore && global.GymCore.LEVELS) || ['Beginner', 'Novice', 'Intermediate', 'Advanced', 'Elite'];
-  return L[t] || L[0];
+  var en = L[t] || L[0];
+  return global.I18n ? global.I18n.tOr('level.' + String(en).toLowerCase(), en) : en;
 }
 
 /* ---------- the cards (data only) ---------- */
@@ -80,23 +92,23 @@ function cards(D) {
   if (num(t.workouts) > 0) {
     var days = num(t.active_days);
     out.push({
-      id: 'workouts', kicker: 'Workouts', loud: true,
-      value: fmt(t.workouts), unit: num(t.workouts) === 1 ? 'workout' : 'workouts',
-      line: fmt(t.sets) + ' sets \u00b7 ' + hours(t.minutes) + ' of training' +
-        (days ? ' \u00b7 ' + fmt(days) + ' days in the gym' : ''),
+      id: 'workouts', kicker: T('story.k.workouts'), loud: true,
+      value: fmt(t.workouts), unit: T('story.u.workouts', {n: num(t.workouts)}),
+      line: days ? T('story.l.workoutsDays', {sets: fmt(t.sets), time: hours(t.minutes), days: fmt(days)})
+        : T('story.l.workouts', {sets: fmt(t.sets), time: hours(t.minutes)}),
       art: null,
-      share: {title: fmt(t.workouts) + ' workouts', kind: 'done',
-        text: (days ? days + ' active days \u00b7 ' : '') + hours(t.minutes) + ' of training'}
+      share: {title: T('story.s.workouts', {n: fmt(t.workouts)}), kind: 'done',
+        text: days ? T('story.s.daysTime', {days: days, time: hours(t.minutes)}) : T('story.s.time', {time: hours(t.minutes)})}
     });
   }
 
   /* 2. weight moved, in tonnes (kg / 1000), the way the wrap's tiles say it */
   if (num(t.volume) >= 1000) {
     out.push({
-      id: 'volume', kicker: 'Volume', value: kg(num(t.volume) / 1000), unit: U() === 'lb' ? 'thousand lb' : 'tonnes',
-      line: fmt(t.reps) + ' reps lifted over ' + fmt(t.workouts) + ' sessions',
+      id: 'volume', kicker: T('story.k.volume'), value: kg(num(t.volume) / 1000), unit: T(U() === 'lb' ? 'story.u.klb' : 'story.u.tonnes'),
+      line: T('story.l.volume', {reps: fmt(t.reps), n: fmt(t.workouts)}),
       art: null,
-      share: {title: kg(num(t.volume) / 1000) + (U() === 'lb' ? 'k lb lifted' : ' tonnes lifted'), kind: 'done', text: fmt(t.reps) + ' reps in a year'}
+      share: {title: T(U() === 'lb' ? 'story.s.volLb' : 'story.s.volT', {v: kg(num(t.volume) / 1000)}), kind: 'done', text: T('story.s.repsYear', {reps: fmt(t.reps)})}
     });
   }
 
@@ -109,10 +121,10 @@ function cards(D) {
   });
   if (heavy) {
     out.push({
-      id: 'biggest', kicker: 'Heaviest lift', value: kg(heavy.w), unit: U(),
-      line: shortName(heavy.ex) + ' \u00b7 ' + heavy.r + ' reps \u00b7 ' + niceDate(heavy.date),
+      id: 'biggest', kicker: T('story.k.biggest'), value: kg(heavy.w), unit: U(),
+      line: T('story.l.exRepsDate', {ex: shortName(heavy.ex), reps: heavy.r, date: niceDate(heavy.date)}),
       art: null,
-      share: {title: kg(heavy.w) + ' ' + U(), kind: 'best', text: shortName(heavy.ex) + ' \u00b7 ' + heavy.r + ' reps'}
+      share: {title: kg(heavy.w) + ' ' + U(), kind: 'best', text: T('story.l.exReps', {ex: shortName(heavy.ex), reps: heavy.r})}
     });
   }
 
@@ -125,10 +137,10 @@ function cards(D) {
   });
   if (bm) {
     out.push({
-      id: 'month', kicker: 'Best month', value: fmt(bm.workouts), unit: bm.workouts === 1 ? 'workout' : 'workouts',
-      line: fullMonth(bm.label) + ' \u00b7 ' + fmt(bm.sets) + ' sets',
+      id: 'month', kicker: T('story.k.month'), value: fmt(bm.workouts), unit: T('story.u.workouts', {n: num(bm.workouts)}),
+      line: T('story.l.month', {month: fullMonth(bm.label), sets: fmt(bm.sets)}),
       art: null,
-      share: {title: fullMonth(bm.label), kind: 'done', text: bm.workouts + ' workouts \u00b7 ' + fmt(bm.sets) + ' sets'}
+      share: {title: fullMonth(bm.label), kind: 'done', text: T('story.s.month', {n: bm.workouts, sets: fmt(bm.sets)})}
     });
   }
 
@@ -144,10 +156,10 @@ function cards(D) {
     var shareMuscles = {};
     shareMuscles[top] = 1;
     out.push({
-      id: 'muscle', kicker: 'Most trained', value: fmt(Math.round(num(D.muscles[top]))), unit: 'sets',
-      line: muscleName(top) + ' got the most work this year',
+      id: 'muscle', kicker: T('story.k.muscle'), value: fmt(Math.round(num(D.muscles[top]))), unit: T('story.u.sets'),
+      line: T('story.l.muscle', {muscle: muscleName(top)}),
       art: {kind: 'map', muscle: top, fills: fills},
-      share: {title: muscleName(top), kind: 'done', text: fmt(Math.round(num(D.muscles[top]))) + ' sets this year',
+      share: {title: muscleName(top), kind: 'done', text: T('story.s.setsYear', {n: fmt(Math.round(num(D.muscles[top])))}),
         muscles: shareMuscles}
     });
   }
@@ -158,16 +170,16 @@ function cards(D) {
   if (num(lv.end, lv.start) > 0) {
     var end = num(lv.end, lv.start), start = num(lv.start, end);
     out.push({
-      id: 'level', kicker: 'Level',
+      id: 'level', kicker: T('story.k.level'),
       value: start === end ? String(end) : start + ' \u2192 ' + end,
-      unit: start === end ? 'level' : '',
-      line: start === end ? 'A steady year at ' + tierName(to)
-        : tierName(from) + ' \u2192 ' + tierName(to) + ' over the year',
+      unit: start === end ? T('story.u.level') : '',
+      line: start === end ? T('story.l.levelSteady', {tier: tierName(to)})
+        : T('story.l.levelUp', {from: tierName(from), to: tierName(to)}),
       art: {kind: 'level',
         from: {lv: start, tier: from, name: tierName(from)},
         to: {lv: end, tier: to, name: tierName(to)}},
-      share: {title: start === end ? 'Level ' + end : 'Level ' + start + ' \u2192 ' + end, kind: 'up',
-        text: start === end ? tierName(to) + ' all year' : tierName(from) + ' \u2192 ' + tierName(to)}
+      share: {title: start === end ? T('story.s.level', {n: end}) : T('story.s.levelUp', {from: start, to: end}), kind: 'up',
+        text: start === end ? T('story.s.levelAll', {tier: tierName(to)}) : tierName(from) + ' \u2192 ' + tierName(to)}
     });
   }
 
@@ -175,10 +187,10 @@ function cards(D) {
   var weeks = num(D.longest_streak_weeks);
   if (weeks >= 2) {
     out.push({
-      id: 'streak', kicker: 'Longest streak', value: String(weeks), unit: 'weeks',
-      line: 'at least one session every week, ' + weeks + ' weeks in a row',
+      id: 'streak', kicker: T('story.k.streak'), value: String(weeks), unit: T('story.u.weeks'),
+      line: T('story.l.streak', {n: weeks}),
       art: null,
-      share: {title: weeks + ' weeks in a row', kind: 'done', text: 'a session every week'}
+      share: {title: T('story.s.streak', {n: weeks}), kind: 'done', text: T('story.s.streakText')}
     });
   }
 
@@ -190,10 +202,10 @@ function cards(D) {
   });
   if (best) {
     out.push({
-      id: 'bestpr', kicker: 'Best lift', value: kg(best.e1rm), unit: U() + ' est.',
+      id: 'bestpr', kicker: T('story.k.bestpr'), value: kg(best.e1rm), unit: T('story.u.est', {unit: U()}),
       line: shortName(best.ex) + ' \u00b7 ' + kg(best.w) + ' ' + U() + ' \u00d7 ' + best.r + ' \u00b7 ' + niceDate(best.date),
       art: null,
-      share: {title: kg(best.e1rm) + ' ' + U() + ' est.', kind: 'best',
+      share: {title: kg(best.e1rm) + ' ' + T('story.u.est', {unit: U()}), kind: 'best',
         text: shortName(best.ex) + ' \u00b7 ' + kg(best.w) + ' ' + U() + ' \u00d7 ' + best.r}
     });
   }
@@ -211,7 +223,7 @@ function artHtml(a) {
   if (a.kind === 'level' && global.Lifter) {
     return '<div class="stfig stlv">' + [a.from, a.to].map(function (x) {
       return '<figure><div class="stfigbody">' + global.Lifter.svg(x.tier) + '</div>' +
-        '<figcaption>Level ' + esc(x.lv) + ' \u00b7 ' + esc(x.name) + '</figcaption></figure>';
+        '<figcaption>' + TH('story.fig', {lv: x.lv, name: x.name}) + '</figcaption></figure>';
     }).join('') + '</div>';
   }
   return '';
@@ -240,7 +252,7 @@ function paint() {
   host.innerHTML = html(c);
   var node = host.firstChild;
   if (node) { node.classList.remove('in'); void node.offsetWidth; node.classList.add('in'); }
-  q('storyCount').textContent = (state.index + 1) + ' of ' + state.cards.length;
+  q('storyCount').textContent = T('story.count', {i: state.index + 1, n: state.cards.length});
   q('storyYear').textContent = state.year;
   var dots = q('storyDots');
   if (dots) Array.prototype.forEach.call(dots.children, function (b, i) {
@@ -249,7 +261,7 @@ function paint() {
   });
   q('storyPrev').disabled = state.index <= 0;
   q('storyNext').disabled = state.index >= state.cards.length - 1;
-  host.setAttribute('aria-label', 'Card ' + (state.index + 1) + ' of ' + state.cards.length + ': ' + c.kicker);
+  host.setAttribute('aria-label', T('story.cardOf', {i: state.index + 1, n: state.cards.length, kicker: c.kicker}));
 }
 
 function go(i) {
@@ -262,8 +274,7 @@ function dots() {
   var host = q('storyDots');
   if (!host) return;
   host.innerHTML = state.cards.map(function (c, i) {
-    return '<button class="stdot" role="tab" aria-selected="false" aria-label="Card ' + (i + 1) + ': ' +
-      esc(c.kicker) + '" data-i="' + i + '"></button>';
+    return '<button class="stdot" role="tab" aria-selected="false" aria-label="' + TH('story.cardN', {i: i + 1, kicker: c.kicker}) + '" data-i="' + i + '"></button>';
   }).join('');
   host.onclick = function (ev) {
     var i = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-i');
@@ -314,14 +325,14 @@ function ensureScreen() {
     sec.className = 'screen';
     sec.id = 'story';
     sec.innerHTML = '<div class="wrap">' +
-      '<header class="sthead"><button class="stback" id="storyBack" aria-label="Back">\u2039</button>' +
-      '<div class="stheadt"><h1>Your year</h1><span id="storyYear"></span></div>' +
+      '<header class="sthead"><button class="stback" id="storyBack" aria-label="' + TH('common.back') + '">\u2039</button>' +
+      '<div class="stheadt"><h1>' + TH('wrap.yourYear') + '</h1><span id="storyYear"></span></div>' +
       '<span class="stcount" id="storyCount"></span></header>' +
-      '<div class="stdeck" id="storyDeck" role="group" aria-roledescription="carousel" aria-label="Your year"></div>' +
-      '<div class="stdots" id="storyDots" role="tablist" aria-label="Cards"></div>' +
-      '<div class="stnav"><button id="storyPrev" aria-label="Previous card">\u2039</button>' +
-      '<button id="storyShare" class="stshare">Share this card</button>' +
-      '<button id="storyNext" aria-label="Next card">\u203a</button></div></div>';
+      '<div class="stdeck" id="storyDeck" role="group" aria-roledescription="' + TH('story.carousel') + '" aria-label="' + TH('wrap.yourYear') + '"></div>' +
+      '<div class="stdots" id="storyDots" role="tablist" aria-label="' + TH('story.cards') + '"></div>' +
+      '<div class="stnav"><button id="storyPrev" aria-label="' + TH('story.prev') + '">\u2039</button>' +
+      '<button id="storyShare" class="stshare">' + TH('story.share') + '</button>' +
+      '<button id="storyNext" aria-label="' + TH('story.next') + '">\u203a</button></div></div>';
     var home = q('home');
     if (home && home.parentNode) home.parentNode.insertBefore(sec, home.nextSibling);
     else document.body.appendChild(sec);
@@ -363,7 +374,7 @@ function share() {
       '-' + c.id + '.png';
     return S.share(cv, name);
   }).catch(function () {
-    if (typeof global.toast === 'function') global.toast('Could not make the picture');
+    if (typeof global.toast === 'function') global.toast(T('story.noPicture'));
     return false;
   });
 }

@@ -16,13 +16,16 @@
 (function (global) {
 'use strict';
 
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }     // plain text
+function TH(k, v) { return global.I18n ? global.I18n.h(k, v) : k; }    // HTML: values escaped
+function exName(n) { return global.I18n ? global.I18n.exName(n) : n; }   // stored English -> shown in the language
 var MAIN_LABELS = {
-  'Bench Press (Barbell)': 'Bench press',
-  'Squat (Barbell)': 'Squat',
-  'Deadlift (Barbell)': 'Deadlift',
-  'Overhead Press (Barbell)': 'Overhead press'
+  'Bench Press (Barbell)': T('tro.main.bench'),
+  'Squat (Barbell)': T('tro.main.squat'),
+  'Deadlift (Barbell)': T('tro.main.deadlift'),
+  'Overhead Press (Barbell)': T('tro.main.press')
 };
-var GROUPS = [['strength', 'Strength'], ['training', 'Training']];
+var GROUPS = [['strength', T('tro.group.strength')], ['training', T('tro.group.training')]];
 var state = {data: null, readOnly: false, back: null};
 
 function q(id) { return document.getElementById(id); }
@@ -36,11 +39,17 @@ function esc(t) {
     return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
   });
 }
-function fmt(n) { return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function fmt(n) {
+  if (global.I18n) return global.I18n.num(Math.round(num(n)), {maximumFractionDigits: 0});   // 8,000 / 8000 (it)
+  return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
 // Weights are stored in kg and shown in the chosen unit (Settings → Units).
 function U() { var G = global.GymCore; return G && G.unit ? G.unit() : 'kg'; }
 function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
-function kg(w) { return String(Math.round(cvv(w) * 10) / 10); }
+function kg(w) {
+  var v = Math.round(cvv(w) * 10) / 10;
+  return global.I18n ? global.I18n.num(v, {maximumFractionDigits: 1, useGrouping: false}) : String(v);   // 102.5 / 102,5
+}
 function niceDate(dateStr) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return '';
   return new Date(dateStr + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {day: 'numeric', month: 'short', year: 'numeric'});
@@ -64,7 +73,7 @@ function monthEnd(key) {
   return ds(new Date(y, m, 0, 12, 0, 0).getTime());
 }
 function mainLabel(name) {
-  return MAIN_LABELS[name] || String(name || '').replace(/\s*\([^)]*\)\s*$/, '');
+  return MAIN_LABELS[name] || String(exName(name) || '').replace(/\s*\([^)]*\)\s*$/, '');
 }
 
 /* ---------- the numbers (each one comes from an existing engine) ---------- */
@@ -150,8 +159,8 @@ function compute(src, opts) {
   var heavy = null;
   exs.forEach(function (x) { if (num(x.heaviest) > 0 && (!heavy || num(x.heaviest) > num(heavy.heaviest))) heavy = x; });
   if (heavy) {
-    tiles.push(tile('heaviest', 'strength', 'Heaviest lift', kg(heavy.heaviest), U(),
-      heavy.name + ' \u00b7 ' + niceDate(heavy.heaviest_date),
+    tiles.push(tile('heaviest', 'strength', T('tro.heaviest'), kg(heavy.heaviest), U(),
+      exName(heavy.name) + ' \u00b7 ' + niceDate(heavy.heaviest_date),
       {kind: 'exercise', ex: heavy.name, date: heavy.heaviest_date}));
   }
   var byName = {};
@@ -161,40 +170,40 @@ function compute(src, opts) {
     var x = byName[name];
     if (!x || !(num(x.best_e1rm) > 0)) return;
     tiles.push(tile('e1rm:' + name, 'strength', mainLabel(name), kg(x.best_e1rm), U(),
-      'best estimate \u00b7 ' + niceDate(x.best_e1rm_date),
+      T('tro.cap.bestEst', {date: niceDate(x.best_e1rm_date)}),
       {kind: 'exercise', ex: name, date: x.best_e1rm_date}));
   });
   var rep = repSet({sessions: sessions, stats: st});
   if (rep) {
-    tiles.push(tile('reps', 'strength', 'Most reps in a set', String(rep.r), 'reps',
-      rep.ex + (rep.w > 0 ? ' \u00b7 ' + kg(rep.w) + ' ' + U() : '') + ' \u00b7 ' + niceDate(rep.date),
+    tiles.push(tile('reps', 'strength', T('tro.reps'), String(rep.r), T('common.reps'),
+      exName(rep.ex) + (rep.w > 0 ? ' \u00b7 ' + kg(rep.w) + ' ' + U() : '') + ' \u00b7 ' + niceDate(rep.date),
       {kind: 'exercise', ex: rep.ex, date: rep.date}));
   }
 
   /* training: one long session, one big week, one long streak, one busy month */
   var longW = bestBy(ws.filter(function (w) { return num(w.minutes) > 0; }), function (w) { return num(w.minutes); });
   if (longW) {
-    tiles.push(tile('longest', 'training', 'Longest workout', String(Math.round(num(longW.minutes))), 'min',
+    tiles.push(tile('longest', 'training', T('tro.longest'), String(Math.round(num(longW.minutes))), 'min',
       longW.title + ' \u00b7 ' + niceDate(longW.date),
       {kind: 'workout', workout: {date: longW.date, title: longW.title}, date: longW.date}));
   }
   var week = bestBy(weeksOf(ws).filter(function (b) { return b.workouts > 0; }), function (b) { return b.volume + b.sets * 1e-6; });
   if (week) {
     var vol = Math.round(week.volume), val, unit;
-    if (vol > 0) { val = fmt(cvv(vol)); unit = U(); } else { val = fmt(week.sets); unit = 'sets'; }
-    tiles.push(tile('week', 'training', 'Biggest week', val, unit,
-      fmt(week.sets) + ' sets \u00b7 week of ' + niceDate(week.key),
+    if (vol > 0) { val = fmt(cvv(vol)); unit = U(); } else { val = fmt(week.sets); unit = T('tro.unit.sets'); }
+    tiles.push(tile('week', 'training', T('tro.week'), val, unit,
+      T('tro.cap.week', {n: fmt(week.sets), date: niceDate(week.key)}),
       {kind: 'period', from: week.key, to: weekEnd(week.key), date: week.key}));
   }
   var streak = G.longestStreak ? G.longestStreak(weeks) : null;
   if (streak && streak.weeks >= 2) {
-    tiles.push(tile('streak', 'training', 'Longest streak', String(streak.weeks), streak.weeks === 1 ? 'week' : 'weeks',
-      'every week \u00b7 ' + niceDate(streak.from) + ' \u2013 ' + niceDate(streak.to),
+    tiles.push(tile('streak', 'training', T('tro.streak'), String(streak.weeks), T('tro.unit.weeks', {n: streak.weeks}),
+      T('tro.cap.streak', {from: niceDate(streak.from), to: niceDate(streak.to)}),
       {kind: 'period', from: streak.from, to: weekEnd(streak.to), date: streak.from}));
   }
   var month = bestBy(monthsOf(ws), function (b) { return b.workouts; });
   if (month) {
-    tiles.push(tile('month', 'training', 'Most workouts in a month', String(month.workouts), 'workouts',
+    tiles.push(tile('month', 'training', T('tro.month'), String(month.workouts), T('tro.unit.workouts'),
       monthLabel(month.key),
       {kind: 'period', from: month.key + '-01', to: monthEnd(month.key), date: month.key + '-01'}));
   }
@@ -244,7 +253,7 @@ function render(el, data, opts) {
   if (!data || !data.tiles || !data.tiles.length) {
     var p = document.createElement('p');
     p.className = 'trwempty';
-    p.textContent = opts.readOnly ? 'No bests shared yet.' : 'Log a workout and your bests appear here.';
+    p.textContent = T(opts.readOnly ? 'tro.emptyShared' : 'tro.empty');
     el.appendChild(p);
     return;
   }
@@ -271,13 +280,13 @@ function openPeriod(t) {
   var list = asArray(state.data.workouts).filter(function (w) { return w.date >= t.from && w.date <= t.to; })
     .slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
   global.openSheet('<h2 style="margin:0 0 2px;font-size:22px">' + esc(t.label) + '</h2>' +
-    '<p class="trwsub">' + esc(t.caption) + ' \u00b7 ' + list.length + (list.length === 1 ? ' workout' : ' workouts') + '</p>' +
+    '<p class="trwsub">' + TH('tro.periodSub', {cap: t.caption, n: list.length}) + '</p>' +
     (list.length ? list.map(function (w) {
       return '<div class="trwpr" data-wdate="' + esc(w.date) + '" data-wtitle="' + esc(w.title) + '">' +
-        '<div><b>' + esc(w.title) + '</b><small>' + esc(niceDate(w.date)) + ' \u00b7 ' + Math.round(num(w.sets)) + ' sets</small></div>' +
+        '<div><b>' + esc(w.title) + '</b><small>' + TH('tro.rowSub', {date: niceDate(w.date), n: Math.round(num(w.sets))}) + '</small></div>' +
         '<span class="v">' + (num(w.volume) > 0 ? fmt(cvv(w.volume)) : '\u2013') + '<small>' + U() + '</small></span></div>';
-    }).join('') : '<p class="trwempty">No workouts in this period.</p>') +
-    '<button class="twbtn" id="trwDone">Done</button>');
+    }).join('') : '<p class="trwempty">' + TH('tro.noWorkouts') + '</p>') +
+    '<button class="twbtn" id="trwDone">' + TH('common.done') + '</button>');
   var box = q('sheetBody');
   if (box) Array.prototype.forEach.call(box.querySelectorAll('[data-wdate]'), function (row) {
     row.onclick = function () {
@@ -302,10 +311,10 @@ function openWorkout(date, title) {
       if (!hit && w.title === title) hit = w;
     });
     hit = hit || same;
-    if (!hit) { if (global.toast) toast('Could not find that workout'); return; }
+    if (!hit) { if (global.toast) toast(T('tro.notFound')); return; }
     if (global.closeSheet) closeSheet();
     global.workoutEditor(hit.id);
-  }).catch(function () { if (global.toast) toast('Could not open that workout'); });
+  }).catch(function () { if (global.toast) toast(T('tro.cantOpen')); });
 }
 
 function openTile(t) {
@@ -324,8 +333,8 @@ function ensureScreen() {
   var sec = document.createElement('section');
   sec.className = 'screen';
   sec.id = 'trophy';
-  sec.innerHTML = '<div class="wrap"><div class="trwhead"><button class="trwback" id="trwBack" aria-label="Back">\u2039</button>' +
-    '<h1>Trophy wall</h1></div><p class="trwsub" id="trwSub"></p>' +
+  sec.innerHTML = '<div class="wrap"><div class="trwhead"><button class="trwback" id="trwBack" aria-label="' + TH('common.back') + '">\u2039</button>' +
+    '<h1>' + TH('prog.trophyWall') + '</h1></div><p class="trwsub" id="trwSub"></p>' +
     '<div id="trwBody"><div class="skel" style="height:120px"></div></div></div>';
   var home = q('home');
   home.parentNode.insertBefore(sec, home.nextSibling);
@@ -352,7 +361,7 @@ function paint(sub, promise) {
     return data;
   }).catch(function () {
     q('trwBody').style.opacity = 1;
-    q('trwBody').innerHTML = '<p class="trwempty">Could not load your bests. Try again in a moment.</p>';
+    q('trwBody').innerHTML = '<p class="trwempty">' + TH('tro.loadErr') + '</p>';
     return null;
   });
 }
@@ -361,7 +370,7 @@ function open(opts) {
   ensureScreen();
   state.readOnly = false;
   state.back = opts.back || null;
-  paint('Your all-time bests \u2014 where each one happened and when.', load());
+  paint(T('tro.sub'), load());
   return Promise.resolve();
 }
 function openSnapshot(snap, opts) {
@@ -369,9 +378,8 @@ function openSnapshot(snap, opts) {
   ensureScreen();
   state.readOnly = true;
   state.back = opts.back || null;
-  var name = String(opts.name || 'Friend');
-  var sub = opts.mine ? 'Read-only \u00b7 this is how your friends see your bests.'
-    : 'Read-only \u00b7 shared by ' + name + ' with friends.';
+  var name = String(opts.name || T('prog.friend'));
+  var sub = opts.mine ? T('tro.subMine') : T('tro.subFriend', {name: name});
   paint(sub, Promise.resolve(fromSnapshot(snap)));
   return Promise.resolve();
 }

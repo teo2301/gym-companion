@@ -26,6 +26,9 @@ var LOWER = ['quads', 'hamstrings', 'glutes', 'calves', 'adductors', 'lower_back
 var _db = null, _dbPromise = null, _noIdb = false, _mem = null;
 
 function core() { return global.GymCore; }
+/* Only for text shown on screen (toasts, the share prompt). Stored names, file names and backup fields stay English. */
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }
+function TH(k, v) { return global.I18n ? global.I18n.h(k, v) : k; }
 function num(x, d) { var v = parseFloat(x); return isFinite(v) ? v : (d || 0); }
 function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
 function asArray(v) { return Array.isArray(v) ? v : []; }
@@ -165,12 +168,12 @@ function shareFile(name, text) {
       'align-items:flex-end;justify-content:center;padding:16px 16px calc(16px + env(safe-area-inset-bottom))');
     bg.innerHTML = '<div style="width:100%;max-width:420px;background:#181c23;border-radius:20px;padding:20px;' +
       'color:#eef0f3;font:16px/1.4 system-ui,-apple-system,sans-serif">' +
-      '<b style="font-size:19px">Your file is ready</b><p style="color:#8d94a0;margin:6px 0 16px">' +
-      name.replace(/[<>&"]/g, '') + ' \u00b7 choose <b>Save to Files</b> to keep it.</p>' +
+      '<b style="font-size:19px">' + TH('sto.share.ready') + '</b><p style="color:#8d94a0;margin:6px 0 16px">' +
+      TH('sto.share.hint', {name: name.replace(/[<>&"]/g, '')}) + '</p>' +
       '<button data-a="go" style="width:100%;padding:14px;border:0;border-radius:14px;background:var(--volt);' +
-      'color:#0c0e12;font:600 17px system-ui,-apple-system,sans-serif">Save\u2026</button>' +
+      'color:#0c0e12;font:600 17px system-ui,-apple-system,sans-serif">' + TH('sto.share.save') + '</button>' +
       '<button data-a="x" style="width:100%;padding:12px;margin-top:6px;border:0;background:none;color:#8d94a0;' +
-      'font:16px system-ui,-apple-system,sans-serif">Cancel</button></div>';
+      'font:16px system-ui,-apple-system,sans-serif">' + TH('common.cancel') + '</button></div>';
     function done(v) { if (bg.parentNode) bg.parentNode.removeChild(bg); resolve(v); }
     bg.onclick = function (e) {
       var a = e.target && e.target.getAttribute && e.target.getAttribute('data-a');
@@ -213,13 +216,13 @@ function pickFile() {
     document.body.appendChild(input);
     input.onchange = function () {
       var f = input.files && input.files[0];
-      if (!f) { reject(new Error('No file selected')); return; }
+      if (!f) { reject(new Error(T('sto.err.noFile'))); return; }
       var fr = new FileReader();
       fr.onload = function () {
         try { input.parentNode.removeChild(input); } catch (e) {}
         resolve(String(fr.result || ''));
       };
-      fr.onerror = function () { reject(fr.error || new Error('Could not read file')); };
+      fr.onerror = function () { reject(fr.error || new Error(T('sto.err.readFile'))); };
       fr.readAsText(f);
     };
     input.click();
@@ -419,7 +422,7 @@ function makePublic(c) {
   store.canLogBodyweight = true;
   store.logBodyweight = function (kg) {
     kg = Math.round(num(kg) * 10) / 10;
-    if (!(kg >= 25 && kg <= 300)) return Promise.reject(new Error('Enter a weight between 25 and 300 kg'));
+    if (!(kg >= 25 && kg <= 300)) return Promise.reject(new Error(T('sto.err.bwRange')));
     var today = dateStrLocal(new Date());
     return kvGet('bwLog').then(function (log) {
       log = asArray(log).filter(function (x) { return x && x.date !== today; });
@@ -487,7 +490,7 @@ function makePublic(c) {
   store.workout = function (id) {
     return sessionsAll().then(function (all) {
       var raw = asArray(all).filter(function (s) { return s && s.id === id; })[0];
-      return raw ? workoutJson(raw) : Promise.reject(new Error('workout not found'));
+      return raw ? workoutJson(raw) : Promise.reject(new Error(T('sto.err.notFound')));
     });
   };
   /* editor sets -> canonical session sets ({} if none survive) */
@@ -528,9 +531,9 @@ function makePublic(c) {
   store.saveWorkout = function (id, edit) {
     return sessionsAll().then(function (all) {
       var raw = asArray(all).filter(function (s) { return s && s.id === id; })[0];
-      if (!raw) return {ok: false, error: 'workout not found'};
+      if (!raw) return {ok: false, error: T('sto.err.notFound')};
       var n = core().normalizeSession(raw), ex = editSets(edit);
-      if (!Object.keys(ex).length) return {ok: false, error: 'A workout needs at least one set \u2014 delete it instead'};
+      if (!Object.keys(ex).length) return {ok: false, error: T('sto.err.needSet')};
       // canonical (Hevy-like) shape; same id and start, so history order and identity are kept
       var mins = edit && has(edit, 'minutes') ? minutesOf(edit.minutes) : null;
       var note = edit && has(edit, 'note') ? cleanNote(edit.note) : cleanNote(raw.note);
@@ -556,14 +559,14 @@ function makePublic(c) {
   store.addWorkout = function (o) {
     o = o || {};
     var d = /^\d{4}-\d{2}-\d{2}$/.test(String(o.date)) ? String(o.date) : '';
-    if (!d) return Promise.resolve({ok: false, error: 'Pick a date'});
-    if (d > dateStrLocal(new Date())) return Promise.resolve({ok: false, error: 'You can\u2019t log a workout on a future date'});
+    if (!d) return Promise.resolve({ok: false, error: T('sto.err.date')});
+    if (d > dateStrLocal(new Date())) return Promise.resolve({ok: false, error: T('sto.err.future')});
     var tm = /^(\d{1,2}):(\d{2})$/.exec(String(o.time || '18:00'));
-    if (!tm || +tm[1] > 23 || +tm[2] > 59) return Promise.resolve({ok: false, error: 'Pick a start time'});
+    if (!tm || +tm[1] > 23 || +tm[2] > 59) return Promise.resolve({ok: false, error: T('sto.err.time')});
     var start = new Date(d + 'T00:00:00'); start.setHours(+tm[1], +tm[2], 0, 0);
-    if (start.getTime() > Date.now()) return Promise.resolve({ok: false, error: 'That start time hasn\u2019t happened yet'});
+    if (start.getTime() > Date.now()) return Promise.resolve({ok: false, error: T('sto.err.timeFuture')});
     var ex = editSets(o);
-    if (!Object.keys(ex).length) return Promise.resolve({ok: false, error: 'Add at least one exercise with a set'});
+    if (!Object.keys(ex).length) return Promise.resolve({ok: false, error: T('sto.err.needExercise')});
     var mins = minutesOf(o.minutes) || 0, now = Date.now();
     var s = {id: uid(), title: String(o.title || '').trim().slice(0, 60) || 'Workout', start: start.getTime(),
       end: start.getTime() + mins * 60000, date_str: d, exercises: ex, savedAt: now, addedAt: now};
@@ -653,7 +656,7 @@ function makePublic(c) {
   store.routine = function (payload) {
     payload = payload || {};
     var name = String(payload.name || '').trim().slice(0, 40);
-    if (!name) return Promise.resolve({ok: false, error: 'name needed'});
+    if (!name) return Promise.resolve({ok: false, error: T('sto.err.name')});
     return kvGet('routines').then(function (raw) {
       var cfg = cfgObject(raw), old = String(payload.old_name || '').trim();
       if (payload['delete']) {
@@ -665,7 +668,7 @@ function makePublic(c) {
           if (!nm) return null;
           return it.ss ? {name: nm, ss: it.ss} : nm;      // a plain name unless it is in a superset
         }).filter(Boolean).slice(0, 20);
-        if (!entries.length) return {ok: false, error: 'add at least one exercise'};
+        if (!entries.length) return {ok: false, error: T('sto.err.routineEmpty')};
         cfg.templates[name] = entries;
         var hi = cfg.hidden.indexOf(name);
         if (hi >= 0) cfg.hidden.splice(hi, 1);
@@ -683,7 +686,7 @@ function makePublic(c) {
   store.customExercise = function (payload) {
     var name = typeof payload === 'string' ? payload : ((payload && payload.name) || '');
     name = String(name).trim().slice(0, 80);
-    if (!name) return Promise.resolve({ok: false, error: 'name needed'});
+    if (!name) return Promise.resolve({ok: false, error: T('sto.err.name')});
     return kvGet('custom').then(function (custom) {
       custom = asArray(custom);
       var found = custom.filter(function (x) { return (typeof x === 'string' ? x : x && x.name) === name; })[0];
@@ -758,7 +761,7 @@ function makePublic(c) {
     });
   };
   store.restore = function (data, strategy) {
-    if (!data || data.schemaVersion !== 1) return Promise.resolve({ok: false, error: 'Unsupported backup'});
+    if (!data || data.schemaVersion !== 1) return Promise.resolve({ok: false, error: T('sto.err.unsupported')});
     strategy = strategy === 'replace' ? 'replace' : 'merge';
     var counts = {sessions: 0, sessionsAdded: 0, seedBests: 0, routines: 0, notes: 0, custom: 0};
     return Promise.all([sessionsAll(), kvGet('seedBests'), kvGet('routines'), kvGet('notes'),
@@ -993,7 +996,7 @@ function makePrivate(opts) {
   store.backupData = function () { return rget('backup'); };
   store.restore = function (data, strategy) {
     return rpost('restore', {data: data, strategy: strategy || 'merge'})
-      .catch(function () { return {ok: false, error: 'Server restore unavailable'}; });
+      .catch(function () { return {ok: false, error: T('sto.err.serverRestore')}; });
   };
   store.snapshot = function () { return Promise.resolve(null); };  // server already persists
   return store;

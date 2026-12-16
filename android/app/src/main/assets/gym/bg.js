@@ -37,8 +37,8 @@ function p(d, fill, extra) {
 
 /* ---------- the scenes (data + one small drawing function each) ---------- */
 var SCENES = [
-  {id: NONE, name: 'Plain', art: null},
-  {id: 'garage', name: 'Garage gym', art: function () {
+  {id: NONE, name: 'Plain', nk: 'bgs.plain', art: null},
+  {id: 'garage', name: 'Garage gym', nk: 'bgs.garage', art: function () {
     return [
       r(0, 0, 120, 88, '#151920'),                       // back wall
       r(0, 86, 120, 4, '#0e1114'),                       // skirting
@@ -57,7 +57,7 @@ var SCENES = [
       c(105, 79, 9, '#1c2128'), c(105, 79, 3, '#0e1114')            // a plate leaning on the wall
     ];
   }},
-  {id: 'park', name: 'Park', art: function () {
+  {id: 'park', name: 'Park', nk: 'bgs.park', art: function () {
     return [
       r(0, 0, 120, 120, '#121a20'),                                 // sky
       c(89, 27, 8, '#cdb387'),                                      // low sun
@@ -71,7 +71,7 @@ var SCENES = [
       r(53, 83, 2.5, 10, '#1e2426'), r(71, 83, 2.5, 10, '#1e2426')  // legs
     ];
   }},
-  {id: 'beach', name: 'Beach', art: function () {
+  {id: 'beach', name: 'Beach', nk: 'bgs.beach', art: function () {
     return [
       r(0, 0, 120, 120, '#111b25'),                                 // sky
       c(62, 54, 10, '#d3b57e'),                                     // setting sun
@@ -87,7 +87,7 @@ var SCENES = [
       r(64, 92, 22, 8, '#2b2420'), r(64, 95, 22, 1.2, '#3a3129')    // towel
     ];
   }},
-  {id: 'rooftop', name: 'Rooftop', art: function () {
+  {id: 'rooftop', name: 'Rooftop', nk: 'bgs.rooftop', art: function () {
     return [
       r(0, 0, 120, 120, '#0f1319'),                                 // sky
       c(18, 15, 0.9, '#2f3742'), c(34, 26, 0.8, '#2a313a'), c(52, 12, 0.9, '#2f3742'),
@@ -102,7 +102,7 @@ var SCENES = [
       r(90, 64, 2, 6, '#252c34'), r(102, 64, 2, 6, '#252c34')
     ];
   }},
-  {id: 'arena', name: 'Arena', art: function () {
+  {id: 'arena', name: 'Arena', nk: 'bgs.arena', art: function () {
     return [
       r(0, 0, 120, 120, '#0c0f13'),                                 // hall
       p('M14,0 L30,0 L54,84 L42,84 Z', '#ffffff', 'opacity=".035"'),// two still spotlights
@@ -115,7 +115,7 @@ var SCENES = [
       r(46, 65, 3, 13, '#272d35'), r(71, 65, 3, 13, '#272d35')
     ];
   }},
-  {id: 'summit', name: 'Summit', art: function () {
+  {id: 'summit', name: 'Summit', nk: 'bgs.summit', art: function () {
     return [
       r(0, 0, 120, 120, '#101821'),                                 // sky
       c(62, 44, 11, '#d3b57e'),                                     // sun
@@ -127,7 +127,7 @@ var SCENES = [
       p('M59.6,64 L70,67.5 L59.6,71 Z', '#c8a06a')                  // flag
     ];
   }},
-  {id: 'stage', name: 'Big stage', art: function () {
+  {id: 'stage', name: 'Big stage', nk: 'bgs.stage', art: function () {
     return [
       r(0, 0, 120, 120, '#0b0e12'),                                 // hall
       p('M0,0 L20,0 L16,120 L0,120 Z', '#221a1e'),                  // curtains
@@ -143,12 +143,14 @@ var SCENES = [
   }}
 ];
 
+function T(k, v) { return g.I18n ? g.I18n.t(k, v) : k; }
+function sceneName(s) { return g.I18n && s.nk ? g.I18n.t(s.nk) : s.name; }
 function has(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
 function find(id) { for (var i = 0; i < SCENES.length; i++) if (SCENES[i].id === id) return SCENES[i]; return null; }
 var cur = NONE, cache = {};
 
 function list() {
-  return SCENES.map(function (s) { return {id: s.id, name: s.name}; });
+  return SCENES.map(function (s) { return {id: s.id, name: sceneName(s)}; });
 }
 function scene(id) { return find(id) || SCENES[0]; }
 /** A usable scene id: anything unknown (or empty) is Plain. */
@@ -176,8 +178,8 @@ function css(id) {
 /** What a lock means, in plain words. lock = {level: n} or {ach: id, title: '...'} */
 function lockText(lock) {
   if (!lock) return '';
-  if (lock.level != null) return 'Reach level ' + lock.level + ' to unlock this scene';
-  return 'Earn ' + (lock.title || 'an achievement') + ' to unlock this scene';
+  if (lock.level != null) return T('bgs.lockLevel', {n: lock.level});
+  return T('bgs.lockAch', {what: lock.title || T('bgs.anAch')});
 }
 /** The id that may be picked, or null when the scene is still locked. */
 function choose(id, locks) {

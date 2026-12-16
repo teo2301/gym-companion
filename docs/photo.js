@@ -12,6 +12,7 @@
 (function () {
   'use strict';
   var global = window;
+  function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }
   var KEY = 'character';
   var MAX_PHOTOS = 6;
   var MAX_PROGRESS = 120;                   // progress photos (~150 KB each at 1080 px)
@@ -100,7 +101,7 @@
     return new Promise(function (resolve, reject) {
       var img = new Image(), url = URL.createObjectURL(file);
       img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
-      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Could not read image')); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error(T('pho.readFail'))); };
       img.src = url;
     });
   }
@@ -167,7 +168,7 @@
   function frameNode(p, lv, colour) {
     var box = document.createElement('div'); box.className = 'char-photo';
     if (/^#[0-9a-fA-F]{3,8}$/.test(String(colour))) box.style.setProperty('--tier', colour);
-    var img = document.createElement('img'); img.alt = 'My character'; img.src = p.img; box.appendChild(img);
+    var img = document.createElement('img'); img.alt = T('pho.myCharacter'); img.src = p.img; box.appendChild(img);
     var badge = document.createElement('span'); badge.className = 'char-badge'; badge.appendChild(document.createTextNode('LV '));
     var b = document.createElement('b'); b.textContent = String(parseInt(lv, 10) || p.lv); badge.appendChild(b); box.appendChild(badge);
     return box;
@@ -215,7 +216,7 @@
     return shrink(file, PROGRESS_PX).then(function (img) {
       return data().then(function (d) {
         var p = find(d, 'progress', id);
-        if (!p) throw new Error('Photo not found');
+        if (!p) throw new Error(T('pho.notFound'));
         p.img = img;
         return save(d).then(function () { return p; });
       });

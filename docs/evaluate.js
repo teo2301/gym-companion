@@ -22,6 +22,14 @@ var DAY = 86400000;
 var GOAL_NAMES = {strength: 'Strength', muscle: 'Muscle & tone', core: 'Core & mobility', general: 'General fitness'};
 var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/* Translation (lang.js is loaded before this module in the app). Stored data stays English. */
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }
+function TL(k, en) { return global.I18n ? global.I18n.tOr(k, en) : en; }
+function exn(n) { return global.I18n && global.I18n.exName ? global.I18n.exName(n) : n; }
+function coachTx(s) { return global.I18n && global.I18n.tx ? global.I18n.tx(s, 'coach.') : s; }
+function lnum(v) {          // a shown decimal in the locale (2.5 / 2,5), no grouping, as the old String(n)
+  return global.I18n ? global.I18n.num(v, {maximumFractionDigits: 1, useGrouping: false}) : String(v);
+}
 function num(x, d) { var v = parseFloat(x); return isFinite(v) ? v : (d || 0); }
 function asArray(v) { return Array.isArray(v) ? v : []; }
 function has(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
@@ -29,9 +37,10 @@ function round1(v) { return Math.round(num(v) * 10) / 10; }
 // Weights are stored in kg and shown in the chosen unit (Settings → Units).
 function U() { var G = global.GymCore; return G && G.unit ? G.unit() : 'kg'; }
 function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
-function fmtKg(v) { var n = round1(cvv(v)); return (n === Math.round(n) ? String(Math.round(n)) : n.toFixed(1)); }   // shown unit
+function fmtKg(v) { var n = round1(cvv(v)); return lnum(n === Math.round(n) ? Math.round(n) : n); }   // shown unit
 function fmt(v) {
   var n = Math.round(num(v));
+  if (global.I18n) return global.I18n.num(n, {maximumFractionDigits: 0});
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 function pad(n) { return ('0' + n).slice(-2); }
@@ -39,7 +48,9 @@ function ds(ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad(d.get
 function day(ms) { var d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
 function niceDate(iso) {
   var d = new Date(String(iso) + 'T12:00:00');
-  return isNaN(d.getTime()) ? String(iso) : d.getDate() + ' ' + MONTHS[d.getMonth()];
+  if (isNaN(d.getTime())) return String(iso);
+  if (global.I18n && global.I18n.lang() !== 'en') return global.I18n.date(d, {day: 'numeric', month: 'short'});
+  return d.getDate() + ' ' + MONTHS[d.getMonth()];
 }
 function daysUntil(iso, now) {
   var t = new Date(String(iso) + 'T12:00:00').getTime();
@@ -80,6 +91,7 @@ function nameList(names, max) {
   var n = asArray(names).slice(0, max || MAX_NAMES);
   if (!n.length) return '';
   if (n.length === 1) return n[0];
+  if (global.I18n && global.I18n.list) return global.I18n.list(n);     // "a, b and c" / "a, b e c"
   return n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1];
 }
 
@@ -106,7 +118,7 @@ function exerciseFacts(ex, now) {
   if (global.GymCore && global.GymCore.plannedNext && done.length) {
     try { next = global.GymCore.plannedNext(ex.name, done, ex.step); } catch (e) { next = null; }
   }
-  return {name: ex.name, short: firstName(ex.name), timed: timed, done: done, target: target,
+  return {name: ex.name, short: firstName(exn(ex.name)), timed: timed, done: done, target: target,
     planned: planned, logged: done.length, missed: missed, missedSets: missedSets,
     rated: rated, avgRpe: rated ? rpeSum / rated : null, hard: hard, easy: easy, volume: volume,
     prior: prior, best: best, next: next};
@@ -138,13 +150,13 @@ function goalLines(goals, facts, now) {
     var left = f.best >= g.kg - 1e-9 ? 0 : round1(g.kg - f.best);
     var days = daysUntil(g.by, now);
     if (!left) {
-      out.push({name: f.short, done: true, text: f.short + ' — goal reached at ' + fmtKg(f.best) + ' ' + U() + '.'});
+      out.push({name: f.short, done: true, text: T('eva.goal.reached', {name: f.short, kg: fmtKg(f.best), unit: U()})});
       return;
     }
-    var txt = f.short + ' — ' + fmtKg(f.best) + ' ' + U() + ' now, ' + fmtKg(g.kg) + ' ' + U() + ' goal by ' + niceDate(g.by) + ' (' +
-      fmtKg(left) + ' ' + U() + ' to go' + (days != null ? ', ' + Math.max(0, days) + (days === 1 ? ' day' : ' days') + ' left' : '') + ').';
-    if (f.prior > 0 && f.best > f.prior + 1e-9) txt = f.short + ' — up to ' + fmtKg(f.best) + ' ' + U() + ' (from ' + fmtKg(f.prior) +
-      '), ' + fmtKg(left) + ' ' + U() + ' to your ' + fmtKg(g.kg) + ' ' + U() + ' goal.';
+    var gv = {name: f.short, kg: fmtKg(f.best), unit: U(), goal: fmtKg(g.kg), date: niceDate(g.by), left: fmtKg(left),
+      prior: fmtKg(f.prior), days: days == null ? 0 : Math.max(0, days)};
+    var txt = T(days != null ? 'eva.goal.nowDays' : 'eva.goal.now', gv);
+    if (f.prior > 0 && f.best > f.prior + 1e-9) txt = T('eva.goal.up', gv);
     out.push({name: f.short, done: false, text: txt});
   });
   return out.slice(0, MAX_GOALS);
@@ -170,8 +182,7 @@ function analyze(input) {
     hard += f.hard; easy += f.easy; volume += f.volume;
     if (f.target.length && !f.logged) skipped.push(f.short);
     if (f.missed) {
-      missedLines.push(f.short + ' — ' + f.missed + (f.missed === 1 ? ' set' : ' sets') +
-        (f.timed ? ' under the target hold.' : ' under target reps.'));
+      missedLines.push(T(f.timed ? 'eva.missed.hold' : 'eva.missed.reps', {name: f.short, n: f.missed}));
     }
     if (f.next) {
       if (f.next.kind === 'up') up.push({name: f.short, text: f.next.text});
@@ -186,7 +197,7 @@ function analyze(input) {
   var allDone = totalPlanned > 0 && totalDone >= totalPlanned && missedTotal === 0;
   var prNames = [];
   asArray(s.prs).forEach(function (p) {
-    var n = p && p.ex ? firstName(p.ex) : '';
+    var n = p && p.ex ? firstName(exn(p.ex)) : '';
     if (n && prNames.indexOf(n) < 0) prNames.push(n);
   });
 
@@ -195,49 +206,51 @@ function analyze(input) {
 
   /* ---------- what went well: the facts worth leading with ---------- */
   var well = [];
-  if (prNames.length) well.push('New best on ' + nameList(prNames, 2) + '.');
-  if (allDone) well.push('All ' + totalDone + ' planned sets done.');
-  else if (totalDone > 0 && totalPlanned > 0) well.push(totalDone + ' of ' + totalPlanned + ' planned sets done.');
-  if (reached.length) well.push('You reached your ' + nameList(reached.map(function (g) { return g.name; }), 2) + ' goal' + (reached.length === 1 ? '' : 's') + '.');
-  if (volDelta != null && volDelta >= 5) well.push('Volume up ' + Math.round(volDelta) + '% on last time (' + fmt(cvv(vol)) + ' ' + U() + ').');
-  else if (volDelta != null && Math.abs(volDelta) < 5 && vol > 0) well.push('Volume held steady (' + fmt(cvv(vol)) + ' ' + U() + ').');
-  if (rated >= 2 && hard === 0 && avgRpe != null && avgRpe <= 8.5) well.push('Effort sat in the sweet spot (average RPE ' + round1(avgRpe) + ').');
-  if (goal === 'strength' && up.length) well.push(up.length + (up.length === 1 ? ' lift is' : ' lifts are') + ' ready for more.');
-  if (goal === 'muscle' && allDone) well.push('The full planned volume is in.');
+  var volTxt = fmt(cvv(vol));
+  if (prNames.length) well.push(T('eva.well.pr', {names: nameList(prNames, 2)}));
+  if (allDone) well.push(T('eva.well.allDone', {n: totalDone}));
+  else if (totalDone > 0 && totalPlanned > 0) well.push(T('eva.well.someDone', {done: totalDone, planned: totalPlanned}));
+  if (reached.length) well.push(T('eva.well.goalReached', {names: nameList(reached.map(function (g) { return g.name; }), 2), n: reached.length}));
+  if (volDelta != null && volDelta >= 5) well.push(T('eva.well.volUp', {pct: String(Math.round(volDelta)), vol: volTxt, unit: U()}));
+  else if (volDelta != null && Math.abs(volDelta) < 5 && vol > 0) well.push(T('eva.well.volSteady', {vol: volTxt, unit: U()}));
+  if (rated >= 2 && hard === 0 && avgRpe != null && avgRpe <= 8.5) well.push(T('eva.well.effort', {rpe: lnum(round1(avgRpe))}));
+  if (goal === 'strength' && up.length) well.push(T('eva.well.ready', {n: up.length}));
+  if (goal === 'muscle' && allDone) well.push(T('eva.well.fullVolume'));
   if (goal === 'core') {
     var core = facts.filter(function (f) { return /plank|crunch|leg raise|abs|core|dead bug/i.test(f.name); });
-    if (core.length) well.push('Core work is in (' + core.length + (core.length === 1 ? ' exercise' : ' exercises') + ').');
+    if (core.length) well.push(T('eva.well.core', {n: core.length}));
   }
-  if (!well.length) well.push('The session is logged — that is the first thing that counts.');
+  if (!well.length) well.push(T('eva.well.logged'));
 
   /* ---------- what can improve: plain, specific, never a scolding ---------- */
   var improve = [];
   missedLines.slice(0, 2).forEach(function (t) { improve.push(t); });
-  if (hard >= 2) improve.push(hard + ' sets at max effort — keep the weight until it feels easier.');
-  if (skipped.length) improve.push('Not logged: ' + nameList(skipped) + '.');
-  else if (missing > 0 && !allDone) improve.push(missing + ' planned ' + (missing === 1 ? 'set' : 'sets') + ' not logged.');
-  if (volDelta != null && volDelta <= -5) improve.push('Volume ' + Math.round(Math.abs(volDelta)) + '% below last time.');
-  if (rated < totalDone / 2 && totalDone >= 2) improve.push('Only ' + rated + ' of ' + totalDone + ' sets rated — rating them sharpens next time’s plan.');
-  if (!improve.length) improve.push('No obvious gaps — another session like this is a good plan.');
+  if (hard >= 2) improve.push(T('eva.imp.hard', {n: hard}));
+  if (skipped.length) improve.push(T('eva.imp.notLogged', {names: nameList(skipped)}));
+  else if (missing > 0 && !allDone) improve.push(T('eva.imp.missing', {n: missing}));
+  if (volDelta != null && volDelta <= -5) improve.push(T('eva.imp.volDown', {pct: String(Math.round(Math.abs(volDelta)))}));
+  if (rated < totalDone / 2 && totalDone >= 2) improve.push(T('eva.imp.rate', {rated: rated, done: totalDone}));
+  if (!improve.length) improve.push(T('eva.imp.none'));
 
   /* The training goal always gets a line of its own, so the cap on the two lists can never hide it. */
   var note = '';
-  if (goal === 'muscle' && missing > 0) note = 'For muscle, finishing the planned sets matters more than adding weight.';
-  else if (goal === 'strength' && !up.length) note = 'For strength, own these weights before adding more.';
-  else if (goal === 'core') note = 'For core & mobility, steady holds and full range beat extra load.';
+  if (goal === 'muscle' && missing > 0) note = T('eva.note.muscle');
+  else if (goal === 'strength' && !up.length) note = T('eva.note.strength');
+  else if (goal === 'core') note = T('eva.note.core');
 
   /* ---------- the headline: one calm sentence ---------- */
   var headline;
-  if (prNames.length) headline = 'Personal bests, and the work is logged.';
-  else if (goal === 'strength' && up.length) headline = 'Strength session — ' + up.length + (up.length === 1 ? ' lift is' : ' lifts are') + ' ready to move up.';
-  else if (allDone && volDelta != null && volDelta >= 5) headline = 'Every planned set, and more work than last time.';
-  else if (allDone) headline = 'Every planned set done.';
-  else if (totalDone >= totalPlanned * 0.6) headline = 'Most of the plan is in.';
-  else headline = 'Session logged.';
+  if (prNames.length) headline = T('eva.head.pr');
+  else if (goal === 'strength' && up.length) headline = T('eva.head.strength', {n: up.length});
+  else if (allDone && volDelta != null && volDelta >= 5) headline = T('eva.head.allMore');
+  else if (allDone) headline = T('eva.head.all');
+  else if (totalDone >= totalPlanned * 0.6) headline = T('eva.head.most');
+  else headline = T('eva.head.logged');
 
+  /* i18n-keys: profile.goal.strength profile.goal.muscle profile.goal.core profile.goal.general */
   return {
     headline: headline,
-    goalName: goal ? GOAL_NAMES[goal] : '',
+    goalName: goal ? TL('profile.goal.' + goal, GOAL_NAMES[goal]) : '',
     note: note,
     well: well.slice(0, MAX_WELL),
     improve: improve.slice(0, MAX_IMPROVE),
@@ -261,25 +274,25 @@ function nameRow(k, names, extra) {
   if (!names.length) return '';
   var shown = names.slice(0, MAX_NAMES);
   return '<div class="we-nrow"><span class="we-nk">' + esc(k) + '</span><span class="we-nv">' +
-    esc(nameList(shown)) + (names.length > shown.length ? ' and ' + (names.length - shown.length) + ' more' : '') +
+    esc(names.length > shown.length ? T('eva.andMore', {list: nameList(shown), n: names.length - shown.length}) : nameList(shown)) +
     (extra ? ' · ' + esc(extra) : '') + '</span></div>';
 }
 function html(r) {
   if (!r) return '';
-  var more = r.more.map(function (x) { return x.name + ' ' + x.text; });
+  var more = r.more.map(function (x) { return x.name + ' ' + coachTx(x.text); });   // engine text is English; shown translated
   var steady = r.steady.map(function (x) { return x.name; });
   var ease = r.ease.map(function (x) { return x.name; });
   return '<div class="we">' +
-    '<div class="we-h"><b>How it went</b>' + (r.goalName ? '<small>Goal: ' + esc(r.goalName) + '</small>' : '') + '</div>' +
+    '<div class="we-h"><b>' + esc(T('eva.title')) + '</b>' + (r.goalName ? '<small>' + esc(T('eva.goalLabel', {goal: r.goalName})) + '</small>' : '') + '</div>' +
     '<p class="we-lead">' + esc(r.headline) + '</p>' +
     (r.note ? '<p class="we-goalnote">' + esc(r.note) + '</p>' : '') +
-    section('What went well', r.well) +
-    section('What can improve', r.improve) +
-    ((more.length || steady.length || ease.length) ? '<div class="we-sec"><div class="we-k">Next session</div>' +
-      nameRow('Ready for more', more) + nameRow('Keep the same', steady) + nameRow('Ease off', ease) + '</div>' : '') +
-    (r.goals.length ? '<div class="we-sec"><div class="we-k">Your goals</div>' +
+    section(T('eva.sec.well'), r.well) +
+    section(T('eva.sec.improve'), r.improve) +
+    ((more.length || steady.length || ease.length) ? '<div class="we-sec"><div class="we-k">' + esc(T('eva.sec.next')) + '</div>' +
+      nameRow(T('eva.row.more'), more) + nameRow(T('eva.row.same'), steady) + nameRow(T('eva.row.ease'), ease) + '</div>' : '') +
+    (r.goals.length ? '<div class="we-sec"><div class="we-k">' + esc(T('eva.sec.goals')) + '</div>' +
       r.goals.map(function (g) { return '<div class="we-item">' + esc(g.text) + '</div>'; }).join('') + '</div>' : '') +
-    '<p class="we-note">From this workout and your history.</p>' +
+    '<p class="we-note">' + esc(T('eva.footer')) + '</p>' +
     '</div>';
 }
 

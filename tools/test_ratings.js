@@ -25,6 +25,8 @@ const CSV = path.join(BASELINE, 'real_workout_data.csv');
 const CORE = fs.readFileSync(path.join(SRC, 'gymcore.js'), 'utf8');
 const STORE = fs.readFileSync(path.join(SRC, 'gymstore.js'), 'utf8');
 const win = {};
+win.navigator = {languages: ['en-GB']};                // the page loads the translations first (English here)
+for (const f of ['i18n.js', 'lang.js']) new Function('window', 'I18n', fs.readFileSync(path.join(SRC, f), 'utf8'))(win, win.I18n);
 new Function('window', CORE)(win);
 new Function('window', fs.readFileSync(path.join(SRC, 'ratings.js'), 'utf8'))(win);
 const G = win.GymCore, R = win.Ratings;

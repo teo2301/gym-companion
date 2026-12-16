@@ -14,7 +14,9 @@
 'use strict';
 
 var KEY = 'workoutRatings';
-var HINT = 'Not rated \u00b7 tap a star';
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }
+function TH(k, v) { return global.I18n ? global.I18n.h(k, v) : k; }
+function hint() { return T('rat.hint'); }
 var els = null;                       // the done screen's five buttons while it is on screen
 
 function gc() { return global.GymCore; }
@@ -41,8 +43,8 @@ function summary(rlist) {
 /* The Progress line under "Best workouts". Empty when nothing in the period is rated. */
 function line(sum) {
   if (!sum || !sum.count) return '';
-  return 'Session rating <b>' + sum.avg.toFixed(1) + ' / 5</b> from ' + sum.count +
-    (sum.count === 1 ? ' rated session' : ' rated sessions') + '.';
+  var avg = global.I18n ? global.I18n.num(sum.avg, {minimumFractionDigits: 1, maximumFractionDigits: 1}) : sum.avg.toFixed(1);
+  return TH('rat.line', {avg: avg, n: sum.count});
 }
 
 /* ---------- store ---------- */
@@ -65,7 +67,7 @@ function paint(n) {
     btns[i].classList.toggle('on', on);
     btns[i].setAttribute('aria-pressed', v === n ? 'true' : 'false');
   }
-  els.cap.textContent = n ? n + ' out of 5 \u00b7 tap again to clear' : HINT;
+  els.cap.textContent = n ? T('rat.cap', {n: n}) : hint();
 }
 
 /* Called from renderSummary with the finished live session (its `started` is the rating key). */
@@ -73,11 +75,11 @@ function mountDone(el, live) {
   if (!el) return;
   var start = live && (live.started || live.start), i;
   if (!start) { el.innerHTML = ''; els = null; return; }
-  var html = '<div class="rts"><div class="rts-h"><b>Rate this session</b><small>optional</small></div>' +
-    '<div class="rts-row" role="group" aria-label="Session rating">';
+  var html = '<div class="rts"><div class="rts-h"><b>' + TH('rat.title') + '</b><small>' + TH('rat.optional') + '</small></div>' +
+    '<div class="rts-row" role="group" aria-label="' + TH('rat.aria') + '">';
   for (i = 1; i <= 5; i++)
-    html += '<button type="button" class="rtsb" data-v="' + i + '" aria-label="' + i + ' out of 5" aria-pressed="false" disabled>\u2605</button>';
-  html += '</div><div class="rts-t num" aria-live="polite">' + HINT + '</div></div>';
+    html += '<button type="button" class="rtsb" data-v="' + i + '" aria-label="' + TH('rat.of5', {n: i}) + '" aria-pressed="false" disabled>\u2605</button>';
+  html += '</div><div class="rts-t num" aria-live="polite">' + TH('rat.hint') + '</div></div>';
   el.innerHTML = html;
   els = {row: el.querySelector('.rts-row'), cap: el.querySelector('.rts-t'), at: start, on: 0};
 
@@ -99,7 +101,7 @@ function mountDone(el, live) {
     if (global.buzz) global.buzz(8);
     save(start, next).then(null, function () {
       paint(els.on);
-      if (global.toast) global.toast('Could not save the rating');
+      if (global.toast) global.toast(T('rat.saveErr'));
     });
   };
 }

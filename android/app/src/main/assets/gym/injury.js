@@ -36,7 +36,9 @@ function esc(s) {
   });
 }
 function nowMs(now) { return now == null ? Date.now() : num(now, Date.now()); }
-function age(days) { return days <= 0 ? 'today' : days + (days === 1 ? ' day' : ' days'); }
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }
+function TH(k, v) { return global.I18n ? global.I18n.h(k, v) : k; }
+function age(days) { return T('injm.age', {n: Math.max(0, days)}); }
 
 /* ---------- pure: one stored row -> {muscle, level, since, note, asked} (or null) ---------- */
 function entry(x, now) {
@@ -143,16 +145,16 @@ function renderLine(el, flags, now) {
   var box = node('div', 'injline');
   var anyInjured = flags.some(function (f) { return f.level === 'injured'; });
   var anySore = flags.some(function (f) { return f.level === 'sore'; });
-  box.appendChild(node('div', 'injh', anyInjured && anySore ? 'Still sore or injured?' : anyInjured ? 'Still injured?' : 'Still sore?'));
+  box.appendChild(node('div', 'injh', anyInjured && anySore ? T('injm.stillBoth') : anyInjured ? T('injm.stillInjured') : T('injm.stillSore')));
   flags.forEach(function (f) {
     var b = node('button', 'injrow');
     b.setAttribute('type', 'button');
     b.setAttribute('data-inj', f.muscle);
     var t = node('div', 'injt');
     t.appendChild(node('b', null, f.name));
-    t.appendChild(node('span', null, (f.level === 'injured' ? 'marked injured' : 'sore') + ' \u00b7 ' + age(f.days)));
+    t.appendChild(node('span', null, T(f.level === 'injured' ? 'injm.rowInjured' : 'injm.rowSore', {age: age(f.days)})));
     b.appendChild(t);
-    b.appendChild(node('span', 'injq', f.asks ? 'Still ' + (f.level === 'injured' ? 'injured' : 'sore') + '?' : 'Update'));
+    b.appendChild(node('span', 'injq', f.asks ? T(f.level === 'injured' ? 'injm.stillInjured' : 'injm.stillSore') : T('injm.update')));
     b.onclick = function () { if (global.buzz) global.buzz(8); sheet(f.muscle); };
     box.appendChild(b);
   });
@@ -204,20 +206,19 @@ function sheet(muscle, now) {
     var cur = pick2(raw, t, muscle);
     var html = '<h2 style="margin:0 0 4px;font-size:24px">' + esc(muscleName(muscle)) + '</h2>' +
       '<p class="sub" style="margin-bottom:12px">' + (cur
-        ? (cur.level === 'injured' ? 'Marked injured' : 'Sore') + ' \u00b7 ' + age(cur.days) +
+        ? TH(cur.level === 'injured' ? 'injm.curInjured' : 'injm.curSore', {age: age(cur.days)}) +
           (cur.note ? ' \u00b7 ' + esc(cur.note) : '')
-        : 'Not marked. This only changes what the app suggests next; your routines stay exactly as they are.') + '</p>' +
+        : TH('injm.notMarked')) + '</p>' +
       '<div class="injopts">' +
-      '<button class="injopt' + (cur && cur.level === 'sore' ? ' on' : '') + '" data-lvl="sore" type="button">Mark sore</button>' +
-      '<button class="injopt' + (cur && cur.level === 'injured' ? ' on' : '') + '" data-lvl="injured" type="button">Mark injured</button>' +
+      '<button class="injopt' + (cur && cur.level === 'sore' ? ' on' : '') + '" data-lvl="sore" type="button">' + TH('injm.markSore') + '</button>' +
+      '<button class="injopt' + (cur && cur.level === 'injured' ? ' on' : '') + '" data-lvl="injured" type="button">' + TH('injm.markInjured') + '</button>' +
       '</div>' +
-      (cur ? '<button class="injopt wide" data-keep="1" type="button">Still ' +
-        (cur.level === 'injured' ? 'injured' : 'sore') + '?</button>' : '') +
-      '<input class="txt" id="injNote" maxlength="120" autocomplete="off" placeholder="Optional note (e.g. left shoulder)" value="' +
+      (cur ? '<button class="injopt wide" data-keep="1" type="button">' +
+        TH(cur.level === 'injured' ? 'injm.stillInjured' : 'injm.stillSore') + '</button>' : '') +
+      '<input class="txt" id="injNote" maxlength="120" autocomplete="off" placeholder="' + TH('injm.notePh') + '" value="' +
         esc(cur ? cur.note : '') + '">' +
-      '<button class="ghost" id="injClear"' + (cur ? '' : ' disabled') + '>Clear</button>' +
-      '<p class="sub" style="margin-top:12px;line-height:1.45">Sore clears itself after 3 days; injured stays until you clear it. ' +
-        'If something hurts, ask a qualified professional.</p>';
+      '<button class="ghost" id="injClear"' + (cur ? '' : ' disabled') + '>' + TH('injm.clear') + '</button>' +
+      '<p class="sub" style="margin-top:12px;line-height:1.45">' + TH('injm.footer') + '</p>';
     if (!global.openSheet) return;
     global.openSheet(html);
     var noteEl = document.getElementById('injNote');
@@ -225,9 +226,9 @@ function sheet(muscle, now) {
     function save(next) {
       return global.Store.set('injuries', next).then(function () {
         if (global.closeSheet) global.closeSheet();
-        if (global.toastOk) global.toastOk((cur ? 'Updated' : 'Marked') + ': ' + muscleName(muscle).toLowerCase());
+        if (global.toastOk) global.toastOk(T(cur ? 'injm.updated' : 'injm.marked', {name: muscleName(muscle).toLowerCase()}));
         return refresh();
-      }).catch(function () { if (global.toast) global.toast('Could not save that'); });
+      }).catch(function () { if (global.toast) global.toast(T('goals.couldNotSave')); });
     }
     Array.prototype.forEach.call(document.querySelectorAll('#sheetBody [data-lvl]'), function (b) {
       b.onclick = function () {

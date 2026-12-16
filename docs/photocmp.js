@@ -14,10 +14,11 @@
  */
 (function (global) {
 'use strict';
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }
+function TH(k, v) { return global.I18n ? global.I18n.h(k, v) : k; }
 var DAY = 86400000, NEAR_DAYS = 7;
-var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-var KINDS = [['character', 'Character'], ['progress', 'Progress']];
-var MODES = [['slider', 'Slider'], ['side', 'Side by side']];
+var KINDS = [['character', 'pcmp.kind.character'], ['progress', 'pcmp.kind.progress']];     // [id, label key]
+var MODES = [['slider', 'pcmp.mode.slider'], ['side', 'pcmp.mode.side']];
 var pick = {};                                  // {character:[ia,ib], progress:[ia,ib]} while the app is open
 
 function lsGet(k) { try { return global.localStorage.getItem(k); } catch (e) { return null; } }
@@ -25,12 +26,16 @@ function lsSet(k, v) { try { global.localStorage.setItem(k, v); } catch (e) {} }
 function buzz(p) { try { if (global.navigator && global.navigator.vibrate) global.navigator.vibrate(p || 10); } catch (e) {} }
 function q(id) { return document.getElementById(id); }
 function num(x) { var v = parseFloat(x); return isFinite(v) ? v : null; }
-function round1(v) { return String(Math.round(v * 10) / 10); }
+function num1(v) { var r = Math.round(v * 10) / 10; return global.I18n ? global.I18n.num(r) : String(r); }   // 84,5 in Italian
 function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
 function msOf(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d == null ? '' : d)); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; }
 function fmtDate(d) {
   var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d == null ? '' : d));
-  return m ? (+m[3]) + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1] : String(d == null ? '' : d);
+  if (!m) return String(d == null ? '' : d);
+  var dt = new Date(+m[1], +m[2] - 1, +m[3], 12);
+  if (!global.I18n || global.I18n.lang() === 'en')      // English exactly as before: "10 Sep 2026" (en-GB would say "Sept")
+    return (+m[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] + ' ' + m[1];
+  return global.I18n.date(dt, {day: 'numeric', month: 'short', year: 'numeric'});
 }
 
 /* Nearest dated entry within `days` that carries a number in `key`; ties go to the entry before the date,
@@ -53,11 +58,11 @@ function waistOn(log, date) { var p = near(log, date, NEAR_DAYS, 'waist'); retur
 /* "10 Oct 2026 · 81.5 kg" / progress adds "· waist 84 cm" when a measurement is within 7 days. */
 function caption(kind, p, bwLog, bodyLog) {
   var date = p && p.date, bits = [fmtDate(date)];
-  var kg = bwOn(bwLog, date); if (kg != null) bits.push(global.GymCore && global.GymCore.wTxt ? global.GymCore.wTxt(Math.round(kg * 10) / 10).replace(/(\.\d)\d+/, '$1') : round1(kg) + ' kg');
-  if (kind === 'progress') { var w = waistOn(bodyLog, date); if (w != null) bits.push('waist ' + round1(w) + ' cm'); }
+  var kg = bwOn(bwLog, date); if (kg != null) bits.push(global.GymCore && global.GymCore.wTxt ? global.GymCore.wTxt(Math.round(kg * 10) / 10).replace(/(\.\d)\d+/, '$1') : num1(kg) + ' kg');
+  if (kind === 'progress') { var w = waistOn(bodyLog, date); if (w != null) bits.push(T('pcmp.waist', {w: num1(w)})); }
   return bits.join(' · ');
 }
-function tag(kind, p) { return kind === 'character' ? 'LV ' + p.lv + ' · ' + fmtDate(p.date) : fmtDate(p.date); }
+function tag(kind, p) { return kind === 'character' ? T('pcmp.tagLv', {lv: p.lv, date: fmtDate(p.date)}) : fmtDate(p.date); }
 
 function photos(d, kind) { return (d && (kind === 'progress' ? d.progress : d.photos)) || []; }
 
@@ -95,15 +100,15 @@ function options(list) {
 }
 
 function sliderHtml(pr, kind, bwLog, bodyLog) {
-  return '<div class="evo"><img id="pcBase" alt="Earlier photo"><img id="pcTop" alt="Later photo">' +
+  return '<div class="evo"><img id="pcBase" alt="' + TH('pcmp.earlierPhoto') + '"><img id="pcTop" alt="' + TH('pcmp.laterPhoto') + '">' +
     '<span class="evl l">' + esc(tag(kind, pr.a)) + '</span><span class="evl r">' + esc(tag(kind, pr.b)) + '</span>' +
-    '<input type="range" id="pcRange" min="0" max="100" value="50" aria-label="Before and after"></div>' +
-    '<div class="pccap"><div><b>Earlier</b>' + esc(caption(kind, pr.a, bwLog, bodyLog)) + '</div>' +
-    '<div><b>Later</b>' + esc(caption(kind, pr.b, bwLog, bodyLog)) + '</div></div>';
+    '<input type="range" id="pcRange" min="0" max="100" value="50" aria-label="' + TH('pcmp.beforeAfter') + '"></div>' +
+    '<div class="pccap"><div><b>' + TH('pcmp.earlier') + '</b>' + esc(caption(kind, pr.a, bwLog, bodyLog)) + '</div>' +
+    '<div><b>' + TH('pcmp.later') + '</b>' + esc(caption(kind, pr.b, bwLog, bodyLog)) + '</div></div>';
 }
 function sideHtml(pr, kind, bwLog, bodyLog) {
-  return '<div class="pcside">' + [[pr.a, 'pcS0', 'Earlier'], [pr.b, 'pcS1', 'Later']].map(function (x) {
-    return '<figure class="pcf"><div class="pcfimg"><img id="' + x[1] + '" alt="' + x[2] + ' photo"></div>' +
+  return '<div class="pcside">' + [[pr.a, 'pcS0', 'pcmp.earlierPhoto'], [pr.b, 'pcS1', 'pcmp.laterPhoto']].map(function (x) {
+    return '<figure class="pcf"><div class="pcfimg"><img id="' + x[1] + '" alt="' + TH(x[2]) + '"></div>' +
       '<figcaption>' + esc(caption(kind, x[0], bwLog, bodyLog)) + '</figcaption></figure>';
   }).join('') + '</div>';
 }
@@ -117,17 +122,17 @@ function draw(box, kind, d, bwLog, bodyLog) {
   pick[kind] = [pr.ia, pr.ib];
   function can(k) { return photos(d, k).length >= 2; }
 
-  box.innerHTML = '<div class="pcseg" id="pcKind" role="group" aria-label="Photo type">' +
+  box.innerHTML = '<div class="pcseg" id="pcKind" role="group" aria-label="' + TH('pcmp.photoType') + '">' +
       KINDS.map(function (k) {
         return '<button type="button" data-k="' + k[0] + '" aria-pressed="' + (k[0] === kind) + '" class="' + (k[0] === kind ? 'on' : '') + '"' +
-          (can(k[0]) ? '' : ' disabled title="Add two photos to compare"') + '>' + k[1] + '</button>';
+          (can(k[0]) ? '' : ' disabled title="' + TH('pcmp.addTwo') + '"') + '>' + TH(k[1]) + '</button>';
       }).join('') + '</div>' +
-    '<div class="pcseg" id="pcMode" role="group" aria-label="Compare style">' +
+    '<div class="pcseg" id="pcMode" role="group" aria-label="' + TH('pcmp.style') + '">' +
       MODES.map(function (m) {
-        return '<button type="button" data-m="' + m[0] + '" aria-pressed="' + (m[0] === mode) + '" class="' + (m[0] === mode ? 'on' : '') + '">' + m[1] + '</button>';
+        return '<button type="button" data-m="' + m[0] + '" aria-pressed="' + (m[0] === mode) + '" class="' + (m[0] === mode ? 'on' : '') + '">' + TH(m[1]) + '</button>';
       }).join('') + '</div>' +
-    '<div class="evosel"><select id="pcA" aria-label="First photo">' + options(list) + '</select>' +
-      '<select id="pcB" aria-label="Second photo">' + options(list) + '</select></div>' +
+    '<div class="evosel"><select id="pcA" aria-label="' + TH('pcmp.first') + '">' + options(list) + '</select>' +
+      '<select id="pcB" aria-label="' + TH('pcmp.second') + '">' + options(list) + '</select></div>' +
     '<div id="pcView"></div>';
 
   var sA = q('pcA'), sB = q('pcB');

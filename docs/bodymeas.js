@@ -16,15 +16,19 @@
  */
 (function (global) {
 'use strict';
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }
+function TH(k, v) { return global.I18n ? global.I18n.h(k, v) : k; }
 
 /* cm ranges are generous: they only catch typos (8.4 instead of 84), never judge a body. */
 var FIELDS = [
-  {key: 'waist', label: 'Waist', min: 40, max: 200},
-  {key: 'chest', label: 'Chest', min: 50, max: 200},
-  {key: 'arm', label: 'Arm', min: 15, max: 80},
-  {key: 'thigh', label: 'Thigh', min: 30, max: 120},
-  {key: 'hips', label: 'Hips', min: 50, max: 200}
+  {key: 'waist', label: 'Waist', lkey: 'bms.f.waist', min: 40, max: 200},
+  {key: 'chest', label: 'Chest', lkey: 'bms.f.chest', min: 50, max: 200},
+  {key: 'arm', label: 'Arm', lkey: 'bms.f.arm', min: 15, max: 80},
+  {key: 'thigh', label: 'Thigh', lkey: 'bms.f.thigh', min: 30, max: 120},
+  {key: 'hips', label: 'Hips', lkey: 'bms.f.hips', min: 50, max: 200}
 ];
+/* the label shown to the user (FIELDS keeps the English one) */
+function shown(f) { return global.I18n ? T(f.lkey) : f.label; }
 
 function num(x) {
   if (x == null || x === '') return null;
@@ -92,8 +96,9 @@ function latest(list, key) {
 /* "+1.5 kg" / "−2.0 cm" / "no change" (a real minus sign, so a loss reads as a loss). */
 function signed(v, unit) {
   var a = round1(Math.abs(v));
-  if (a === 0) return 'no change';
-  return (v > 0 ? '+' : '\u2212') + a.toFixed(1) + (unit || '');
+  if (a === 0) return T('bms.noChange');
+  var t = global.I18n ? global.I18n.num(a, {minimumFractionDigits: 1, maximumFractionDigits: 1}) : a.toFixed(1);
+  return (v > 0 ? '+' : '\u2212') + t + (unit || '');
 }
 
 /* The recomp line: a smaller waist while the level held or rose. Needs two waist points in the period and
@@ -105,7 +110,7 @@ function recomp(list, dlv, levelPoints) {
   var d = round1(s[s.length - 1].v - s[0].v);
   if (!(d < 0)) return '';
   var lv = Math.round(num(dlv) || 0);
-  return 'Waist ' + signed(d, ' cm') + ' while your lifter level ' + (lv > 0 ? 'went up ' + lv : 'held') + '.';
+  return lv > 0 ? T('bms.recompUp', {d: signed(d, ' cm'), lv: lv}) : T('bms.recompHeld', {d: signed(d, ' cm')});
 }
 
 /* ---------- store ---------- */
@@ -126,16 +131,15 @@ function sheet() {
   return load().then(function (list) {
     var today = dstr(new Date()), cur = null;
     list.forEach(function (r) { if (r.date === today) cur = r; });
-    var html = '<h2 style="margin:0 0 4px;font-size:24px">Log measurements</h2>' +
-      '<p class="sub" style="margin-bottom:10px">Centimetres, all optional. One entry a day: logging again today updates it. ' +
-      'Measurements stay on this device and are never shared.</p>' +
+    var html = '<h2 style="margin:0 0 4px;font-size:24px">' + TH('bms.title') + '</h2>' +
+      '<p class="sub" style="margin-bottom:10px">' + TH('bms.sub') + '</p>' +
       FIELDS.map(function (f) {
-        return '<label class="bmf" for="bm_' + f.key + '"><span>' + esc(f.label) + '</span>' +
+        return '<label class="bmf" for="bm_' + f.key + '"><span>' + esc(shown(f)) + '</span>' +
           '<input class="txt num" id="bm_' + f.key + '" data-k="' + f.key + '" type="number" inputmode="decimal" step="0.1" ' +
-          'min="' + f.min + '" max="' + f.max + '" aria-label="' + esc(f.label) + ' in centimetres" placeholder="cm" value="' +
+          'min="' + f.min + '" max="' + f.max + '" aria-label="' + TH('bms.inCm', {label: shown(f)}) + '" placeholder="cm" value="' +
           (cur && cur[f.key] != null ? String(cur[f.key]) : '') + '"></label>';
       }).join('') +
-      '<button class="log" id="bmSave">Save measurements</button>';
+      '<button class="log" id="bmSave">' + TH('bms.save') + '</button>';
     if (!global.openSheet) return;
     global.openSheet(html);
     var go = document.getElementById('bmSave');
@@ -147,18 +151,18 @@ function sheet() {
         if (!el || String(el.value).trim() === '') continue;
         var v = num(el.value);
         if (v == null || v < f.min || v > f.max) {
-          if (global.toast) global.toast(f.label + ' must be between ' + f.min + ' and ' + f.max + ' cm');
+          if (global.toast) global.toast(T('bms.range', {label: shown(f), min: String(f.min), max: String(f.max)}));
           return;
         }
         vals[f.key] = round1(v); any = true;
       }
-      if (!any) { if (global.toast) global.toast('Enter at least one measurement'); return; }
+      if (!any) { if (global.toast) global.toast(T('bms.enterOne')); return; }
       if (global.buzz) global.buzz(12);
       save(merge(list, today, vals)).then(function () {
         if (global.closeSheet) global.closeSheet();
-        if (global.toastOk) global.toastOk('Measurements saved');
+        if (global.toastOk) global.toastOk(T('bms.saved'));
         if (global.Progress && global.Progress.refreshBody) global.Progress.refreshBody();
-      }).catch(function () { if (global.toast) global.toast('Could not save that'); });
+      }).catch(function () { if (global.toast) global.toast(T('bms.saveFail')); });
     };
   });
 }

@@ -12,6 +12,7 @@
 
 var VERSION = 1, ITER = 200000, SALT = 16, IV = 12;
 
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }
 function subtle() {
   if (!global.crypto || !global.crypto.subtle) return null;
   return global.crypto.subtle;
@@ -37,8 +38,8 @@ function derive(pass, salt, iterations) {
 
 function encrypt(text, passphrase) {
   var s = subtle();
-  if (!s) return Promise.reject(new Error('This browser cannot encrypt backups'));
-  if (!passphrase || String(passphrase).length < 8) return Promise.reject(new Error('Use at least 8 characters'));
+  if (!s) return Promise.reject(new Error(T('bkc.noEncrypt')));
+  if (!passphrase || String(passphrase).length < 8) return Promise.reject(new Error(T('cld.short')));
   var salt = global.crypto.getRandomValues(new Uint8Array(SALT));
   var iv = global.crypto.getRandomValues(new Uint8Array(IV));
   return derive(passphrase, salt, ITER).then(function (key) {
@@ -50,16 +51,16 @@ function encrypt(text, passphrase) {
 
 function decrypt(envelope, passphrase) {
   var s = subtle();
-  if (!s) return Promise.reject(new Error('This browser cannot open backups'));
+  if (!s) return Promise.reject(new Error(T('bkc.noDecrypt')));
   if (!envelope || envelope.v !== VERSION || !envelope.salt || !envelope.iv || !envelope.ct) {
-    return Promise.reject(new Error('Not a Sollevo backup'));
+    return Promise.reject(new Error(T('bkc.notBackup')));
   }
   return derive(passphrase, unb64(envelope.salt), envelope.iter || ITER).then(function (key) {
     return s.decrypt({ name: 'AES-GCM', iv: unb64(envelope.iv) }, key, unb64(envelope.ct));
   }).then(function (buf) {
     return new global.TextDecoder().decode(buf);
   }, function () {
-    throw new Error('Wrong passphrase');
+    throw new Error(T('bkc.wrongPass'));
   });
 }
 

@@ -13,6 +13,8 @@
 'use strict';
 var ORDER_KEY = 'gymTlOrder';
 var repPhoto = null;                       // the progress photo an Update picker is replacing
+function T(k, v) { return window.I18n ? I18n.t(k, v) : k; }
+function TH(k, v) { return window.I18n ? I18n.h(k, v) : k; }
 
 function q(id) { return document.getElementById(id); }
 function el(tag, cls, text, parent) {
@@ -75,10 +77,10 @@ function styles() {
 function enlarge(src, caption) {
   var old = q('lbox'); if (old) old.remove();
   var box = el('div', null, null, document.body); box.id = 'lbox';
-  box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Photo');
-  var img = el('img', null, null, box); img.src = src; img.alt = caption || 'Photo';
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', T('pro.photo'));
+  var img = el('img', null, null, box); img.src = src; img.alt = caption || T('pro.photo');
   if (caption) el('p', null, caption, box);
-  var x = el('button', null, '✕', box); x.setAttribute('aria-label', 'Close');
+  var x = el('button', null, '✕', box); x.setAttribute('aria-label', T('pro.close'));
   box.onclick = function () { box.remove(); };
 }
 
@@ -91,8 +93,8 @@ function timeline(box, items, opts) {
   box.textContent = '';
   var order = lsGet(ORDER_KEY) === 'old' ? 'old' : 'new';
   var bar = el('div', 'tlbar', null, box);
-  var seg = el('div', 'pgseg', null, bar); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Order');
-  [['new', 'Newest first'], ['old', 'Oldest first']].forEach(function (o) {
+  var seg = el('div', 'pgseg', null, bar); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', T('pro.order'));
+  [['new', T('pro.newest')], ['old', T('pro.oldest')]].forEach(function (o) {
     var b = el('button', o[0] === order ? 'on' : '', o[1], seg); b.setAttribute('data-order', o[0]);
     b.setAttribute('aria-pressed', o[0] === order ? 'true' : 'false');
     b.onclick = function () { if (window.buzz) buzz(); lsSet(ORDER_KEY, o[0]); timeline(box, items, opts); };
@@ -100,38 +102,39 @@ function timeline(box, items, opts) {
   var list = (items || []).filter(function (p) { return p && p.src && /^\d{4}-\d{2}-\d{2}$/.test(p.date); }).slice();
   list.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
   if (order === 'new') list.reverse();
-  if (!list.length) { el('p', 'cempty', opts.emptyText || 'No photos yet.', box); return; }
+  if (!list.length) { el('p', 'cempty', opts.emptyText || T('pro.noPhotos'), box); return; }
   var day = null;
   list.forEach(function (p) {
     if (p.date !== day) { day = p.date; el('div', 'tlday', niceDate(day), box).setAttribute('data-tlday', day); }
     var row = el('div', 'tlrow', null, box);
     row.setAttribute('data-photo', p.id); row.setAttribute('data-kind', p.kind);
-    var cap = (p.kind === 'character' ? 'Character' + (p.lv ? ' · LV ' + p.lv : '') : 'Progress photo') + ' · ' + niceDate(p.date);
-    var th = el('button', 'tlimg', null, row); th.setAttribute('aria-label', 'Enlarge ' + cap);
+    var cap = p.kind === 'character' ? (p.lv ? T('pro.cap.charLv', {lv: p.lv, date: niceDate(p.date)}) : T('pro.cap.char', {date: niceDate(p.date)}))
+      : T('pro.cap.progress', {date: niceDate(p.date)});
+    var th = el('button', 'tlimg', null, row); th.setAttribute('aria-label', T('pro.enlarge', {cap: cap}));
     var im = el('img', null, null, th); im.src = p.src; im.alt = cap; im.loading = 'lazy';
     th.onclick = function () { if (window.buzz) buzz(); enlarge(p.src, cap); };
     var info = el('div', 'tlinfo', null, row);
-    el('span', 'tlbadge' + (p.kind === 'character' ? '' : ' prog'), p.kind === 'character' ? '🧍 Character' + (p.lv ? ' · LV ' + p.lv : '') : '📸 Progress', info);
+    el('span', 'tlbadge' + (p.kind === 'character' ? '' : ' prog'), p.kind === 'character' ? (p.lv ? T('pro.badge.charLv', {lv: p.lv}) : T('pro.badge.char')) : T('pro.badge.progress'), info);
     if (opts.editable) {
       if (opts.joined) {
-        var vis = el('div', 'tlvis', null, info); vis.setAttribute('role', 'group'); vis.setAttribute('aria-label', 'Who can see this photo');
-        var bPriv = el('button', p.pub ? '' : 'on priv', '🔒 Private', vis), bPub = el('button', p.pub ? 'on' : '', '👥 Public', vis);
+        var vis = el('div', 'tlvis', null, info); vis.setAttribute('role', 'group'); vis.setAttribute('aria-label', T('pro.whoCanSee'));
+        var bPriv = el('button', p.pub ? '' : 'on priv', T('pro.private'), vis), bPub = el('button', p.pub ? 'on' : '', T('pro.public'), vis);
         bPriv.setAttribute('data-vis', 'private'); bPub.setAttribute('data-vis', 'public');
         bPriv.setAttribute('aria-pressed', p.pub ? 'false' : 'true'); bPub.setAttribute('aria-pressed', p.pub ? 'true' : 'false');
         var btns = [bPriv, bPub];
         bPriv.onclick = function () { if (p.pub && opts.onShare) opts.onShare(p, false, btns); };
         bPub.onclick = function () { if (!p.pub && opts.onShare) opts.onShare(p, true, btns); };
-        el('span', 'tlstate', p.pub ? 'Friends can see this' : 'Only on this phone', info);
-      } else el('span', 'tlstate', '🔒 Private · only on this phone', info);
+        el('span', 'tlstate', p.pub ? T('pro.friendsSee') : T('pro.onlyPhone'), info);
+      } else el('span', 'tlstate', T('pro.privateOnly'), info);
       if (opts.onReplace || opts.onDelete) {
         var acts = el('div', 'tlacts', null, info);
         if (opts.onReplace && p.kind === 'progress') {     // a character photo is re-framed in Settings → Character
-          var rep = el('button', null, 'Update photo', acts); rep.setAttribute('data-rep', p.id);
-          rep.setAttribute('aria-label', 'Replace this progress photo with another picture');
+          var rep = el('button', null, T('pro.update'), acts); rep.setAttribute('data-rep', p.id);
+          rep.setAttribute('aria-label', T('pro.updateAria'));
           rep.onclick = function () { opts.onReplace(p); };
         }
         if (opts.onDelete) {
-          var del = el('button', null, 'Remove', acts); del.setAttribute('data-del', p.id);
+          var del = el('button', null, T('pro.remove'), acts); del.setAttribute('data-del', p.id);
           del.onclick = function () { opts.onDelete(p); };
         }
       }
@@ -153,25 +156,25 @@ function calList(ws, names) {
 function ensureScreen() {
   if (q('me')) return;
   var sec = document.createElement('section'); sec.className = 'screen'; sec.id = 'me';
-  sec.innerHTML = '<div class="wrap"><div class="navhead"><h1>Me</h1>' +
-    '<button class="setbtn navsearch" id="navSearchMe" type="button" aria-label="Search features and workouts">' +
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Search</span></button></div>' +
+  sec.innerHTML = '<div class="wrap"><div class="navhead"><h1>' + TH('nav.me') + '</h1>' +
+    '<button class="setbtn navsearch" id="navSearchMe" type="button" aria-label="' + TH('nav.searchHint') + '">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>' + TH('nav.search') + '</span></button></div>' +
     '<div class="metools">' +
-    '<button class="pgopen" id="settingsBtn" type="button"><span>Settings &amp; backup</span></button>' +
-    '<button class="pgopen" id="meHelp" type="button"><span>How to use the app</span></button></div>' +
+    '<button class="pgopen" id="settingsBtn" type="button"><span>' + TH('settings.title') + '</span></button>' +
+    '<button class="pgopen" id="meHelp" type="button"><span>' + TH('help.title') + '</span></button></div>' +
     '<div id="meHead"></div>' +
-    '<div class="pgcard" id="meAchCard" style="display:none"><div class="pgch"><h3>Achievements</h3></div><div id="meAch"></div></div>' +
-    '<div class="pgcard" id="meTrophyCard" style="display:none"><div class="pgch"><h3>Trophy wall</h3></div>' +
-    '<p class="pgsub">Your all-time bests: the heaviest lift, a best estimate for each main lift and your biggest weeks.</p>' +
-    '<button class="pgopen" id="meTrophy"><span>See your trophy wall</span></button></div>' +
-    '<div id="dashSec" style="display:none"><div class="labelrow"><div class="label">Web dashboard</div></div><div id="dashBox"></div></div>' +
-    '<div id="devSec" style="display:none"><div class="labelrow"><div class="label">Other devices</div></div><div id="devBox"></div></div>' +
-    '<div class="pgcard"><div class="pgch"><h3>Progress photos</h3></div><p class="pgsub" id="mePhSub"></p>' +
-    '<div class="tladd"><label class="pick">＋ Add photo<input type="file" accept="image/*" id="mePhIn"></label>' +
-    '<label class="pick alt">From files<input type="file" id="mePhFiles"></label>' +
+    '<div class="pgcard" id="meAchCard" style="display:none"><div class="pgch"><h3>' + TH('pv.achievements') + '</h3></div><div id="meAch"></div></div>' +
+    '<div class="pgcard" id="meTrophyCard" style="display:none"><div class="pgch"><h3>' + TH('prog.trophyWall') + '</h3></div>' +
+    '<p class="pgsub">' + TH('pro.trophySub') + '</p>' +
+    '<button class="pgopen" id="meTrophy"><span>' + TH('pro.trophySee') + '</span></button></div>' +
+    '<div id="dashSec" style="display:none"><div class="labelrow"><div class="label">' + TH('pro.webDash') + '</div></div><div id="dashBox"></div></div>' +
+    '<div id="devSec" style="display:none"><div class="labelrow"><div class="label">' + TH('pro.otherDevices') + '</div></div><div id="devBox"></div></div>' +
+    '<div class="pgcard"><div class="pgch"><h3>' + TH('pv.photos') + '</h3></div><p class="pgsub" id="mePhSub"></p>' +
+    '<div class="tladd"><label class="pick">' + TH('pro.addPhoto') + '<input type="file" accept="image/*" id="mePhIn"></label>' +
+    '<label class="pick alt">' + TH('pro.fromFiles') + '<input type="file" id="mePhFiles"></label>' +
     '<input type="file" id="mePhRep" hidden>' +
-    '<input class="txt" type="date" id="mePhDate" aria-label="Photo date"></div><div id="mePh"></div></div>' +
-    '<div class="pgcard" id="meShareCard"><div class="pgch"><h3>Sharing with friends</h3></div><div id="meShare"></div></div></div>';
+    '<input class="txt" type="date" id="mePhDate" aria-label="' + TH('pro.photoDate') + '"></div><div id="mePh"></div></div>' +
+    '<div class="pgcard" id="meShareCard"><div class="pgch"><h3>' + TH('pro.sharing') + '</h3></div><div id="meShare"></div></div></div>';
   var home = q('home'); home.parentNode.insertBefore(sec, home.nextSibling);
   q('settingsBtn').onclick = function () { if (window.buzz) buzz(); window.settingsSheet(); };
   q('meHelp').onclick = function () { if (window.buzz) buzz(); window.helpSheet(); };
@@ -185,14 +188,14 @@ function ensureScreen() {
   function addPhoto(f, input) {
     if (!f) return;
     var d = q('mePhDate').value || today();
-    if (d > today()) { toast('Pick a date that has happened'); input.value = ''; return; }
-    GymPhoto.addProgress(f, d).then(function () { input.value = ''; toastOk('Photo added (private)'); drawPhotos(); })
-      .catch(function () { input.value = ''; toast('Could not read that photo'); });
+    if (d > today()) { toast(T('pro.pastDate')); input.value = ''; return; }
+    GymPhoto.addProgress(f, d).then(function () { input.value = ''; toastOk(T('pro.added')); drawPhotos(); })
+      .catch(function () { input.value = ''; toast(T('pro.readFail')); });
   }
   function pickedPhoto(input, then) {
     var f = input.files && input.files[0];
     if (!f) return;
-    if (f.type && f.type.indexOf('image/') !== 0) { input.value = ''; toast('Choose a photo file'); return; }
+    if (f.type && f.type.indexOf('image/') !== 0) { input.value = ''; toast(T('pro.chooseImage')); return; }
     then(f);
   }
   q('mePhIn').onchange = function () { pickedPhoto(this, function (f) { addPhoto(f, q('mePhIn')); }); };
@@ -215,6 +218,10 @@ function open() {
 function visible() { var s = q('me'); return !!(s && s.classList.contains('on')); }
 function refresh() { if (visible()) { drawHead(); drawAch(); drawTrophy(); } }
 
+function tierName(t) {
+  if (!window.I18n) return t;
+  return t === 'Untrained' ? T('lv.untrained') : I18n.tOr('level.' + String(t).toLowerCase(), t);
+}
 function drawHead() {
   Promise.all([Store.get('socialMe'), Store.get('userName')]).then(function (v) {
     var name = String((v[0] && v[0].name) || v[1] || '').trim(), box = q('meHead'); box.textContent = '';
@@ -222,9 +229,9 @@ function drawHead() {
     if (window.GymBg && GymBg.head) GymBg.head(h);       // phase Q: the chosen scene, dimmed behind the name
     el('span', 'ini', (name || '?').split(/\s+/).map(function (w) { return w[0] || ''; }).join('').slice(0, 2).toUpperCase(), h);
     var t = el('div', null, null, h);
-    el('b', null, name || 'You', t);
+    el('b', null, name || T('pro.you'), t);
     var o = (window.prog && prog.overall) || null;
-    el('small', null, o ? 'LV ' + o.lv + ' · ' + o.tier : 'Your training, photos and sharing', t);
+    el('small', null, o ? T('pro.lvTier', {lv: o.lv, tier: tierName(o.tier)}) : T('pro.headSub'), t);
     el('small', 'mebadge', '', t).id = 'meBadge';       // the achievements badge (achieve.js fills it)
   }).catch(function () {});
 }
@@ -240,7 +247,7 @@ function renderCalendar(box) {
     GymCal.render(box, calList(v[0], names), {key: 'own', editable: true,
       onAdd: function (date) { window.workoutEditor(null, {date: date}); },
       onOpen: function (id) { window.workoutEditor(id); }});
-  }).catch(function () { box.innerHTML = '<p class="cempty">Could not load your workouts.</p>'; });
+  }).catch(function () { box.innerHTML = '<p class="cempty">' + TH('pro.loadFail') + '</p>'; });
 }
 /* Update (replace) a progress photo's picture from a file: keep its date and Public/Private state. If it is
  * Public, take the old copy off the friends server before the swap and put the new one up after it. */
@@ -250,24 +257,24 @@ function replaceProgress(p, f) {
   var step = wasPub ? Social.setPhotoPublic('progress', p.id, false) : Promise.resolve();
   step.then(function () { return GymPhoto.replaceProgress(p.id, f); })
     .then(function () { return wasPub ? Social.setPhotoPublic('progress', p.id, true) : null; })
-    .then(function () { toastOk(wasPub ? 'Photo updated — still Public' : 'Photo updated (private)'); drawPhotos(); })
-    .catch(function (err) { toast((err && err.message) || 'Could not update that photo'); drawPhotos(); });
+    .then(function () { toastOk(T(wasPub ? 'pro.updatedPub' : 'pro.updatedPriv')); drawPhotos(); })
+    .catch(function (err) { toast((err && err.message) || T('pro.updateFail')); drawPhotos(); });
 }
 function drawPhotos() {
   var box = q('mePh'); if (!box || !window.GymPhoto) return;
   var joined = !!(window.Social && Social.joined());
   q('mePhSub').textContent = joined
-    ? 'New photos are Private (only on this phone). Mark one Public and only your friends can see it; switch it back and it is deleted from the friends server.'
-    : 'Photos stay on this phone. Join Friends (the Friends tab) if you want to share some of them with friends.';
+    ? T('pro.subJoined')
+    : T('pro.subLocal');
   GymPhoto.timeline().then(function (list) {
     timeline(box, list.map(function (p) { return {kind: p.kind, id: p.id, date: p.date, src: p.img, lv: p.lv, pub: p.pub}; }), {
       key: 'own', editable: true, joined: joined,
-      emptyText: 'No photos yet. Add a progress photo above; character photos (Settings → Character) show up here too.',
+      emptyText: T('pro.emptyOwn'),
       onShare: function (p, pub, btns) {
         btns.forEach(function (b) { b.disabled = true; });
         Social.setPhotoPublic(p.kind, p.id, pub).then(function () {
-          toastOk(pub ? 'Public: your friends can see this photo' : 'Private: removed from the friends server'); drawPhotos();
-        }).catch(function (err) { btns.forEach(function (b) { b.disabled = false; }); toast(err.message || 'Could not change it'); });
+          toastOk(T(pub ? 'pro.nowPublic' : 'pro.nowPrivate')); drawPhotos();
+        }).catch(function (err) { btns.forEach(function (b) { b.disabled = false; }); toast(err.message || T('pro.changeFail')); });
       },
       onReplace: function (p) {
         repPhoto = p;
@@ -277,35 +284,35 @@ function drawPhotos() {
         inp.click();
       },
       onDelete: function (p) {
-        if (!confirm('Delete this photo from this phone' + (p.pub ? ' and from your friends’ view' : '') + '?')) return;
+        if (!confirm(T(p.pub ? 'pro.delConfirmPub' : 'pro.delConfirm'))) return;
         (p.pub ? Social.setPhotoPublic(p.kind, p.id, false) : Promise.resolve())
           .then(function () { return p.kind === 'character' ? GymPhoto.remove(p.id) : GymPhoto.removeProgress(p.id); })
           .then(function () {
-            toastOk('Photo deleted'); drawPhotos();
+            toastOk(T('pro.deleted')); drawPhotos();
             if (p.kind === 'character' && typeof window.renderLifter === 'function') window.renderLifter();   // the card falls back to the next photo / cartoon
             if (window.Progress && Progress.refreshEvolution) Progress.refreshEvolution();
-          }).catch(function (err) { toast(err.message || 'Could not delete'); });
+          }).catch(function (err) { toast(err.message || T('pro.delFail')); });
       }});
-  }).catch(function () { box.innerHTML = '<p class="cempty">Photos unavailable.</p>'; });
+  }).catch(function () { box.innerHTML = '<p class="cempty">' + TH('pro.photosUnavail') + '</p>'; });
 }
 function drawShare() {
   var box = q('meShare'); if (!box) return; box.textContent = '';
   var card = q('meShareCard');
   if (!(window.Social && Social.enabled())) { card.style.display = 'none'; return; }
   card.style.display = '';
-  if (!Social.joined()) { el('p', 'mehint', 'You haven’t joined Friends, so nothing leaves this phone.', box); return; }
+  if (!Social.joined()) { el('p', 'mehint', T('pro.notJoined'), box); return; }
   var lab = el('label', 'mesw', null, box), cb = el('input', null, null, lab); cb.type = 'checkbox'; cb.id = 'meShareStats';
-  el('span', null, 'Share my stats (calendar, Progress, recent workouts)', lab);
+  el('span', null, T('pro.shareStats'), lab);
   cb.checked = Social.sharing();
   var hint = el('p', 'mehint', null, box);
-  function say() { hint.textContent = cb.checked ? 'Friends see your calendar, Progress cards and recent workouts.' : 'Friends see only your name and level.'; }
+  function say() { hint.textContent = cb.checked ? T('pro.shareOnHint') : T('pro.shareOffHint'); }
   say();
   cb.onchange = function () {
     cb.disabled = true;
-    Social.setSharing(cb.checked).then(function () { cb.disabled = false; say(); toastOk(cb.checked ? 'Sharing your stats' : 'Stats hidden: friends see name + level'); })
+    Social.setSharing(cb.checked).then(function () { cb.disabled = false; say(); toastOk(T(cb.checked ? 'pro.sharingOn' : 'pro.sharingOff')); })
       .catch(function (err) { cb.disabled = false; cb.checked = !cb.checked; say(); toast(err.message); });
   };
-  el('p', 'mehint', 'Photos are shared one by one (Public / Private above), whatever this switch says.', box);
+  el('p', 'mehint', T('pro.photosOneByOne'), box);
 }
 
 /* Achievements card (phase D): derived in achieve.js, hidden until at least one is earned.

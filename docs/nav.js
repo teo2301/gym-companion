@@ -18,12 +18,26 @@ var RECENT_KEY = 'navRecentSearches';
 var TABS = ['home', 'progress', 'friends', 'me'];
 var SCREEN = {home: 'home', progress: 'prog', friends: 'friends', me: 'me'};
 var TAB_OF = {home: 'home', prog: 'progress', friends: 'friends', me: 'me'};
-var TAB_NAME = {home: 'Home', progress: 'Progress', friends: 'Friends', me: 'Me', start: 'Start'};
+var TAB_KEY_OF = {home: 'nav.home', progress: 'nav.progress', friends: 'nav.friends', me: 'nav.me', start: 'nav.start'};
 var IMMERSIVE = {work: 1, done: 1, trophy: 1, story: 1, lvup: 1};
 var POPULAR = ['progress', 'start', 'wrap', 'goals', 'bodyp', 'settings'];
 var RECENT_MAX = 3, FEATURE_MAX = 6, WORKOUT_MAX = 4;
 
 /* ---------- small helpers ---------- */
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }     // plain text
+function TH(k, v) { return global.I18n ? global.I18n.h(k, v) : k; }    // HTML: every {value} is escaped
+/* Another language than English is on: search then also reads the English title and the translated keywords. */
+function localized() { return !!(global.I18n && global.I18n.lang && global.I18n.lang() !== 'en'); }
+function titlesOf(e) {
+  var out = [e.title];
+  if (e.tk && localized()) { var en = global.I18n.dict('en')[e.tk]; if (en) out.push(en); }
+  return out;
+}
+function keywordsOf(e) {
+  var out = e.keywords || [];
+  if (e.kk && localized()) out = out.concat(T(e.kk).split(','));
+  return out;
+}
 function norm(s) {
   return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase();
 }
@@ -43,11 +57,14 @@ function hl(text, q) {
 /* Case-insensitive prefix + substring over the title and keywords; prefix ranks above substring. */
 function scoreOf(e, q) {
   var n = norm(q); if (!n) return 0;
-  var title = norm(e.title), best = 0;
-  if (title === n) best = 6;
-  else if (title.indexOf(n) === 0) best = 5;
-  else if (title.indexOf(n) >= 0) best = 4;
-  (e.keywords || []).forEach(function (k) {
+  var best = 0;
+  titlesOf(e).forEach(function (t) {
+    var title = norm(t); if (!title) return;
+    if (title === n) best = Math.max(best, 6);
+    else if (title.indexOf(n) === 0) best = Math.max(best, 5);
+    else if (title.indexOf(n) >= 0) best = Math.max(best, 4);
+  });
+  keywordsOf(e).forEach(function (k) {
     var w = norm(k); if (!w) return;
     if (w === n) best = Math.max(best, 3.5);
     else if (w.indexOf(n) === 0) best = Math.max(best, 3);
@@ -79,57 +96,64 @@ function openSettingsAnd(scrollId) {
   if (scrollId) setTimeout(function () { scrollTo(scrollId); }, 120);
 }
 function reg() {
-  return [
+  var list = [
     /* Home */
-    {id: 'home', ic: '⌂', title: 'Home overview', keywords: ['home', 'overview', 'start of the app'], tab: 'home', open: function () { scrollTo('hello'); }},
-    {id: 'week', ic: '🗓️', title: 'This week', keywords: ['week', 'quests', 'challenges', 'goals', 'this week'], tab: 'home', open: function () { var e = document.getElementById('weekQuests'); if (e) scrollTo(e.className ? 'weekQuests' : 'weekSec'); }},
-    {id: 'body', ic: '🫀', title: 'Your body & Focus', keywords: ['body', 'body map', 'muscles', 'focus', 'recovery', 'sore', 'injured'], tab: 'home', open: function () { scrollTo('bodyCard'); }},
-    {id: 'routines', ic: '📋', title: 'Routines', keywords: ['routines', 'plan', 'edit routine', 'workout plan', 'superset', 'link with next'], tab: 'home', open: function () { openFold('fRoutines'); scrollTo('routinesBox'); }},
-    {id: 'recent', ic: '🕘', title: 'Recent workouts', keywords: ['recent', 'history', 'workouts', 'all workouts', 'edit workout', 'notes', 'set tags', 'failure', 'drop set', 'rest-pause', 'back-off', 'rating', 'stars'], tab: 'home', open: function () { openFold('fWorkouts'); scrollTo('workoutsBox'); }},
-    {id: 'insights', ic: '💡', title: 'Insights', keywords: ['insights', 'tips', 'progress', 'balance'], tab: 'home', open: function () { scrollTo('insights'); }},
+    {id: 'home', ic: '⌂', tk: 'navx.t.home', kk: 'navx.k.home', keywords: ['home', 'overview', 'start of the app'], tab: 'home', open: function () { scrollTo('hello'); }},
+    {id: 'week', ic: '🗓️', tk: 'navx.t.week', kk: 'navx.k.week', keywords: ['week', 'quests', 'challenges', 'goals', 'this week'], tab: 'home', open: function () { var e = document.getElementById('weekQuests'); if (e) scrollTo(e.className ? 'weekQuests' : 'weekSec'); }},
+    {id: 'body', ic: '🫀', tk: 'navx.t.body', kk: 'navx.k.body', keywords: ['body', 'body map', 'muscles', 'focus', 'recovery', 'sore', 'injured'], tab: 'home', open: function () { scrollTo('bodyCard'); }},
+    {id: 'routines', ic: '📋', tk: 'navx.t.routines', kk: 'navx.k.routines', keywords: ['routines', 'plan', 'edit routine', 'workout plan', 'superset', 'link with next'], tab: 'home', open: function () { openFold('fRoutines'); scrollTo('routinesBox'); }},
+    {id: 'recent', ic: '🕘', tk: 'navx.t.recent', kk: 'navx.k.recent', keywords: ['recent', 'history', 'workouts', 'all workouts', 'edit workout', 'notes', 'set tags', 'failure', 'drop set', 'rest-pause', 'back-off', 'rating', 'stars'], tab: 'home', open: function () { openFold('fWorkouts'); scrollTo('workoutsBox'); }},
+    {id: 'insights', ic: '💡', tk: 'navx.t.insights', kk: 'navx.k.insights', keywords: ['insights', 'tips', 'progress', 'balance'], tab: 'home', open: function () { scrollTo('insights'); }},
 
     /* Start */
-    {id: 'start', ic: '▶', title: 'Start a workout', keywords: ['start', 'workout', 'train', 'routine', 'begin', 'next time'], tab: 'start', open: function () { if (global.Nav) global.Nav.startSheet(); }},
-    {id: 'cardio', ic: '🏃', title: 'Quick cardio', keywords: ['cardio', 'run', 'running', 'bike', 'rowing', 'treadmill', 'walk'], tab: 'start', open: function () { if (global.cardioSheet) global.cardioSheet(); }},
-    {id: 'resume', ic: '⏱️', title: 'Resume workout', keywords: ['resume', 'live', 'continue', 'current workout'], tab: 'home', open: function () { if (global.live && !global.live.finished) { global.show('work'); if (global.render) global.render(); } else if (global.toast) global.toast('No workout in progress'); }},
+    {id: 'start', ic: '▶', tk: 'navx.t.start', kk: 'navx.k.start', keywords: ['start', 'workout', 'train', 'routine', 'begin', 'next time'], tab: 'start', open: function () { if (global.Nav) global.Nav.startSheet(); }},
+    {id: 'cardio', ic: '🏃', tk: 'navx.t.cardio', kk: 'navx.k.cardio', keywords: ['cardio', 'run', 'running', 'bike', 'rowing', 'treadmill', 'walk'], tab: 'start', open: function () { if (global.cardioSheet) global.cardioSheet(); }},
+    {id: 'resume', ic: '⏱️', tk: 'navx.t.resume', kk: 'navx.k.resume', keywords: ['resume', 'live', 'continue', 'current workout'], tab: 'home', open: function () { if (global.live && !global.live.finished) { global.show('work'); if (global.render) global.render(); } else if (global.toast) global.toast(T('navx.noWorkout')); }},
 
     /* Progress */
-    {id: 'progress', ic: '📈', title: 'Progress & charts', keywords: ['progress', 'charts', 'graphs', 'trends', 'overview', 'exercise', '1rm', 'e1rm', 'working weights', 'percent', '% of max', 'rep pr', 'rep records', 'personal records', 'effort', 'rpe', 'feels easier', 'per bodyweight', 'best workouts'], tab: 'progress', open: function () { if (global.Progress) global.Progress.open(); }},
-    {id: 'goals', ic: '🎯', title: 'Lift goals', keywords: ['goals', 'goal', 'target', 'lift goal', 'pace'], tab: 'progress', open: function () { if (global.Progress) global.Progress.openSection('goals'); }},
-    {id: 'bodyp', ic: '📏', title: 'Body measurements', keywords: ['body', 'measurements', 'waist', 'weight', 'chest', 'arm', 'thigh', 'measures', 'bodyweight'], tab: 'progress', open: function () { if (global.Progress) global.Progress.openSection('body'); }},
-    {id: 'calendar', ic: '📅', title: 'Calendar', keywords: ['calendar', 'days', 'month', 'log past workout', 'back-date'], tab: 'progress', open: function () { if (global.Progress) { global.Progress.open(); setTimeout(function () { scrollTo('meCal'); }, 420); } }},
-    {id: 'wrap', ic: '🎁', title: 'Wrap-up', keywords: ['wrap', 'wrap-up', 'weekly', 'monthly', 'year', 'recap', 'story', 'review'], tab: 'progress', open: function () { if (global.Wrap) global.Wrap.open(); }},
-    {id: 'trophy', ic: '🏆', title: 'Trophy wall', keywords: ['trophy', 'bests', 'records', 'personal bests', 'hall of fame'], tab: 'progress', open: function () { if (global.Trophy) global.Trophy.open(); }},
-    {id: 'split', ic: '⚖️', title: 'Training split', keywords: ['split', 'push pull legs', 'balance', 'muscle groups'], tab: 'progress', open: function () { if (global.Progress) { global.Progress.open(); setTimeout(function () { scrollTo('pg_split'); }, 500); } }},
-    {id: 'strength', ic: '💪', title: 'Strength by muscle', keywords: ['strength', 'standards', 'level', 'benchmarks'], tab: 'progress', open: function () { if (global.Progress) { global.Progress.open(); setTimeout(function () { scrollTo('pg_str'); }, 500); } }},
+    {id: 'progress', ic: '📈', tk: 'navx.t.progress', kk: 'navx.k.progress', keywords: ['progress', 'charts', 'graphs', 'trends', 'overview', 'exercise', '1rm', 'e1rm', 'working weights', 'percent', '% of max', 'rep pr', 'rep records', 'personal records', 'effort', 'rpe', 'feels easier', 'per bodyweight', 'best workouts'], tab: 'progress', open: function () { if (global.Progress) global.Progress.open(); }},
+    {id: 'goals', ic: '🎯', tk: 'navx.t.goals', kk: 'navx.k.goals', keywords: ['goals', 'goal', 'target', 'lift goal', 'pace'], tab: 'progress', open: function () { if (global.Progress) global.Progress.openSection('goals'); }},
+    {id: 'bodyp', ic: '📏', tk: 'navx.t.bodyp', kk: 'navx.k.bodyp', keywords: ['body', 'measurements', 'waist', 'weight', 'chest', 'arm', 'thigh', 'measures', 'bodyweight'], tab: 'progress', open: function () { if (global.Progress) global.Progress.openSection('body'); }},
+    {id: 'calendar', ic: '📅', tk: 'navx.t.calendar', kk: 'navx.k.calendar', keywords: ['calendar', 'days', 'month', 'log past workout', 'back-date'], tab: 'progress', open: function () { if (global.Progress) { global.Progress.open(); setTimeout(function () { scrollTo('meCal'); }, 420); } }},
+    {id: 'wrap', ic: '🎁', tk: 'navx.t.wrap', kk: 'navx.k.wrap', keywords: ['wrap', 'wrap-up', 'weekly', 'monthly', 'year', 'recap', 'story', 'review'], tab: 'progress', open: function () { if (global.Wrap) global.Wrap.open(); }},
+    {id: 'trophy', ic: '🏆', tk: 'navx.t.trophy', kk: 'navx.k.trophy', keywords: ['trophy', 'bests', 'records', 'personal bests', 'hall of fame'], tab: 'progress', open: function () { if (global.Trophy) global.Trophy.open(); }},
+    {id: 'split', ic: '⚖️', tk: 'navx.t.split', kk: 'navx.k.split', keywords: ['split', 'push pull legs', 'balance', 'muscle groups'], tab: 'progress', open: function () { if (global.Progress) { global.Progress.open(); setTimeout(function () { scrollTo('pg_split'); }, 500); } }},
+    {id: 'strength', ic: '💪', tk: 'navx.t.strength', kk: 'navx.k.strength', keywords: ['strength', 'standards', 'level', 'benchmarks'], tab: 'progress', open: function () { if (global.Progress) { global.Progress.open(); setTimeout(function () { scrollTo('pg_str'); }, 500); } }},
 
     /* Friends */
-    {id: 'friends', ic: '👥', title: 'Friends', keywords: ['friends', 'people', 'invite', 'friends list'], tab: 'friends', open: function () {}},
-    {id: 'feed', ic: '💬', title: 'Friends feed', keywords: ['feed', 'posts', 'share', 'likes', 'comments'], tab: 'friends', open: function () { if (global.Social) global.Social.feed(); }},
-    {id: 'challenges', ic: '🏁', title: 'Weekly challenges', keywords: ['challenges', 'weekly', 'competition', 'rank', 'friends'], tab: 'friends', open: function () { scrollTo('chCard'); }},
+    {id: 'friends', ic: '👥', tk: 'navx.t.friends', kk: 'navx.k.friends', keywords: ['friends', 'people', 'invite', 'friends list'], tab: 'friends', open: function () {}},
+    {id: 'feed', ic: '💬', tk: 'navx.t.feed', kk: 'navx.k.feed', keywords: ['feed', 'posts', 'share', 'likes', 'comments'], tab: 'friends', open: function () { if (global.Social) global.Social.feed(); }},
+    {id: 'challenges', ic: '🏁', tk: 'navx.t.challenges', kk: 'navx.k.challenges', keywords: ['challenges', 'weekly', 'competition', 'rank', 'friends'], tab: 'friends', open: function () { scrollTo('chCard'); }},
 
     /* Me */
-    {id: 'me', ic: '👤', title: 'My profile', keywords: ['profile', 'me', 'account', 'your name'], tab: 'me', open: function () { if (global.GymProfile) global.GymProfile.open(); }},
-    {id: 'photos', ic: '📸', title: 'Progress photos', keywords: ['photos', 'progress photos', 'compare', 'evolution', 'before after'], tab: 'me', open: function () { if (global.GymProfile) { global.GymProfile.open(); setTimeout(function () { scrollTo('mePh'); }, 350); } }},
-    {id: 'achievements', ic: '🏅', title: 'Achievements', keywords: ['achievements', 'badges', 'hairstyles', 'earned'], tab: 'me', open: function () { if (global.GymProfile) { global.GymProfile.open(); setTimeout(function () { scrollTo('meAchCard'); }, 350); } }},
-    {id: 'share', ic: '🔗', title: 'Sharing with friends', keywords: ['share', 'sharing', 'private', 'public', 'stats'], tab: 'me', open: function () { if (global.GymProfile) { global.GymProfile.open(); setTimeout(function () { scrollTo('meShareCard'); }, 350); } }},
-    {id: 'webdash', ic: '🖥️', title: 'Web dashboard', keywords: ['dashboard', 'computer', 'big screen', 'web'], tab: 'me', open: function () { if (global.GymProfile) { global.GymProfile.open(); setTimeout(function () { scrollTo('dashBox'); }, 350); } }},
-    {id: 'devices', ic: '🔑', title: 'Other devices', keywords: ['device', 'login', 'code', 'another phone', 'computer'], tab: 'me', open: function () { if (global.GymProfile) { global.GymProfile.open(); setTimeout(function () { if (global.Social) global.Social.device && global.Social.device(); scrollTo('devBox'); }, 400); } }},
+    {id: 'me', ic: '👤', tk: 'navx.t.me', kk: 'navx.k.me', keywords: ['profile', 'me', 'account', 'your name'], tab: 'me', open: function () { if (global.GymProfile) global.GymProfile.open(); }},
+    {id: 'photos', ic: '📸', tk: 'navx.t.photos', kk: 'navx.k.photos', keywords: ['photos', 'progress photos', 'compare', 'evolution', 'before after'], tab: 'me', open: function () { if (global.GymProfile) { global.GymProfile.open(); setTimeout(function () { scrollTo('mePh'); }, 350); } }},
+    {id: 'achievements', ic: '🏅', tk: 'navx.t.achievements', kk: 'navx.k.achievements', keywords: ['achievements', 'badges', 'hairstyles', 'earned'], tab: 'me', open: function () { if (global.GymProfile) { global.GymProfile.open(); setTimeout(function () { scrollTo('meAchCard'); }, 350); } }},
+    {id: 'share', ic: '🔗', tk: 'navx.t.share', kk: 'navx.k.share', keywords: ['share', 'sharing', 'private', 'public', 'stats'], tab: 'me', open: function () { if (global.GymProfile) { global.GymProfile.open(); setTimeout(function () { scrollTo('meShareCard'); }, 350); } }},
+    {id: 'webdash', ic: '🖥️', tk: 'navx.t.webdash', kk: 'navx.k.webdash', keywords: ['dashboard', 'computer', 'big screen', 'web'], tab: 'me', open: function () { if (global.GymProfile) { global.GymProfile.open(); setTimeout(function () { scrollTo('dashBox'); }, 350); } }},
+    {id: 'devices', ic: '🔑', tk: 'navx.t.devices', kk: 'navx.k.devices', keywords: ['device', 'login', 'code', 'another phone', 'computer'], tab: 'me', open: function () { if (global.GymProfile) { global.GymProfile.open(); setTimeout(function () { if (global.Social) global.Social.device && global.Social.device(); scrollTo('devBox'); }, 400); } }},
 
     /* Settings + help */
-    {id: 'settings', ic: '⚙️', title: 'Settings & backup', keywords: ['settings', 'backup', 'restore', 'export', 'csv', 'download', 'about', 'home cards', 'import', 'hevy', 'strong', 'fitnotes', 'jefit'], tab: 'me', open: function () { openSettingsAnd(); }},
-    {id: 'units', ic: '⚖️', title: 'Units: kg or lb', keywords: ['units', 'kg', 'kilograms', 'lb', 'lbs', 'pounds', 'imperial', 'metric'], tab: 'me', open: function () { openSettingsAnd('unitsRow'); }},
-    {id: 'homecards', ic: '🏠', title: 'Home cards', keywords: ['home cards', 'hide cards', 'this week card', 'focus card', 'show', 'hide'], tab: 'me', open: function () { openSettingsAnd('weekcardRow'); }},
-    {id: 'theme', ic: '🎨', title: 'Theme & colours', keywords: ['theme', 'colour', 'color', 'dark', 'light', 'accent', 'palette', 'midnight', 'ember', 'bloom', 'violet', 'aurora'], tab: 'me', open: function () { openSettingsAnd('themeRow'); }},
-    {id: 'scene', ic: '🏔️', title: 'Scene behind your character', keywords: ['scene', 'background', 'gym background', 'character'], tab: 'me', open: function () { openSettingsAnd('bgRow'); }},
-    {id: 'hair', ic: '💇', title: 'Hair and character', keywords: ['hair', 'character', 'body', 'photo character', 'look'], tab: 'me', open: function () { openSettingsAnd('charRow'); }},
-    {id: 'rest', ic: '⏰', title: 'Phone alert when rest ends', keywords: ['rest', 'alert', 'notification', 'timer', 'watch'], tab: 'me', open: function () { openSettingsAnd('restRow'); }},
-    {id: 'sex', ic: '📊', title: 'Calibrate estimates', keywords: ['sex', 'female', 'male', 'benchmark', 'calibrate'], tab: 'me', open: function () { openSettingsAnd(); }},
-    {id: 'estgoal', ic: '🧭', title: 'Training goal', keywords: ['goal', 'muscle', 'tone', 'strength', 'general'], tab: 'me', open: function () { openSettingsAnd(); }},
-    {id: 'level', ic: '🎚️', title: 'Starting level', keywords: ['starting level', 'onboarding', 'calibrate', 'set level'], tab: 'me', open: function () { if (global.onboardSheet) global.onboardSheet(); }},
-    {id: 'help', ic: '❓', title: 'How to use the app', keywords: ['help', 'guide', 'how', 'about', 'privacy'], tab: 'me', open: function () { if (global.helpSheet) global.helpSheet(); }},
-    {id: 'estimates', ic: '📐', title: 'About these estimates', keywords: ['benchmarks', 'standards', 'estimates', 'levels', 'about'], tab: 'me', open: function () { if (global.estimatesSheet) global.estimatesSheet(); }}
+    {id: 'settings', ic: '⚙️', tk: 'navx.t.settings', kk: 'navx.k.settings', keywords: ['settings', 'backup', 'restore', 'export', 'csv', 'download', 'about', 'home cards', 'import', 'hevy', 'strong', 'fitnotes', 'jefit'], tab: 'me', open: function () { openSettingsAnd(); }},
+    {id: 'units', ic: '⚖️', tk: 'navx.t.units', kk: 'navx.k.units', keywords: ['units', 'kg', 'kilograms', 'lb', 'lbs', 'pounds', 'imperial', 'metric'], tab: 'me', open: function () { openSettingsAnd('unitsRow'); }},
+    {id: 'homecards', ic: '🏠', tk: 'navx.t.homecards', kk: 'navx.k.homecards', keywords: ['home cards', 'hide cards', 'this week card', 'focus card', 'show', 'hide'], tab: 'me', open: function () { openSettingsAnd('weekcardRow'); }},
+    {id: 'theme', ic: '🎨', tk: 'navx.t.theme', kk: 'navx.k.theme', keywords: ['theme', 'colour', 'color', 'dark', 'light', 'accent', 'palette', 'midnight', 'ember', 'bloom', 'violet', 'aurora'], tab: 'me', open: function () { openSettingsAnd('themeRow'); }},
+    {id: 'scene', ic: '🏔️', tk: 'navx.t.scene', kk: 'navx.k.scene', keywords: ['scene', 'background', 'gym background', 'character'], tab: 'me', open: function () { openSettingsAnd('bgRow'); }},
+    {id: 'hair', ic: '💇', tk: 'navx.t.hair', kk: 'navx.k.hair', keywords: ['hair', 'character', 'body', 'photo character', 'look'], tab: 'me', open: function () { openSettingsAnd('charRow'); }},
+    {id: 'rest', ic: '⏰', tk: 'navx.t.rest', kk: 'navx.k.rest', keywords: ['rest', 'alert', 'notification', 'timer', 'watch'], tab: 'me', open: function () { openSettingsAnd('restRow'); }},
+    {id: 'sex', ic: '📊', tk: 'navx.t.sex', kk: 'navx.k.sex', keywords: ['sex', 'female', 'male', 'benchmark', 'calibrate'], tab: 'me', open: function () { openSettingsAnd(); }},
+    {id: 'estgoal', ic: '🧭', tk: 'navx.t.estgoal', kk: 'navx.k.estgoal', keywords: ['goal', 'muscle', 'tone', 'strength', 'general'], tab: 'me', open: function () { openSettingsAnd(); }},
+    {id: 'level', ic: '🎚️', tk: 'navx.t.level', kk: 'navx.k.level', keywords: ['starting level', 'onboarding', 'calibrate', 'set level'], tab: 'me', open: function () { if (global.onboardSheet) global.onboardSheet(); }},
+    {id: 'help', ic: '❓', tk: 'navx.t.help', kk: 'navx.k.help', keywords: ['help', 'guide', 'how', 'about', 'privacy'], tab: 'me', open: function () { if (global.helpSheet) global.helpSheet(); }},
+    {id: 'estimates', ic: '📐', tk: 'navx.t.estimates', kk: 'navx.k.estimates', keywords: ['benchmarks', 'standards', 'estimates', 'levels', 'about'], tab: 'me', open: function () { if (global.estimatesSheet) global.estimatesSheet(); }}
   ];
+  /* The title is read in the current language each time (tk). The English keywords stay in code; kk adds the
+   * translated ones (its English text is the same list, as context for translators). */
+  list.forEach(function (e) {
+    var k = e.tk;
+    Object.defineProperty(e, 'title', {enumerable: true, get: function () { return T(k); }});
+  });
+  return list;
 }
 var REG = reg();
 function byId(id) { for (var i = 0; i < REG.length; i++) if (REG[i].id === id) return REG[i]; return null; }
@@ -285,19 +309,20 @@ function syncLive(live) {
 /* ---------- start sheet ---------- */
 function startSheet() {
   if (LIVE && !LIVE.finished) { global.show('work'); if (global.render) global.render(); return; }
-  if (!global.plan) { if (global.toast) global.toast('Loading… try again in a second'); return; }
+  if (!global.plan) { if (global.toast) global.toast(T('common.loadingRetry')); return; }
   var routines = global.plan.routines || [];
   var rows = routines.length ? routines.map(function (r) {
     return '<button class="listrow" data-nav-routine="' + esc(r.name) + '" type="button">' +
       '<span class="lri">' + esc(String(r.name).split(/\s+/).map(function (w) { return w[0] || ''; }).join('').slice(0, 2).toUpperCase()) + '</span>' +
-      '<span class="lrt"><b>' + esc(r.name) + '</b><small>' + r.exercises.length + (r.exercises.length === 1 ? ' exercise' : ' exercises') +
-      (r.last_date ? ' · last done ' + esc(String(r.last_date)) : '') + '</small></span><span class="lchev">›</span></button>';
-  }).join('') : '<p class="nempty" style="margin:0 0 8px">No routines yet. Build one from Home, or start cardio.</p>';
-  global.openSheet('<h2 style="margin:0 0 4px;font-size:24px">Start a workout</h2>' +
-    '<p class="sub" style="margin-bottom:10px">Pick a routine to see today’s targets, or start cardio.</p>' +
+      '<span class="lrt"><b>' + esc(r.name) + '</b><small>' +
+      (r.last_date ? TH('navx.rtMetaLast', {n: r.exercises.length, date: String(r.last_date)}) : TH('navx.rtMeta', {n: r.exercises.length})) +
+      '</small></span><span class="lchev">›</span></button>';
+  }).join('') : '<p class="nempty" style="margin:0 0 8px">' + TH('navx.noRoutines') + '</p>';
+  global.openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + TH('nav.startWorkout') + '</h2>' +
+    '<p class="sub" style="margin-bottom:10px">' + TH('navx.startSub') + '</p>' +
     '<div class="nstartlist">' + rows + '</div>' +
-    (routines.length ? '' : '<button class="pgopen" id="nsBuild" type="button"><span>Build a routine</span></button>') +
-    '<button class="pgopen" id="nsCardio" type="button"><span>Quick cardio</span></button>');
+    (routines.length ? '' : '<button class="pgopen" id="nsBuild" type="button"><span>' + TH('navx.build') + '</span></button>') +
+    '<button class="pgopen" id="nsCardio" type="button"><span>' + TH('navx.t.cardio') + '</span></button>');
   Array.prototype.forEach.call(global.document.querySelectorAll('[data-nav-routine]'), function (b) {
     b.onclick = function () {
       if (global.buzz) global.buzz();
@@ -364,7 +389,7 @@ function iconFor(e) {
   return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (IC[key] || IC.home) + '</svg>';
 }
 function row(e, q) {
-  var tab = TAB_NAME[e.tab] || '';
+  var tab = TAB_KEY_OF[e.tab] ? T(TAB_KEY_OF[e.tab]) : '';
   return '<button class="nres" type="button" data-nav-id="' + esc(e.id) + '">' +
     '<span class="nri" aria-hidden="true">' + iconFor(e) + '</span>' +
     '<span class="nrt"><b>' + hl(e.title, q) + '</b><small>' + esc(tab) + '</small></span>' +
@@ -373,10 +398,11 @@ function row(e, q) {
 function workoutRow(s, q) {
   var d = s.date || s.date_str || '';
   var hit = s.hit || {};
-  var hint = hit.field === 'exercise' ? 'Matched: ' + hit.text : hit.field === 'notes' ? 'In the note' : '';
+  var hint = hit.field === 'exercise' ? T('navx.matched', {name: global.I18n ? global.I18n.exName(hit.text) : hit.text})
+    : hit.field === 'notes' ? T('navx.inNote') : '';
   return '<button class="nres nres-w" type="button" data-nav-wid="' + esc(s.id || '') + '">' +
     '<span class="nri" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6"/><path d="M7 7v10"/><path d="M17 7v10"/><path d="M20 9v6"/><path d="M7 12h10"/></svg></span>' +
-    '<span class="nrt"><b>' + hl(s.title || 'Workout', q) + '</b><small>' + esc(d) + (hint ? ' · ' + esc(hint) : '') + '</small></span>' +
+    '<span class="nrt"><b>' + hl(s.title || T('navx.workout'), q) + '</b><small>' + esc(d) + (hint ? ' · ' + esc(hint) : '') + '</small></span>' +
     '<span class="nchev" aria-hidden="true">›</span></button>';
 }
 function paint(html) {
@@ -388,7 +414,7 @@ function paint(html) {
   });
 }
 function noFeatures(q) {
-  return '<div class="nsect"><span>Features</span></div><p class="nempty">No feature matches “' + esc(q) + '”.</p>';
+  return '<div class="nsect"><span>' + TH('navx.features') + '</span></div><p class="nempty">' + TH('navx.noMatch', {q: q}) + '</p>';
 }
 function render(q) {
   q = String(q == null ? '' : q).replace(/\s+/g, ' ').trim();
@@ -400,19 +426,19 @@ function render(q) {
       var recent = ids.map(function (id) { var e = byId(id); return e ? row(e, '') : ''; }).join('');
       var pop = POPULAR.filter(function (id) { return ids.indexOf(id) < 0; }).slice(0, 6)
         .map(function (id) { return row(byId(id), ''); }).join('');
-      paint((recent ? '<div class="nsect"><span>Recent</span></div>' + recent : '') +
-        '<div class="nsect"><span>Popular</span></div>' + pop);
+      paint((recent ? '<div class="nsect"><span>' + TH('navx.recent') + '</span></div>' + recent : '') +
+        '<div class="nsect"><span>' + TH('navx.popular') + '</span></div>' + pop);
     });
     return;
   }
   var hits = match(REG, q, FEATURE_MAX);
-  var head = '<div class="nsect"><span>Features</span>' + (hits.length ? '<i>' + hits.length + '</i>' : '') + '</div>';
+  var head = '<div class="nsect"><span>' + TH('navx.features') + '</span>' + (hits.length ? '<i>' + hits.length + '</i>' : '') + '</div>';
   var html = hits.length ? head + hits.map(function (h) { return row(h.entry, q); }).join('') : noFeatures(q);
   loadSessions().then(function (sessions) {
     if (my !== tok) return;
     var found = (global.GymCore && global.GymCore.search) ? global.GymCore.search(sessions, q, {max: WORKOUT_MAX}) : [];
     if (found.length) {
-      html += '<div class="nsect"><span>Workouts</span><i>' + found.length + '</i></div>' +
+      html += '<div class="nsect"><span>' + TH('navx.workouts') + '</span><i>' + found.length + '</i></div>' +
         found.map(function (s) { return workoutRow(s, q); }).join('');
     }
     paint(html);

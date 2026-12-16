@@ -23,8 +23,9 @@ const ROOT = path.resolve(__dirname, '..');
 // synchronously and the pending paints are simply dropped when the process exits.
 global.Image = function () { this.src = ''; };
 const win = {};
-for (const f of ['gymcore.js', 'achieve.js', 'character.js']) {
-  new Function('window', fs.readFileSync(path.join(SRC, f), 'utf8'))(win);
+win.navigator = {languages: ['en-GB']};                // the page loads the translations first (English here)
+for (const f of ['i18n.js', 'lang.js', 'gymcore.js', 'achieve.js', 'character.js']) {
+  new Function('window', 'I18n', fs.readFileSync(path.join(SRC, f), 'utf8'))(win, win.I18n);   // lang.js calls I18n.add
 }
 const L = win.Lifter, A = win.Achieve;
 

@@ -13,6 +13,8 @@
 (function (global) {
 'use strict';
 
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }
+
 var SHOW = 4;                     // long lists start short (same rule as the Progress clip)
 
 /* The rows for one finished workout, in the order the exercises were done. Cardio and lifts with no
@@ -42,9 +44,9 @@ function render(el, result) {
   var head = document.createElement('div');
   head.className = 'np-h';
   var b = document.createElement('b');
-  b.textContent = 'Next time';
+  b.textContent = T('np.title');
   var sm = document.createElement('small');
-  sm.textContent = 'the coach’s plan';
+  sm.textContent = T('np.sub');
   head.appendChild(b); head.appendChild(sm);
   card.appendChild(head);
 
@@ -72,14 +74,14 @@ function render(el, result) {
     var more = document.createElement('button');
     more.type = 'button';
     more.className = 'npmore';
-    more.textContent = 'Show all ' + result.rows.length;
+    more.textContent = T('prog.showAll', {n: result.rows.length});
     more.setAttribute('aria-expanded', 'false');
     var open = false;
     more.onclick = function () {
       open = !open;
       list.classList.toggle('npopen', open);
       more.setAttribute('aria-expanded', open ? 'true' : 'false');
-      more.textContent = open ? 'Show less' : 'Show all ' + result.rows.length;
+      more.textContent = open ? T('prog.showLess') : T('prog.showAll', {n: result.rows.length});
     };
     card.appendChild(more);
   }

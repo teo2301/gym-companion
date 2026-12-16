@@ -806,7 +806,7 @@ function now() { return Date.now() + clockSkew; }
 
 /* ---------- home */
 /* ---------- character skin tone (saved via Store, so it is in backups) */
-var BODIES = [{id: 'm', name: 'Male'}, {id: 'f', name: 'Female'}];
+var BODIES = [{id: 'm', name: tr('profile.sex.male')}, {id: 'f', name: tr('profile.sex.female')}];
 /* Hairstyles come from the art; the row only appears once a body has more than one.
  * Every style is free: achievements no longer gate haircuts. */
 function hairRow() {
@@ -930,14 +930,14 @@ function clothesColourRow(slot) {
     '" value="' + w.colour + '"></label></div>';
 }
 function clothesBlock() {
-  return '<div class="label" style="margin:10px 0 0">Clothes</div><div id="clothesBox">' +
-    '<div class="label" style="margin:2px 0 0">Top</div>' + clothesRow('top') + clothesColourRow('top') +
-    '<div class="label" style="margin:6px 0 0">Bottoms</div>' + clothesRow('bottom') + clothesColourRow('bottom') + '</div>';
+  return '<div class="label" style="margin:10px 0 0">' + trh('idx.clothes') + '</div><div id="clothesBox">' +
+    '<div class="label" style="margin:2px 0 0">' + trh('idx.top') + '</div>' + clothesRow('top') + clothesColourRow('top') +
+    '<div class="label" style="margin:6px 0 0">' + trh('idx.bottoms') + '</div>' + clothesRow('bottom') + clothesColourRow('bottom') + '</div>';
 }
 function refreshClothes() {
   var box = $('clothesBox'); if (!box) return;
-  box.innerHTML = '<div class="label" style="margin:2px 0 0">Top</div>' + clothesRow('top') + clothesColourRow('top') +
-    '<div class="label" style="margin:6px 0 0">Bottoms</div>' + clothesRow('bottom') + clothesColourRow('bottom');
+  box.innerHTML = '<div class="label" style="margin:2px 0 0">' + trh('idx.top') + '</div>' + clothesRow('top') + clothesColourRow('top') +
+    '<div class="label" style="margin:6px 0 0">' + trh('idx.bottoms') + '</div>' + clothesRow('bottom') + clothesColourRow('bottom');
 }
 function chooseClothes(slot, id) {
   if (id === clothesWorn(slot).id) return;                  // already wearing it: nothing to do
@@ -1058,7 +1058,7 @@ function wireChoiceRow(kind, box, onChange) {
   row.onclick = function (e) {
     var id = e.target && e.target.getAttribute('data-' + kind); if (!id) return;
     buzz(); box.value = id; markChoice(kind, id);
-    if (kind === 'sex' && $('onBw')) $('onBw').placeholder = 'Bodyweight ' + UL() + ' (optional, e.g. ' + (GymCore.unit() === 'lb' ? (id === 'female' ? '145' : '165') : (id === 'female' ? '65' : '75')) + ')';
+    if (kind === 'sex' && $('onBw')) $('onBw').placeholder = tr('idx.bwPh', {u: UL(), n: (GymCore.unit() === 'lb' ? (id === 'female' ? '145' : '165') : (id === 'female' ? '65' : '75'))});
     if (onChange) onChange(id);
   };
 }
@@ -1156,12 +1156,12 @@ function estimatesSheet() {
 }
 /* ---------- UI theme: surface palette, saved via Store so it is in backups */
 var THEMES = [
-  {id: 'volt', name: 'Volt', color: '#d7ff3e'},
-  {id: 'midnight', name: 'Midnight', color: '#63d7ff'},
-  {id: 'ember', name: 'Ember', color: '#ff9d5c'},
-  {id: 'bloom', name: 'Bloom', color: '#e879f9'},
-  {id: 'violet', name: 'Violet', color: '#a98bff'},
-  {id: 'aurora', name: 'Aurora', color: 'linear-gradient(135deg,#ffcf3a,#ff5a36 50%,#a0287a)'}
+  {id: 'volt', name: 'Volt', nk: 'idx.theme.volt', color: '#d7ff3e'},
+  {id: 'midnight', name: 'Midnight', nk: 'idx.theme.midnight', color: '#63d7ff'},
+  {id: 'ember', name: 'Ember', nk: 'idx.theme.ember', color: '#ff9d5c'},
+  {id: 'bloom', name: 'Bloom', nk: 'idx.theme.bloom', color: '#e879f9'},
+  {id: 'violet', name: 'Violet', nk: 'idx.theme.violet', color: '#a98bff'},
+  {id: 'aurora', name: 'Aurora', nk: 'idx.theme.aurora', color: 'linear-gradient(135deg,#ffcf3a,#ff5a36 50%,#a0287a)'}
 ];
 var ACCENT = '#d7ff3e', ACCENT_DARK = '#3a4718', ACCENT_DIM = '#5e7420';
 var ACCENT_VARS = ['--volt', '--volt2', '--volt-rgb', '--volt-dark', '--volt-dim', '--voltglow', '--accent-text'];
@@ -1236,14 +1236,15 @@ function applyTheme(id) {
   afterAccentChange();
 }
 function themeRow() {
-  return '<div class="label" style="margin:2px 0 0">Theme</div><div class="themes" id="themeRow">' +
+  return '<div class="label" style="margin:2px 0 0">' + trh('idx.theme') + '</div><div class="themes" id="themeRow">' +
     THEMES.map(function (t) {
-      return '<button data-theme="' + t.id + '" aria-label="' + t.name + ' theme" title="' + t.name + '" style="background:' + t.color + '"' +
+      var nm = I18n.t(t.nk);
+      return '<button data-theme="' + t.id + '" aria-label="' + trh('idx.themeAria', {name: nm}) + '" title="' + esc(nm) + '" style="background:' + t.color + '"' +
         (t.id === themeId() ? ' class="on"' : '') + '></button>';
     }).join('') + '</div>';
 }
 function colorRow() {
-  return '<div class="label" style="margin:2px 0 0">Colours</div><div class="colorRow">' +
+  return '<div class="label" style="margin:2px 0 0">' + trh('idx.colours') + '</div><div class="colorRow">' +
     '<label>' + trh('col.buttons') + ' <input type="color" id="btnColor" value="' + currentColor('--volt', '#d7ff3e') + '"></label>' +
     '<label>' + trh('col.text') + ' <input type="color" id="textColor" value="' + currentColor('--accent-text', '#63d7ff') + '"></label>' +
     '<label>' + trh('col.bg') + ' <input type="color" id="bgColor" value="' + currentColor('--bg', '#0c0e12') + '"></label>' +
@@ -1290,9 +1291,8 @@ function wDay(w) {
 }
 function workoutRow(w) {
   var b = document.createElement('button'); b.className = 'wcard';
-  b.innerHTML = '<div class="t"><b>' + esc(w.title) + '</b><small>' + esc(wDay(w)) + ' \u00b7 ' + w.total_sets + ' sets \u00b7 ' +
-    volT(w.total_volume_kg || 0) + '</small></div><span class="act' + (w.editable ? '' : ' ro') + '">' +
-    (w.editable ? '\u270e Edit' : 'View') + '</span>';
+  b.innerHTML = '<div class="t"><b>' + esc(w.title) + '</b><small>' + trh('idx.wRow', {day: wDay(w), n: w.total_sets, vol: volT(w.total_volume_kg || 0)}) + '</small></div><span class="act' + (w.editable ? '' : ' ro') + '">' +
+    (w.editable ? trh('idx.editW') : trh('idx.view')) + '</span>';
   b.onclick = function () { buzz(); workoutEditor(w.id); };
   return b;
 }
@@ -1328,7 +1328,7 @@ function workoutsSheet() {
       note.style.display = text ? '' : 'none';
       if (text && !items.length) note.textContent = tr('wl.noMatch', {q: text});
       else if (text && items.length === 50) note.textContent = tr('wl.newest50');
-      else if (text) note.textContent = items.length + (items.length === 1 ? ' workout matches' : ' workouts match');
+      else if (text) note.textContent = tr('idx.matches', {n: items.length});
       items.forEach(function (w) {
         var row = workoutRow(w), hit = hitOf[w.id];
         if (hit && hit.field !== 'title') {
@@ -1539,7 +1539,7 @@ function shareCard(w) {
   if (!window.ShareCard) return;
   var names = ShareCard.doneExercises(w);
   if (!names.length) { toast(tr('sc.nothing')); return; }
-  var card = {title: w.title || w.routine || 'Workout', start: w.start || Date.now(), exercises: names,
+  var card = {title: w.title || w.routine || tr('shc.workout'), start: w.start || Date.now(), exercises: names,
     muscles: ShareCard.musclesOf(w, exMuscles), colour: function (v) { return ramp(LIVE_STOPS, v); }, highlight: null};
   var shape = 'story', canvas = document.createElement('canvas'), stamp = new Date(card.start);
   var file = 'workout-' + stamp.getFullYear() + ('0' + (stamp.getMonth() + 1)).slice(-2) + ('0' + stamp.getDate()).slice(-2) + '.png';
@@ -1689,11 +1689,11 @@ function renderHome() {
     var row = document.createElement('div'); row.className = 'rrow';
     var b = document.createElement('button'); b.className = 'rcard'; b.style.animationDelay = (i * 60) + 'ms';
     b.innerHTML = '<div class="ic">' + esc(r.name.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2)) + '</div>' +
-      '<div class="t"><b>' + esc(r.name) + '</b><small>' + r.exercises.length + (r.exercises.length === 1 ? ' exercise · ' : ' exercises · ') + (r.last_date ? daysAgo(r.last_date) : 'new') + '</small></div>' +
+      '<div class="t"><b>' + esc(r.name) + '</b><small>' + trh('idx.rRow', {n: r.exercises.length, when: r.last_date ? daysAgo(r.last_date) : tr('idx.new')}) + '</small></div>' +
       '<svg class="i chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
     b.onclick = function () { buzz(); preview(r); };
     var ed = document.createElement('button'); ed.className = 'redit'; ed.style.animationDelay = (i * 60) + 'ms';
-    ed.setAttribute('aria-label', 'Edit ' + r.name); ed.innerHTML = '<span class="pen">✎</span>Edit';
+    ed.setAttribute('aria-label', tr('idx.editAria', {name: r.name})); ed.innerHTML = '<span class="pen">✎</span>' + trh('idx.edit');
     ed.onclick = function () { buzz(); editor(r); };
     row.appendChild(b); row.appendChild(ed); box.appendChild(row);
   });
@@ -1718,12 +1718,12 @@ function renderWeeks(w) {
     '<div><small>' + trh('wk.thisWeek') + '</small><b class="num">' + w.workouts + '<i>' + trh('wk.workouts', {n: w.workouts}) + '</i></b></div>' +
     '<div><small>' + trh('wk.avg') + '</small><b class="num">' + (avg === null ? '\u2013' : I18n.num(avg)) + '<i>' + trh('wk.last4') + '</i></b></div>' +
     '<div><small>' + trh('wk.streak') + '</small><b class="num">' + w.streak_weeks + '<i>' + trh('wk.weeks', {n: w.streak_weeks}) + '</i></b></div></div>' +
-    '<div class="wkbars" aria-label="Workouts per week, last 13 weeks">' + all.map(function (x, i) {
+    '<div class="wkbars" aria-label="' + trh('idx.wkBarsAria') + '">' + all.map(function (x, i) {
       var h = Math.round(100 * x.workouts / max);
       return '<span class="' + (i === all.length - 1 ? 'now' : (x.workouts ? 'on' : '')) + '" style="height:' + Math.max(6, h) + '%" title="' + x.workouts + '"></span>';
-    }).join('') + '</div><div class="wkax"><span>12 weeks ago</span><span>this week</span></div>' +
-    '<div class="wknote">' + (w.avg_workouts_12w !== null ? '12-week average ' + w.avg_workouts_12w + ' a week \u00b7 ' : '') +
-    'best week ' + w.best_week + (w.avg_sets_4w !== null ? ' \u00b7 ~' + Math.round(w.avg_sets_4w) + ' sets a week lately' : '') + '</div>';
+    }).join('') + '</div><div class="wkax"><span>' + trh('idx.wk12ago') + '</span><span>' + trh('idx.wkThis') + '</span></div>' +
+    '<div class="wknote">' + (w.avg_workouts_12w !== null ? trh('idx.wkAvg12', {n: I18n.num(w.avg_workouts_12w)}) + ' \u00b7 ' : '') +
+    trh('idx.wkBest', {n: w.best_week}) + (w.avg_sets_4w !== null ? ' \u00b7 ' + trh('idx.wkSets', {n: Math.round(w.avg_sets_4w)}) : '') + '</div>';
 }
 function openSheet(html) { $('sheetBody').innerHTML = html; $('sheetBg').classList.add('on'); $('sheet').classList.add('on');
   $('sheet').scrollTop = 0; }   // every sheet opens at the top (it scrolls itself, so a previous sheet's offset would stick)
@@ -2485,9 +2485,9 @@ function renderBody() {
     Object.keys(b).forEach(function (m) { fills[m] = tierColour(P[m]); });
     drawMap($('bodyMap'), fills, $('bodyInfo'), function (m) {
       var x = P[m];
-      if (!x) return '<b>' + esc(mname(m)) + '</b> <small>· no benchmark lift logged</small>' + injBtn(m);
-      return '<b>' + esc(mname(m)) + ': ' + x.level + '</b> <small>· ' + esc(x.lift) + ' ' + fmtW(x.w) + '×' + x.r + ' (e1RM ' + fmtW(x.e1rm) + (perDb(x.lift) ? ', per dumbbell' : '') + ')' +
-        (x.next_level ? ' · ' + x.next_level + ' at +' + wT(x.kg_to_next) + (perDb(x.lift) ? ' per dumbbell' : '') : ' · top tier') + (x.approx ? ' · approx standard' : '') + '</small>' + injBtn(m);
+      if (!x) return '<b>' + esc(mname(m)) + '</b> <small>· ' + trh('idx.noBench') + '</small>' + injBtn(m);
+      return '<b>' + esc(mname(m)) + ': ' + esc(lvName(x.level)) + '</b> <small>· ' + esc(exn(x.lift)) + ' ' + fmtW(x.w) + '×' + x.r + ' (' + trh('idx.e1rmW', {w: fmtW(x.e1rm)}) + (perDb(x.lift) ? ', ' + trh('prog.perDumbbellPlain') : '') + ')' +
+        (x.next_level ? ' · ' + trh('idx.nextAt', {level: lvName(x.next_level), w: wT(x.kg_to_next)}) + (perDb(x.lift) ? ' ' + trh('prog.perDumbbellPlain') : '') : ' · ' + trh('idx.topTier')) + (x.approx ? ' · ' + trh('idx.approx') : '') + '</small>' + injBtn(m);
     });
     $('bodyLegend').innerHTML = legend([[TIER_COL[0], lvName('Beginner')], [TIER_COL[1], lvName('Novice')], [TIER_COL[2], lvName('Intermediate')], [TIER_COL[3], lvName('Advanced')], [TIER_COL[4], lvName('Elite')]]);
     $('bodyInfo').innerHTML = '<small>' + trh('bm.strengthInfo', {bw: prog ? wT(prog.bodyweight) : '–'}) + '</small>';
@@ -2497,15 +2497,15 @@ function renderBody() {
   Object.keys(b).forEach(function (m) { fills[m] = bodyMode === 'week' ? setsColour(b[m].sets) : recColour(b[m].days_since); });
   drawMap($('bodyMap'), fills, $('bodyInfo'), function (m) {
     var x = b[m]; var d = x.days_since;
-    return '<b>' + esc(mname(m)) + '</b> <small>· ' + x.sets + ' sets this week · ' +
-      (d === null ? 'never trained' : d === 0 ? 'trained today' : 'last trained ' + d + (d === 1 ? ' day' : ' days') + ' ago') + '</small>' + injBtn(m);
+    return '<b>' + esc(mname(m)) + '</b> <small>· ' + trh('idx.setsWeek', {n: I18n.num(x.sets)}) + ' · ' +
+      (d === null ? trh('idx.neverTrained') : d === 0 ? trh('idx.trainedToday') : trh('idx.lastTrained', {n: d})) + '</small>' + injBtn(m);
   });
   $('bodyLegend').innerHTML = bodyMode === 'week'
-    ? legend([[EMPTY, 'None'], ['#ffe03a', 'Light 1–9'], ['#ff8a1a', 'Productive 10–20'], ['#ff3b30', 'Heavy 20+']])
-    : legend([['#ff7a45', 'Recovering'], [ACCENT, 'Ready'], [ACCENT_DIM, 'Fading'], [EMPTY, '14+ days']]);
+    ? legend([[EMPTY, tr('wrap.legend.none')], ['#ffe03a', tr('wrap.legend.light')], ['#ff8a1a', tr('idx.legProductive')], ['#ff3b30', tr('wrap.legend.heavy')]])
+    : legend([['#ff7a45', tr('idx.legRecovering')], [ACCENT, tr('idx.legReady')], [ACCENT_DIM, tr('idx.legFading')], [EMPTY, tr('idx.leg14')]]);
   var tot = 0, hit = 0; Object.keys(b).forEach(function (m) { tot++; if (b[m].sets >= 10) hit++; });
   $('bodyInfo').innerHTML = bodyMode === 'week'
-    ? '<small>' + hit + ' of ' + tot + ' muscles at 10+ sets this week · ▶ replays every week</small>'
+    ? '<small>' + trh('idx.musclesAt10', {hit: hit, tot: tot}) + '</small>'
     : '<small>' + trh('bm.orange') + '</small>';
   injDraw();
 }
@@ -2549,7 +2549,7 @@ function renderToday() {
   });
   var sig = JSON.stringify(v); if (sig === todaySig && $('todayMap').innerHTML) return; todaySig = sig;
   var f = {}; Object.keys(v).forEach(function (m) { f[m] = ramp(LIVE_STOPS, v[m]); });
-  var info = function (m) { return '<b>' + esc(mname(m)) + '</b> <small>· ' + (v[m] || 0).toFixed(1) + ' effective sets today</small>'; };
+  var info = function (m) { return '<b>' + esc(mname(m)) + '</b> <small>· ' + trh('idx.effToday', {n: I18n.num(v[m] || 0, {minimumFractionDigits: 1, maximumFractionDigits: 1})}) + '</small>'; };
   if (!$('todayMap').innerHTML) drawMap($('todayMap'), f, $('todayInfo'), info);
   else {   // recolour in place so the fills animate (CSS transition) instead of redrawing
     var regs = $('todayMap').querySelectorAll('path.mreg');
@@ -2577,12 +2577,12 @@ function historySheet(name) {
     var heaviest = S.reduce(function (a, b) { return b.w > a.w ? b : a; }, S[0]);
     var html = '<h2 style="margin:0 0 2px;font-size:22px">' + esc(exn(name)) + '</h2>' +
       '<p class="sub" style="margin:0 0 6px">' + trh('hist.e1rmOver', {n: S.length}) + '</p>' + chart(S) +
-      '<div class="kpis"><div class="kpi"><small>Best e1RM</small><b class="num">' + fmtW(best.e1rm) + '</b></div>' +
-      '<div class="kpi"><small>Heaviest</small><b class="num">' + fmtW(heaviest.w) + '×' + heaviest.r + '</b></div>' +
-      '<div class="kpi"><small>Last</small><b>' + daysAgo(S[S.length - 1].date).replace(' days ago', 'd ago') + '</b></div></div>' +
+      '<div class="kpis"><div class="kpi"><small>' + trh('idx.bestE1rm') + '</small><b class="num">' + fmtW(best.e1rm) + '</b></div>' +
+      '<div class="kpi"><small>' + trh('prog.tile.heaviest') + '</small><b class="num">' + fmtW(heaviest.w) + '×' + heaviest.r + '</b></div>' +
+      '<div class="kpi"><small>' + trh('idx.last') + '</small><b>' + daysAgo(S[S.length - 1].date).replace(' days ago', 'd ago') + '</b></div></div>' +
       (h.note ? '<div class="note" style="margin-bottom:12px">' + esc(h.note) + '</div>' : '') +
       '<div class="bodycard small" style="margin-bottom:12px"><div id="hMap"></div></div>' +
-      '<div class="label" style="margin-top:4px">Sessions</div>' +
+      '<div class="label" style="margin-top:4px">' + trh('idx.sessions') + '</div>' +
       S.slice().reverse().slice(0, 15).map(function (x) {
         return '<div class="hrow"><div>' + ukd(x.date) + (x.pr ? ' <span class="pr">PR</span>' : '') + '</div><span class="num">' + setsTxt(x.sets) + '</span></div>' +
           (x.note ? '<div class="hnote">' + esc(x.note) + '</div>' : '');
@@ -2678,7 +2678,7 @@ function swapSheet(idx, name) {
     var fresh = !info || (!(info.best && info.best.e1rm > 0) && !(info.last && info.last.length));   // never done
     var b = document.createElement('button'); b.className = 'it';
     b.innerHTML = '<div><b>' + esc(exn(n)) + '</b><small class="num">' + (fresh ? swapEst(n, info) : setsTxt(info.target)) +
-      (hit ? ' \u00b7 sore ' + esc(mname(hit).toLowerCase()) : '') + '</small></div>';
+      (hit ? ' \u00b7 ' + trh('idx.sore', {m: mname(hit).toLowerCase()}) : '') + '</small></div>';
     b.onclick = function () { buzz(15); closeSheet(); op({op: 'swap', ex: idx, name: n}); };
     box.appendChild(b);
   }
@@ -2821,7 +2821,7 @@ function editor(r) {
     });
     if (!hits.length && q.length > 2) {
       var b = document.createElement('button'); b.className = 'it';
-      b.innerHTML = '<div><b>Define "' + esc(this.value) + '"</b><small>name, equipment & muscles</small></div>';
+      b.innerHTML = '<div><b>' + trh('idx.define', {q: this.value}) + '</b><small>' + trh('idx.defineSub') + '</small></div>';
       var v = this.value;
       b.onclick = function () {
         var nm = v.replace(/^./, function (c) { return c.toUpperCase(); }), cur = $('eName').value;
@@ -2930,7 +2930,7 @@ function renderInsights() {
   if (!prog) return;
   var b = prog.balance, mi = prog.most_improved, cards = [];
   if (mi) cards.push([tr('hi.mostImproved'), mname(mi.muscle), tr('hi.levels30', {n: Math.round(mi.gain * 10)}), '#3ee08f']);
-  else if (prog.strongest) cards.push(['Strongest', mname(prog.strongest), prog.muscles[prog.strongest].level, ACCENT]);
+  else if (prog.strongest) cards.push([tr('idx.strongest'), mname(prog.strongest), lvName(prog.muscles[prog.strongest].level), ACCENT]);
   if (b.push + b.pull) {
     var r = b.pull ? b.push / b.pull : 9;
     var f1 = function (v) { return I18n.num(v, {minimumFractionDigits: 1, maximumFractionDigits: 1}); };
@@ -2982,11 +2982,10 @@ function tlShow(i) {
   var regs = $('bodyMap').querySelectorAll('path.mreg');
   for (var k = 0; k < regs.length; k++) regs[k].style.fill = fills[regs[k].getAttribute('data-m')] || EMPTY;
   var d = new Date(w.week + 'T00:00:00'), sets = Object.keys(w.sets).reduce(function (a, m) { return a + w.sets[m]; }, 0);
-  $('tlLab').textContent = 'w/c ' + d.getDate() + ' ' + d.toLocaleString(I18n.locale(), {month: 'short'}) + ' · Lv ' + w.lv;
+  $('tlLab').textContent = tr('idx.wc', {d: d.getDate() + ' ' + d.toLocaleString(I18n.locale(), {month: 'short'}), lv: w.lv});
   var card = $('lcard'); if (card) card.classList.add('replaying');
   if ($('lvNow')) $('lvNow').hidden = false;
-  renderLifter(w.score, w.lv, 'Replaying <b>w/c ' + d.toLocaleDateString(I18n.locale(), {day: 'numeric', month: 'long'}) +
-    '</b> · Lv ' + w.lv + ' · ' + sets.toFixed(0) + ' muscle-sets');
+  renderLifter(w.score, w.lv, trh('idx.replaying', {d: d.toLocaleDateString(I18n.locale(), {day: 'numeric', month: 'long'}), lv: w.lv, n: sets.toFixed(0)}));
 }
 /* back to the current level: the body map, slider and level card all return to now */
 function tlReset() {
@@ -3126,7 +3125,7 @@ function photoSheet() {
     '<button class="log" id="phPick">' + trh('ph.pick') + '</button>' +
     '<button class="ghost" id="phPickFiles">' + trh('ph.files') + '</button>' +
     '<button class="finish" id="phSave" disabled>' + trh('ph.save') + '</button>' +
-    '<button class="danger" id="phCancel">Cancel</button>');
+    '<button class="danger" id="phCancel">' + trh('common.cancel') + '</button>');
   var view = {scale: 1, x: 0, y: 0}, file = null, bmp = null, saveEnabled = false;
   var canvas = $('phCanvas'), ctx = canvas.getContext('2d');
   function wh(b) { return [b.width || b.naturalWidth, b.height || b.naturalHeight]; }

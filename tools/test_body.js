@@ -22,7 +22,10 @@ const BASELINE = process.env.GYM_BASELINE || path.join(ROOT, '.features_baseline
 const CSV = path.join(BASELINE, 'real_workout_data.csv');
 
 const win = {};
-new Function('window', fs.readFileSync(path.join(SRC, 'bodymeas.js'), 'utf8'))(win);
+win.navigator = {languages: ['en-GB']};                // the page loads the translations first (English here)
+for (const f of ['i18n.js', 'lang.js', 'bodymeas.js']) {
+  new Function('window', 'I18n', fs.readFileSync(path.join(SRC, f), 'utf8'))(win, win.I18n);   // lang.js calls I18n.add
+}
 const BM = win.BodyMeas;
 
 let fails = 0;

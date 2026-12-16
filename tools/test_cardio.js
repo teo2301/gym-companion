@@ -12,8 +12,10 @@ const path = require('path');
 const SRC = process.env.GYM_SRC || path.join(process.env.HOME, 'projects/services/serverchat/static/gym');
 const win = {esc: function (t) { return String(t == null ? '' : t); }, MN: {quads: 'Quads', glutes: 'Glutes', hamstrings: 'Hamstrings', abs: 'Abs', obliques: 'Obliques', lower_back: 'Lower back'}};
 win.document = global.document = {getElementById: function () { return null; }, createElement: function () { return {style: {}}; }, head: {appendChild: function () {}}};
-new Function('window', fs.readFileSync(path.join(SRC, 'gymcore.js'), 'utf8'))(win);
-new Function('window', fs.readFileSync(path.join(SRC, 'cardio.js'), 'utf8'))(win);
+win.navigator = {languages: ['en-GB']};                // the page loads the translations first (English here)
+for (const f of ['i18n.js', 'lang.js', 'gymcore.js', 'cardio.js']) {
+  new Function('window', 'I18n', fs.readFileSync(path.join(SRC, f), 'utf8'))(win, win.I18n);   // lang.js calls I18n.add
+}
 const Cardio = win.Cardio;
 
 let fails = 0;

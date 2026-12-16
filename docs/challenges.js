@@ -13,6 +13,13 @@
 var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 var cache = {}, state = {el: null, week: null};
 
+function T(k, v) { return window.I18n ? window.I18n.t(k, v) : k; }     // plain text
+function TH(k, v) { return window.I18n ? window.I18n.h(k, v) : k; }    // HTML: every {value} is escaped
+/* Short month name: the English list as before, the locale's own (dic, gen…) in another language. */
+function mon(i) {
+  var I = window.I18n;
+  return I && I.lang && I.lang() !== 'en' ? I.date(new Date(2000, i, 15), {month: 'short'}) : MONTHS[i];
+}
 function e(t) { return window.esc ? window.esc(t) : String(t).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -24,12 +31,12 @@ function addDays(s, n) { var d = parse(s); d.setDate(d.getDate() + n); return is
 function weekOf(s) { var d = parse(s); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return iso(d); }   // Monday
 function rangeText(from, to) {
   var a = parse(from), b = parse(to);
-  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) return a.getDate() + '–' + b.getDate() + ' ' + MONTHS[a.getMonth()];
-  return a.getDate() + ' ' + MONTHS[a.getMonth()] + ' – ' + b.getDate() + ' ' + MONTHS[b.getMonth()];
+  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) return a.getDate() + '–' + b.getDate() + ' ' + mon(a.getMonth());
+  return a.getDate() + ' ' + mon(a.getMonth()) + ' – ' + b.getDate() + ' ' + mon(b.getMonth());
 }
-function firstName(n) { return String(n || 'Athlete').split(/\s+/)[0]; }
-function who(p) { return p.mine ? 'You' : firstName(p.name); }
-function num(n) { return Math.round(n || 0).toLocaleString(); }
+function firstName(n) { return String(n || T('chl.athlete')).split(/\s+/)[0]; }
+function who(p) { return p.mine ? T('chl.you') : firstName(p.name); }
+function num(n) { return window.I18n ? window.I18n.num(Math.round(n || 0)) : Math.round(n || 0).toLocaleString(); }
 
 /* ---------- the card's content, as plain text (no DOM), so a node test can read it */
 function view(data, nowStr) {
@@ -38,23 +45,22 @@ function view(data, nowStr) {
   var me = null, i;
   for (i = 0; i < people.length; i++) if (people[i].mine) me = people[i];
   var v = {week: week, isCurrent: isCurrent, people: people.length, hidden: people.length < 2,
-    when: week ? rangeText(week, addDays(week, 6)) : '', rows: [], note: '', button: isCurrent ? 'Last week' : 'This week',
+    when: week ? rangeText(week, addDays(week, 6)) : '', rows: [], note: '', button: isCurrent ? T('chl.lastWeek') : T('chl.thisWeek'),
     headline: words(group, people)};
   if (v.hidden) return v;
   v.rows = [
-    row('workouts', 'Workouts', rank.workouts, people, function (p) { return String(p.workouts); }),
-    row('sets', 'Sets', rank.sets, people, function (p) { return String(p.sets); }),
-    row('streak', 'Week streak', rank.streak, people, function (p) { return ''; }),
-    row('balance', 'Balance', rank.balance, people, function (p) { return p.balance == null ? '' : p.balance + ' apart'; })
+    row('workouts', T('chl.workouts'), rank.workouts, people, function (p) { return String(p.workouts); }),
+    row('sets', T('chl.sets'), rank.sets, people, function (p) { return String(p.sets); }),
+    row('streak', T('chl.streak'), rank.streak, people, function (p) { return ''; }),
+    row('balance', T('chl.balance'), rank.balance, people, function (p) { return p.balance == null ? '' : T('chl.apart', {n: window.I18n ? window.I18n.num(p.balance) : String(p.balance)}); })
   ].filter(Boolean);
-  if (!group.workouts) v.note = 'No workouts logged this week yet — the first one starts it.';
+  if (!group.workouts) v.note = T('chl.empty');
   else if (me && me.shared === false) {
     // "no snapshot on the server" and "Share my stats is off" look the same on the wire; the switch we
     // already track locally tells them apart, so the card never blames someone who did share.
     var S = window.Social;
     var on = !S || !S.sharing || S.sharing();
-    v.note = on ? 'Your week hasn’t reached the server yet — it shows after the next sync.'
-      : 'Your stats are private, so you have no score. Turn on Share my stats in your Profile to join in.';
+    v.note = on ? T('chl.notSynced') : T('chl.private');
   }
   return v;
 }
@@ -63,8 +69,12 @@ function view(data, nowStr) {
 function words(g, people) {
   if (!people.length) return '';
   if (!g.workouts) return '';
-  return '<b>' + num(g.workouts) + '</b> workout' + (g.workouts === 1 ? '' : 's') + ' · <b>' + num(g.sets) + '</b> set' +
-    (g.sets === 1 ? '' : 's') + (g.volume ? ' · <b>' + (window.GymCore && GymCore.unit && GymCore.unit() === 'lb' ? num(Math.round(g.volume / 0.45359237)) + '</b> lb' : num(g.volume) + '</b> kg') : '') + ' together';
+  var a = {w: num(g.workouts), wn: g.workouts, s: num(g.sets), sn: g.sets};
+  if (!g.volume) return TH('chl.together', a);
+  var lb = !!(window.GymCore && window.GymCore.unit && window.GymCore.unit() === 'lb');
+  a.v = lb ? num(Math.round(g.volume / 0.45359237)) : num(g.volume);
+  a.unit = lb ? 'lb' : 'kg';
+  return TH('chl.togetherVol', a);
 }
 
 /* one ranked line: the top three, plus you when you are further back but do have a score */
@@ -85,7 +95,7 @@ function row(key, label, order, people, value) {
 function html(v) {
   if (v.hidden) return '';
   return '<div class="chk">' +
-    '<div class="chkh"><b>Weekly challenge</b><small>' + e(v.when) + '</small></div>' +
+    '<div class="chkh"><b>' + TH('chl.title') + '</b><small>' + e(v.when) + '</small></div>' +
     (v.headline ? '<div class="chkg">' + v.headline + '</div>' : '') +
     v.rows.map(function (r) {
       return '<div class="chkrow"><span class="chkl">' + e(r.label) + '</span><span class="chkv">' + e(r.text) + '</span></div>';
@@ -111,7 +121,7 @@ function step(delta) {
 function load(week) {
   week = weekOf(week || todayStr());
   if (cache[week]) return Promise.resolve(cache[week]);
-  if (!window.Social || !Social.api) return Promise.reject(new Error('Join Friends first'));
+  if (!window.Social || !Social.api) return Promise.reject(new Error(T('soc.joinFirst')));
   return Social.api('GET', '/api/challenges?week=' + week).then(function (data) {
     cache[week] = data;
     return data;
@@ -126,7 +136,7 @@ function refresh() {
     if (state.el === el) render(el, view(data));
     return data;
   }).catch(function (err) {
-    if (state.el === el) el.innerHTML = '<div class="chk"><p class="chknote">' + e(err.message || 'Could not load this week.') + '</p></div>';
+    if (state.el === el) el.innerHTML = '<div class="chk"><p class="chknote">' + e(err.message || T('chl.loadErr')) + '</p></div>';
   });
 }
 
@@ -136,7 +146,7 @@ function mount(el) {
   if (!state.el) return Promise.resolve();
   state.week = weekOf(todayStr());
   delete cache[state.week];                      // a freshly opened tab asks again, so new workouts show
-  state.el.innerHTML = '<div class="chk"><div class="chkh"><b>Weekly challenge</b><small>' + e(rangeText(state.week, addDays(state.week, 6))) + '</small></div></div>';
+  state.el.innerHTML = '<div class="chk"><div class="chkh"><b>' + TH('chl.title') + '</b><small>' + e(rangeText(state.week, addDays(state.week, 6))) + '</small></div></div>';
   return refresh();
 }
 

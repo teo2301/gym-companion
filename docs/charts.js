@@ -33,12 +33,14 @@ function nice(min, max, n) {
   for (var v = lo; v <= hi + step / 2; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
   return {lo: lo, hi: hi, ticks: ticks};
 }
+function T(k, v) { return window.I18n ? I18n.t(k, v) : k; }
+function dec(x) { return window.I18n ? I18n.num(x, {maximumFractionDigits: 1, useGrouping: false}) : String(x); }
 function fmtNum(v) {
   var a = Math.abs(v);
-  if (a >= 1e6) return (Math.round(v / 1e5) / 10) + 'M';
+  if (a >= 1e6) return dec(Math.round(v / 1e5) / 10) + 'M';
   if (a >= 1e4) return Math.round(v / 1000) + 'k';
-  if (a >= 1e3) return (Math.round(v / 100) / 10) + 'k';
-  return String(Math.round(v * 10) / 10);
+  if (a >= 1e3) return dec(Math.round(v / 100) / 10) + 'k';
+  return dec(Math.round(v * 10) / 10);
 }
 function dayMs(d) { return new Date(d + 'T12:00:00').getTime(); }
 function shortDate(ms) { return new Date(ms).toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {day: 'numeric', month: 'short'}); }
@@ -82,7 +84,7 @@ function pointerX(svg, ev, W) {
  *            refs:[{y, label}] (horizontal reference lines, e.g. strength standards, labelled directly)} */
 function line(box, opts) {
   var pts = (opts.points || []).filter(function (p) { return isFinite(p.y); });
-  if (pts.length < 2) { empty(box, opts.emptyText || 'Not enough data yet — needs at least two sessions.'); return; }
+  if (pts.length < 2) { empty(box, opts.emptyText || T('chart.needTwo')); return; }
   var f = frame(box, opts.height), svg = f.svg, W = f.W, H = f.H, L = 40, R = 12, T = 12, B = 24;
   var ys = pts.map(function (p) { return p.y; }), xs = pts.map(function (p) { return p.x; });
   var refs = (opts.refs || []).filter(function (r) { return isFinite(r.y) && r.y > 0; });
@@ -136,7 +138,7 @@ function line(box, opts) {
     dot.setAttribute('cx', X(best.x)); dot.setAttribute('cy', Y(best.y)); dot.setAttribute('visibility', 'visible');
     var r = svg.getBoundingClientRect(), k = r.width / W;
     var lines = [{text: yf(best.y) + (opts.unit || '')}, {text: best.label || shortDate(best.x)}];
-    if (best.pr) lines.push({text: '🏆 PR', key: C.pr});
+    if (best.pr) lines.push({text: T('chart.pr'), key: C.pr});
     f.tip.show(X(best.x) * k, Y(best.y) * k, lines);
   }
   bindPointer(svg, at, function () { cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); f.tip.hide(); });
@@ -173,7 +175,7 @@ function bindPointer(svg, move, leave) {
 function bars(box, opts) {
   var items = opts.items || [];
   // with a shared scale (opts.max) an all-zero chart still draws, so small multiples line up
-  if (!items.length || (!opts.max && !items.some(function (i) { return i.y > 0; }))) { empty(box, opts.emptyText || 'Nothing in this period yet.'); return; }
+  if (!items.length || (!opts.max && !items.some(function (i) { return i.y > 0; }))) { empty(box, opts.emptyText || T('chart.nothingPeriod')); return; }
   var f = frame(box, opts.height), svg = f.svg, W = f.W, H = f.H, L = 40, R = 8, T = 12, B = 24;
   // opts.max: shared y-scale for small multiples (every chart in the set gets the same top)
   var ax = nice(0, Math.max.apply(null, items.map(function (i) { return i.y; }).concat([opts.max || 0])), opts.ticks || 4), yf = opts.yFmt || fmtNum;
@@ -203,7 +205,7 @@ function bars(box, opts) {
 function hbars(box, opts) {
   box.textContent = '';
   var items = opts.items || [];
-  if (!items.length) { empty(box, opts.emptyText || 'Nothing yet.'); return; }
+  if (!items.length) { empty(box, opts.emptyText || T('chart.nothingYet')); return; }
   var max = opts.max || Math.max.apply(null, items.map(function (i) { return i.value; })) || 1;
   var list = document.createElement('div'); list.className = 'chb'; box.appendChild(list);
   if (opts.band) {
@@ -240,7 +242,7 @@ function calendar(box, opts) {
   var W = Math.max(260, box.clientWidth || 320), gap = 3, cell = Math.min(16, Math.floor((W - 22 - gap * weeks) / weeks)), H = 7 * (cell + gap) + 18;
   var svg = el('svg', {viewBox: '0 0 ' + W + ' ' + H, width: '100%', height: H, role: 'img'}, wrap);
   var tip = tooltip(wrap), lastMonth = -1, lastLabelX = -99;
-  ['M', '', 'W', '', 'F', '', ''].forEach(function (s, i) { if (s) txt(svg, 0, 14 + i * (cell + gap) + cell / 2, s); });
+  [T('chart.dayMon'), '', T('chart.dayWed'), '', T('chart.dayFri'), '', ''].forEach(function (s, i) { if (s) txt(svg, 0, 14 + i * (cell + gap) + cell / 2, s); });
   for (var w = 0; w < weeks; w++) {
     for (var dIdx = 0; dIdx < 7; dIdx++) {
       var day = new Date(start); day.setDate(start.getDate() + w * 7 + dIdx);
@@ -257,7 +259,7 @@ function calendar(box, opts) {
       (function (k2, v2, x2, y2) {
         var show = function () {
           var s = svg.getBoundingClientRect().width / W;
-          tip.show((x2 + cell / 2) * s, y2 * s, [{text: v2 ? (opts.fmt ? opts.fmt(v2) : v2) : 'Rest day'}, {text: new Date(k2 + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {weekday: 'short', day: 'numeric', month: 'short'})}]);
+          tip.show((x2 + cell / 2) * s, y2 * s, [{text: v2 ? (opts.fmt ? opts.fmt(v2) : v2) : T('chart.restDay')}, {text: new Date(k2 + 'T12:00:00').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {weekday: 'short', day: 'numeric', month: 'short'})}]);
         };
         rect.addEventListener('pointerenter', show); rect.addEventListener('pointerdown', show); rect.addEventListener('focus', show);
       })(key, v, x, y);
@@ -274,7 +276,7 @@ function empty(box, text) {
 /* ---------- table view: rows = [[cells...]], head = [...] */
 function table(box, head, rows) {
   box.textContent = '';
-  if (!rows.length) { empty(box, 'No data in this period.'); return; }
+  if (!rows.length) { empty(box, T('chart.noData')); return; }
   var wrap = document.createElement('div'); wrap.className = 'ctbl';
   var t = document.createElement('table'), tr = document.createElement('tr');
   head.forEach(function (h) { var th = document.createElement('th'); th.textContent = h; tr.appendChild(th); });

@@ -9,7 +9,8 @@ const path = require('path');
 
 const SRC = process.env.GYM_SRC || path.join(process.env.HOME, 'projects/services/serverchat/static/gym');
 const code = fs.readFileSync(path.join(SRC, 'nav.js'), 'utf8');
-const win = {};
+const win = {navigator: {languages: ['en-GB']}};   // the page loads the translations first (English here)
+for (const f of ['i18n.js', 'lang.js']) new Function('window', 'I18n', fs.readFileSync(path.join(SRC, f), 'utf8'))(win, win.I18n);
 new Function('window', code)(win);
 const Nav = win.Nav;
 if (!Nav) { console.error('nav.js did not expose window.Nav'); process.exit(1); }

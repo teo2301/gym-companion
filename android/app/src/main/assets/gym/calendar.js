@@ -11,8 +11,12 @@
  */
 (function () {
 'use strict';
+function T(k, v) { return window.I18n ? I18n.t(k, v) : k; }
 // a workout's volume (stored in kg) in the chosen unit (Settings → Units)
-function volTxt(v) { var lb = window.GymCore && GymCore.unit && GymCore.unit() === 'lb'; return Math.round(lb ? v / 0.45359237 : v).toLocaleString() + (lb ? ' lb' : ' kg'); }
+function volTxt(v) {
+  var lb = window.GymCore && GymCore.unit && GymCore.unit() === 'lb', r = Math.round(lb ? v / 0.45359237 : v);
+  return (window.I18n ? I18n.num(r) : r.toLocaleString()) + (lb ? ' lb' : ' kg');
+}
 var MONTH = {}, TABLE = {}, PICK = {};       // per calendar key: month shown, table view on, day picked
 
 function pad(n) { return ('0' + n).slice(-2); }
@@ -33,6 +37,13 @@ function shortDate(ds) { return parse(ds).toLocaleDateString((typeof I18n !== 'u
 function monthName(mk) { return parse(mk + '-01').toLocaleDateString((typeof I18n !== 'undefined' ? I18n.locale() : 'en-GB'), {month: 'long', year: 'numeric'}); }
 function addMonths(mk, n) { var d = parse(mk + '-01'); d.setMonth(d.getMonth() + n); return mkey(d); }
 function r1(v) { return Math.round(v * 10) / 10; }
+function numTxt(v) { return window.I18n ? I18n.num(v) : String(v); }
+/* M T W T F S S in the shown language (2024-01-01 was a Monday) */
+function dows() {
+  var out = [];
+  for (var i = 0; i < 7; i++) out.push(window.I18n ? I18n.date(new Date(2024, 0, 1 + i, 12), {weekday: 'narrow'}) : 'MTWTFSS'.charAt(i));
+  return out;
+}
 
 /* ---------- numbers (exported for tests) */
 function byDay(list) {
@@ -123,42 +134,42 @@ function render(box, list, opts) {
   var root = el('div', 'gcal', null, box);
   root.setAttribute('data-cal', key);
 
-  var tab = el('button', 'gctab', TABLE[key] ? 'Calendar view' : 'Table view', root);
+  var tab = el('button', 'gctab', T(TABLE[key] ? 'cal.calView' : 'cal.tableView'), root);
   tab.setAttribute('data-caltab', '1'); tab.setAttribute('aria-pressed', TABLE[key] ? 'true' : 'false');
   tab.onclick = function () { if (window.buzz) buzz(); TABLE[key] = !TABLE[key]; render(box, list, opts); };
   if (TABLE[key]) { table(root); return api(); }
 
   var nav = el('div', 'gcnav', null, root);
-  var prev = el('button', null, '‹', nav); prev.setAttribute('aria-label', 'Previous month'); prev.setAttribute('data-nav', '-1');
+  var prev = el('button', null, '‹', nav); prev.setAttribute('aria-label', T('cal.prevMonth')); prev.setAttribute('data-nav', '-1');
   var title = el('b', null, monthName(mk), nav); title.setAttribute('aria-live', 'polite');
-  var next = el('button', null, '›', nav); next.setAttribute('aria-label', 'Next month'); next.setAttribute('data-nav', '1');
+  var next = el('button', null, '›', nav); next.setAttribute('aria-label', T('cal.nextMonth')); next.setAttribute('data-nav', '1');
   prev.disabled = mk <= firstMonth; next.disabled = mk >= thisMonth;
   prev.onclick = function () { go(-1); }; next.onclick = function () { go(1); };
 
   var ms = monthStats(days, mk, now), sum = el('div', 'gcsum', null, root);
-  [[ms.workouts, ms.workouts === 1 ? 'workout' : 'workouts'], [ms.days, ms.days === 1 ? 'gym day' : 'gym days'], [ms.perWeek, 'per week'],
-   [st.current + (st.best > st.current ? '/' + st.best : ''), 'streak / best']].forEach(function (c, i) {
+  [[ms.workouts, T('cal.sum.workouts', {n: ms.workouts})], [ms.days, T('cal.sum.days', {n: ms.days})], [numTxt(ms.perWeek), T('cal.sum.perWeek')],
+   [st.current + (st.best > st.current ? '/' + st.best : ''), T('cal.sum.streak')]].forEach(function (c, i) {
     var d = el('div', null, null, sum); var b = el('b', 'num', String(c[0]), d); el('small', null, c[1], d);
-    if (i === 3) { b.title = 'Weeks in a row with a workout: now ' + st.current + ', best ' + st.best; b.setAttribute('data-streak', st.current + ',' + st.best); }
+    if (i === 3) { b.title = T('cal.streakTitle', {cur: st.current, best: st.best}); b.setAttribute('data-streak', st.current + ',' + st.best); }
   });
   sum.setAttribute('data-month', ms.workouts + ',' + ms.days + ',' + ms.perWeek);
 
   var grid = el('div', 'gcgrid', null, root);
-  grid.setAttribute('role', 'grid'); grid.setAttribute('aria-label', 'Training days in ' + monthName(mk));
-  ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach(function (d) { el('div', 'gcdow', d, grid).setAttribute('aria-hidden', 'true'); });
+  grid.setAttribute('role', 'grid'); grid.setAttribute('aria-label', T('cal.gridAria', {month: monthName(mk)}));
+  dows().forEach(function (d) { el('div', 'gcdow', d, grid).setAttribute('aria-hidden', 'true'); });
   var first = parse(mk + '-01'), lead = (first.getDay() + 6) % 7, nDays = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   for (var i = 0; i < lead; i++) el('span', 'gcd pad', null, grid);
   for (var dd = 1; dd <= nDays; dd++) {
     var ds = mk + '-' + pad(dd), n = (days[ds] || []).length;
     var b = el('button', 'gcd' + (n >= 2 ? ' l2' : n ? ' l1' : '') + (ds > today ? ' fut' : '') + (ds === today ? ' today' : '') + (PICK[key] === ds ? ' sel' : ''), null, grid);
     b.setAttribute('data-d', ds); b.setAttribute('data-n', String(n));
-    b.setAttribute('aria-label', longDate(ds) + ': ' + (n ? n + (n === 1 ? ' workout' : ' workouts') : 'rest day') + (ds === today ? ' (today)' : ''));
+    b.setAttribute('aria-label', T(ds === today ? 'cal.dayAriaToday' : 'cal.dayAria', {date: longDate(ds), n: n}));
     el('span', null, String(dd), b);
     el('i', null, n >= 2 ? '••' : n ? '•' : '', b).setAttribute('aria-hidden', 'true');
     b.onclick = (function (x) { return function () { if (window.buzz) buzz(); pick(x); }; })(ds);
   }
   var leg = el('div', 'gcleg', null, root);
-  [['', 'Rest'], ['l1', '1 workout •'], ['l2', '2+ workouts ••'], ['td', 'Today']].forEach(function (x) {
+  [['', T('cal.leg.rest')], ['l1', T('cal.leg.one')], ['l2', T('cal.leg.two')], ['td', T('cal.leg.today')]].forEach(function (x) {
     var s = el('span', null, null, leg); el('i', x[0], null, s); s.appendChild(document.createTextNode(x[1]));
   });
   var dayBox = el('div', null, null, root);
@@ -178,54 +189,55 @@ function render(box, list, opts) {
     PICK[key] = ds; MONTH[key] = ds.slice(0, 7); render(box, list, opts);
   }
   function hint(boxEl) {
-    var p = el('p', 'gcnote', 'Tap a day to see it' + (opts.editable ? ', or to log a workout you did on that day.' : '.'), boxEl);
+    var p = el('p', 'gcnote', T(opts.editable ? 'cal.hintEdit' : 'cal.hint'), boxEl);
     p.style.marginTop = '10px';
   }
   function showDay(boxEl, ds) {
     var card = el('div', 'gcday', null, boxEl), ws = (days[ds] || []).slice().sort(function (a, b) { return (a.start || 0) - (b.start || 0); });
     card.setAttribute('data-day', ds);
     el('h4', null, longDate(ds), card);
-    if (!ws.length) el('p', null, ds > today ? 'A day still to come.' : 'Rest day.', card);
+    if (!ws.length) el('p', null, T(ds > today ? 'cal.future' : 'cal.restDay'), card);
     ws.forEach(function (w) {
       var row = el(opts.editable && w.id ? 'button' : 'div', 'gcw', null, card), t = el('div', null, null, row);
-      el('b', null, w.title || 'Workout', t);
+      el('b', null, w.title || T('cal.workout'), t);
       var bits = [];
-      if (w.minutes) bits.push(w.minutes + ' min');
-      if (w.sets) bits.push(w.sets + (w.sets === 1 ? ' set' : ' sets'));
+      if (w.minutes) bits.push(T('cal.min', {n: w.minutes}));
+      if (w.sets) bits.push(T('cal.sets', {n: w.sets}));
       if (w.volume) bits.push(volTxt(w.volume));
-      el('small', null, bits.join(' · ') || 'logged', t);
+      el('small', null, bits.join(' · ') || T('cal.logged'), t);
       if (opts.editable && w.id) {
-        el('span', null, w.editable === false ? 'View ›' : '✎ Edit', row);
+        el('span', null, T(w.editable === false ? 'cal.view' : 'cal.edit'), row);
         row.onclick = function () { if (window.buzz) buzz(); if (opts.onOpen) opts.onOpen(w.id, ds); };
       }
     });
     if (opts.editable) {
       if (ds <= today) {
-        var add = el('button', 'gcadd', '＋ Add workout on ' + shortDate(ds), card);
+        var add = el('button', 'gcadd', T('cal.addOn', {date: shortDate(ds)}), card);
         add.setAttribute('data-add', ds);
         add.onclick = function () { if (window.buzz) buzz(); if (opts.onAdd) opts.onAdd(ds); };
-      } else el('p', null, 'You can log a workout once the day has come.', card);
+      } else el('p', null, T('cal.notYet'), card);
     }
   }
   function note(rootEl) {
     var total = list ? list.length : 0, p = el('div', 'gcnote', null, rootEl);
-    if (!total) { p.textContent = opts.editable ? 'No workouts yet. Tap any past day to log one.' : 'No workouts yet.'; return; }
-    p.appendChild(document.createTextNode('Streak = weeks in a row with a workout. '));
-    p.appendChild(document.createTextNode(total + (total === 1 ? ' workout' : ' workouts') + ' on ' + dates.length + (dates.length === 1 ? ' day' : ' days') + ' since ' + shortDate(dates[0]) + ' ' + dates[0].slice(0, 4) + '.'));
+    if (!total) { p.textContent = T(opts.editable ? 'cal.emptyEdit' : 'cal.empty'); return; }
+    p.appendChild(document.createTextNode(T('cal.streakDef') + ' '));
+    p.appendChild(document.createTextNode(T('cal.total', {n: total, nt: String(total), d: dates.length, dt: String(dates.length),
+      date: shortDate(dates[0]), year: dates[0].slice(0, 4)})));
   }
   function table(rootEl) {
     var months = [], m = thisMonth;
     for (var g = 0; m >= firstMonth && g < 600; g++) { months.push(m); m = addMonths(m, -1); }
     var t = el('div', 'ctbl', null, rootEl), tb = el('table', null, null, t), hr = el('tr', null, null, el('thead', null, null, tb));
-    ['Month', 'Workouts', 'Gym days', 'Per week'].forEach(function (h) { el('th', null, h, hr); });
+    [T('cal.col.month'), T('cal.col.workouts'), T('cal.col.days'), T('cal.col.perWeek')].forEach(function (h) { el('th', null, h, hr); });
     var body = el('tbody', null, null, tb);
     months.forEach(function (mm) {
       var s = monthStats(days, mm, now), tr = el('tr', null, null, body);
-      [monthName(mm), s.workouts, s.days, s.perWeek].forEach(function (v) { el('td', null, String(v), tr); });
+      [monthName(mm), s.workouts, s.days, numTxt(s.perWeek)].forEach(function (v) { el('td', null, String(v), tr); });
       tr.style.cursor = 'pointer';
       tr.onclick = function () { TABLE[key] = false; MONTH[key] = mm; render(box, list, opts); };
     });
-    var p = el('p', 'gcnote', 'Streak: ' + st.current + (st.current === 1 ? ' week' : ' weeks') + ' now, best ' + st.best + '. Tap a month to open it.', rootEl);
+    var p = el('p', 'gcnote', T('cal.tableNote', {c: st.current, best: st.best}), rootEl);
     /* phase V: the workout list under the months is searchable (title, exercise names, notes). It lives
      * here rather than in this file: GymCore.search is the one copy of the rule. Only your own calendar:
      * a friend's rows carry a title, nothing else. */
@@ -234,18 +246,18 @@ function render(box, list, opts) {
       find = {box: el('div', 'cfindbox', null, rootEl)};
       find.input = el('input', 'search cfind', null, find.box);
       find.input.type = 'search'; find.input.setAttribute('data-calfind', '1');
-      find.input.placeholder = 'Search workouts \u2014 title, exercise or note\u2026';
-      find.input.setAttribute('aria-label', 'Search workouts');
+      find.input.placeholder = T('wl.searchPh');
+      find.input.setAttribute('aria-label', T('wl.searchAria'));
       find.note = el('p', 'gcnote cfindnote', '', find.box);
       find.note.style.display = 'none';
     }
     var dl = el('div', 'ctbl', null, rootEl); dl.style.marginTop = '10px';
     var tb2 = el('table', null, null, dl), hr2 = el('tr', null, null, el('thead', null, null, tb2));
-    ['Date', 'Workout', 'Time', 'Volume'].forEach(function (h) { el('th', null, h, hr2); });
+    [T('cal.col.date'), T('cal.col.workout'), T('cal.col.time'), T('cal.col.volume')].forEach(function (h) { el('th', null, h, hr2); });
     var b2 = el('tbody', null, null, tb2);
     function line(w) {
       var tr = el('tr', null, null, b2);
-      [w.date, w.title || 'Workout', w.minutes ? w.minutes + ' min' : '–', w.volume ? volTxt(w.volume) : '–'].forEach(function (v) { el('td', null, String(v), tr); });
+      [w.date, w.title || T('cal.workout'), w.minutes ? T('cal.min', {n: w.minutes}) : '–', w.volume ? volTxt(w.volume) : '–'].forEach(function (v) { el('td', null, String(v), tr); });
     }
     function fill(q) {
       var text = String(q || '').trim(), found;
@@ -258,9 +270,9 @@ function render(box, list, opts) {
       found = GymCore.search((list || []).filter(function (w) { return w && /^\d{4}-\d{2}-\d{2}$/.test(String(w.date)); }), text);
       found.forEach(line);
       if (!find) return;
-      find.note.textContent = !found.length ? 'No workouts match \u201c' + text + '\u201d.'
-        : found.length === 50 ? 'The newest 50 matches are shown.'
-        : found.length + (found.length === 1 ? ' workout matches' : ' workouts match');
+      find.note.textContent = !found.length ? T('wl.noMatch', {q: text})
+        : found.length === 50 ? T('wl.newest50')
+        : T('cal.matchCount', {n: found.length});
     }
     if (find) find.input.oninput = function () { fill(this.value); };
     fill('');

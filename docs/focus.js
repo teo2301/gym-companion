@@ -23,6 +23,9 @@ function names() { return global.GymCore.MUSCLES; }
 function muscleName(m) { var M = names(), en = String(M[m] || m); return global.I18n ? global.I18n.tOr('muscle.' + m, en) : en; }
 function lowerName(m) { return muscleName(m).toLowerCase(); }
 function byName(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }
+function N(x) { return global.I18n ? global.I18n.num(x) : String(x); }
+function exN(n) { return global.I18n && global.I18n.exName ? global.I18n.exName(n) : n; }
 
 /* exercises.json rows, or an object keyed by name, -> one array */
 function dbList(exDb) {
@@ -70,10 +73,14 @@ function overRows(perMuscleWeekly, weekSets, skip) {
 }
 
 var RATIO_DEFS = [
-  {key: 'push_pull', label: 'Push to pull', a: 'pushing', b: 'pulling', aMore: 'more pushing than pulling', bMore: 'more pulling than pushing'},
-  {key: 'quad_ham', label: 'Quads to hamstrings', a: 'quad', b: 'hamstring', aMore: 'more quad work than hamstring work', bMore: 'more hamstring work than quad work'},
-  {key: 'upper_lower', label: 'Upper body to lower body', a: 'upper-body', b: 'lower-body', aMore: 'more upper-body work than lower-body work', bMore: 'more lower-body work than upper-body work'}
+  {key: 'push_pull', label: 'Push to pull', a: 'pushing', b: 'pulling', aMore: 'more pushing than pulling', bMore: 'more pulling than pushing',
+    lk: 'foc.r.pushPull', ak: 'foc.r.pushPullA', bk: 'foc.r.pushPullB'},
+  {key: 'quad_ham', label: 'Quads to hamstrings', a: 'quad', b: 'hamstring', aMore: 'more quad work than hamstring work', bMore: 'more hamstring work than quad work',
+    lk: 'foc.r.quadHam', ak: 'foc.r.quadHamA', bk: 'foc.r.quadHamB'},
+  {key: 'upper_lower', label: 'Upper body to lower body', a: 'upper-body', b: 'lower-body', aMore: 'more upper-body work than lower-body work', bMore: 'more lower-body work than upper-body work',
+    lk: 'foc.r.upperLower', ak: 'foc.r.upperLowerA', bk: 'foc.r.upperLowerB'}
 ];
+function ratioDef(key) { for (var i = 0; i < RATIO_DEFS.length; i++) if (RATIO_DEFS[i].key === key) return RATIO_DEFS[i]; return null; }
 
 function ratioRows(workouts, ratios) {
   if (num(workouts) < 4 || !ratios) return [];
@@ -247,12 +254,12 @@ function render(el, result, opts) {
 
   var card = node('div', 'focus');
   var head = node('div', 'focus-h');
-  head.appendChild(node('b', null, 'Focus areas'));
-  head.appendChild(node('small', null, (result.weeks || 5) + ' weeks'));
+  head.appendChild(node('b', null, T('foc.title')));
+  head.appendChild(node('small', null, T('foc.weeks', {n: result.weeks || 5})));
   card.appendChild(head);
 
   if (result.empty) {
-    card.appendChild(node('p', 'focus-empty', 'Log a few more workouts to see your focus areas.'));
+    card.appendChild(node('p', 'focus-empty', T('foc.empty')));
     el.appendChild(card);
     return;
   }
@@ -269,28 +276,29 @@ function render(el, result, opts) {
 
   result.under.forEach(function (x) {
     var main = opts.readOnly || result.readOnly
-      ? '2\u20133 sets of ' + x.exercise + ' would help'
-      : 'Add 2\u20133 sets of ' + x.exercise;
-    row('🎯', main, x.name + ' \u00b7 ' + (x.setsPerWeek ? x.setsPerWeek + ' sets a week lately' : 'not much lately'));
+      ? T('foc.underRo', {ex: exN(x.exercise)})
+      : T('foc.under', {ex: exN(x.exercise)});
+    row('🎯', main, x.setsPerWeek ? T('foc.underMeta', {name: x.name, n: N(x.setsPerWeek)}) : T('foc.underNone', {name: x.name}));
   });
   result.over.forEach(function (x) {
     var main = opts.readOnly || result.readOnly
-      ? 'A lighter week for ' + lowerName(x.muscle) + ' could help'
-      : 'Consider a lighter week for ' + lowerName(x.muscle);
-    row('🌿', main, x.setsPerWeek + ' sets a week for the last 3 weeks');
+      ? T('foc.overRo', {muscle: lowerName(x.muscle)})
+      : T('foc.over', {muscle: lowerName(x.muscle)});
+    row('🌿', main, T('foc.overMeta', {n: N(x.setsPerWeek)}));
   });
   result.stalled.forEach(function (x) {
-    row('⏸️', x.exercise + ' has held around ' + (global.GymCore && global.GymCore.wTxt ? global.GymCore.wTxt(x.weight) : x.weight + ' kg'),
-      opts.readOnly || result.readOnly ? 'Steady progress, just taking a moment.' : 'Try one more rep at the same weight before going heavier.');
+    row('⏸️', T('foc.stalled', {ex: exN(x.exercise), w: global.GymCore && global.GymCore.wTxt ? global.GymCore.wTxt(x.weight) : N(x.weight) + ' kg'}),
+      T(opts.readOnly || result.readOnly ? 'foc.stalledRo' : 'foc.stalledTip'));
   });
   result.ratios.forEach(function (x) {
-    var main = x.label + (x.value == null ? '' : ' ' + (Math.round(x.value * 100) / 100) + ':1');
-    row('⚖️', main, x.text + ' compared with your own training.');
+    var d = ratioDef(x.key);
+    var main = (d ? T(d.lk) : x.label) + (x.value == null ? '' : ' ' + N(Math.round(x.value * 100) / 100) + ':1');
+    row('⚖️', main, d ? T(x.direction === 'a' ? d.ak : d.bk) : x.text);
   });
 
   if (!card.querySelector('.focus-row')) {
     if (opts.readOnly || result.readOnly) { el.style.display = 'none'; return; }
-    card.appendChild(node('p', 'focus-empty', 'Your training looks nicely balanced \u2014 keep doing what you\u2019re doing.'));
+    card.appendChild(node('p', 'focus-empty', T('foc.balanced')));
   }
   el.appendChild(card);
 }

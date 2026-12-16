@@ -11,8 +11,16 @@
 'use strict';
 
 var CREDIT = 'Created by Matteo Riccio';    // the app's author, on every card (owner's choice)
+var AUTHOR = CREDIT.replace(/^Created by /, '');   // the name alone, for the credit in other languages
 
-function shortName(n) { return String(n || '').replace(/\s*\((Barbell|Dumbbell|Machine|Cable|Smith Machine|Bodyweight|Band|Kettlebell)\)\s*$/i, ''); }
+function T(k, v) { return g.I18n ? g.I18n.t(k, v) : k; }
+function isEn() { return !g.I18n || g.I18n.lang() === 'en'; }
+function cap(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+
+function shortName(n) {
+  var s = String(n || '').replace(/\s*\((Barbell|Dumbbell|Machine|Cable|Smith Machine|Bodyweight|Band|Kettlebell)\)\s*$/i, '');
+  return g.I18n && g.I18n.exName ? g.I18n.exName(s) : s;
+}
 function joinNames(a) { return a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' & ' + a[a.length - 1]; }
 function ymd(ms) { var d = new Date(ms); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 
@@ -54,12 +62,13 @@ function highlight(store, w) {
   })).then(function (res) {
     var best = [], up = [];
     res.forEach(function (r) { if (r) (r.kind === 'best' ? best : up).push(shortName(r.name)); });
-    if (best.length) return {kind: 'best', text: (best.length === 1 ? 'New best on ' : 'New bests on ') + joinNames(best.slice(0, 3)) + (best.length > 3 ? ' & more' : '')};
-    if (up.length) return {kind: 'up', text: 'Stronger than last time on ' + joinNames(up.slice(0, 3)) + (up.length > 3 ? ' & more' : '')};
+    function names(a) { var j = joinNames(a.slice(0, 3)); return a.length > 3 ? T('shc.more', {names: j}) : j; }
+    if (best.length) return {kind: 'best', text: T('shc.best', {n: best.length, names: names(best)})};
+    if (up.length) return {kind: 'up', text: T('shc.up', {names: names(up)})};
     return fallback(w);
   });
 }
-function fallback(w) { return {kind: 'done', text: 'Another session in the bank'}; }
+function fallback(w) { return {kind: 'done', text: T('shc.done')}; }
 
 /* ------------------------------------------------------------------ drawing: "Aurora glass"
    Heat-coloured glow (red / orange / gold) behind a frosted glass card; Inter throughout. The body map grows or
@@ -168,8 +177,8 @@ function draw(canvas, card, opts) {
     ctx.fillStyle = INK; ctx.font = '700 ' + (story ? 30 : 28) + 'px ' + INTER; ctx.textAlign = 'left'; ctx.fillText('Sollevo', 76, top);
     ctx.fillStyle = DIM; ctx.font = '500 ' + (story ? 28 : 26) + 'px ' + INTER; ctx.textAlign = 'right';
     ctx.fillText(pad(d.getHours()) + ':' + pad(d.getMinutes()), W - 76, top);
-    ctx.fillText(CREDIT, W - 76, foot);
-    ctx.textAlign = 'left'; ctx.fillText('Workout complete', 76, foot);
+    ctx.fillText(T('shc.credit', {name: AUTHOR}), W - 76, foot);
+    ctx.textAlign = 'left'; ctx.fillText(T('shc.complete'), 76, foot);
     // glass card
     var x = 56, y = story ? 150 : 116, cw = W - 112, ch = (story ? H - 190 : H - 100) - y, P = x + 64, inner = cw - 128;
     rr(ctx, x, y, cw, ch, story ? 64 : 52); ctx.fillStyle = 'rgba(16,14,20,0.42)'; ctx.fill();
@@ -178,8 +187,9 @@ function draw(canvas, card, opts) {
     ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2; ctx.stroke();
     // date + title
     ctx.fillStyle = DIM; ctx.font = '600 ' + (story ? 30 : 27) + 'px ' + INTER;
-    ctx.fillText(DAYS[d.getDay()] + ' \u00b7 ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(), P, y + (story ? 104 : 84));
-    var title = String(card.title || 'Workout'), tBase = y + (story ? 260 : 200);
+    ctx.fillText(isEn() ? DAYS[d.getDay()] + ' \u00b7 ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear()
+      : cap(g.I18n.date(d, {weekday: 'long'})) + ' \u00b7 ' + g.I18n.date(d, {day: 'numeric', month: 'long', year: 'numeric'}), P, y + (story ? 104 : 84));
+    var title = String(card.title || T('shc.workout')), tBase = y + (story ? 260 : 200);
     ctx.fillStyle = INK; fit(ctx, title, inner, story ? 170 : 128, '800', 64); ctx.fillText(title, P - 4, tBase);
     // bottom-up: highlight, then chips, then the body map takes whatever height is left
     var chipFont = '600 ' + (story ? 30 : 27) + 'px ' + INTER, chipH = story ? 60 : 54, rowGap = story ? 18 : 14;

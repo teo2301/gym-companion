@@ -33,10 +33,17 @@ var MAX_ROWS = 60;                 // a year of weekly challenges; older finishe
 var DAY = 86400000;
 var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 var KINDS = ['reps', 'workouts', 'sets', 'volume'];
-var UNIT = {reps: 'reps', workouts: 'workouts', sets: 'sets', volume: 'kg'};
 
 var state = {rows: [], sig: null};
 
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }     // plain text
+function TH(k, v) { return global.I18n ? global.I18n.h(k, v) : k; }    // HTML: every {value} is escaped
+function exName(n) { return global.I18n ? global.I18n.exName(n) : n; }
+/* Short month name: the English list as before, the locale's own (dic, gen…) in another language. */
+function mon(i) {
+  var I = global.I18n;
+  return I && I.lang && I.lang() !== 'en' ? I.date(new Date(2000, i, 15), {month: 'short'}) : MONTHS[i];
+}
 function has(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
 function num(x, d) { var v = parseFloat(x); return isFinite(v) ? v : (d || 0); }
 function asArray(v) { return Array.isArray(v) ? v : []; }
@@ -48,8 +55,12 @@ function dateOk(d) { return /^\d{4}-\d{2}-\d{2}$/.test(String(d == null ? '' : d
 function U() { var G = global.GymCore; return G && G.unit ? G.unit() : 'kg'; }
 function cvv(w) { return U() === 'lb' ? num(w) / 0.45359237 : num(w); }
 function round1(v) { return Math.round(v * 10) / 10; }
-function fmt(n) { return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-function niceDate(iso) { var d = new Date(String(iso) + 'T12:00:00'); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+function fmt(n) {
+  var v = Math.round(num(n));
+  return global.I18n ? global.I18n.num(v) : String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+function nfmt(v) { return global.I18n ? global.I18n.num(v) : String(v); }
+function niceDate(iso) { var d = new Date(String(iso) + 'T12:00:00'); return d.getDate() + ' ' + mon(d.getMonth()); }
 function esc(t) { return global.esc ? global.esc(t) : String(t == null ? '' : t); }
 function addDays(iso, n) { var d = new Date(String(iso) + 'T12:00:00'); d.setDate(d.getDate() + n); return ds(d.getTime()); }
 function muscleKey(m) {
@@ -113,12 +124,12 @@ function add(list, row) {
     target: row && row.target, from: row && row.from, to: row && row.to}]);
   if (!probe.length) {
     var k = String((row && row.kind) || '');
-    var err = KINDS.indexOf(k) < 0 ? 'Pick what to count'
-      : !(num(row && row.target) > 0) ? 'Set a target'
-      : k === 'reps' && !(row && String(row.ex || '').trim()) ? 'Pick an exercise'
-      : !dateOk(row && row.from) || !dateOk(row && row.to) ? 'Pick both dates'
-      : String((row && row.from) || '') > String((row && row.to) || '') ? 'The end date should come after the start'
-      : 'That challenge can\u2019t be saved';
+    var err = KINDS.indexOf(k) < 0 ? T('solo.err.kind')
+      : !(num(row && row.target) > 0) ? T('solo.err.target')
+      : k === 'reps' && !(row && String(row.ex || '').trim()) ? T('solo.err.ex')
+      : !dateOk(row && row.from) || !dateOk(row && row.to) ? T('solo.err.dates')
+      : String((row && row.from) || '') > String((row && row.to) || '') ? T('solo.err.order')
+      : T('solo.err.other');
     return Promise.resolve({ok: false, error: err, rows: clean(list)});
   }
   var fresh = probe[0], rows = clean(list).filter(function (r) { return r.id !== fresh.id; });
@@ -149,7 +160,7 @@ function windowOf(kind, now) {
 function rangeText(from, to) {
   if (from === to) return niceDate(from);
   var a = new Date(from + 'T12:00:00'), b = new Date(to + 'T12:00:00');
-  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) return a.getDate() + '\u2013' + b.getDate() + ' ' + MONTHS[a.getMonth()];
+  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) return a.getDate() + '\u2013' + b.getDate() + ' ' + mon(a.getMonth());
   return niceDate(from) + ' \u2013 ' + niceDate(to);
 }
 
@@ -207,16 +218,17 @@ function completed(list, sessions, opts) {
 
 /* ---------- wording ---------- */
 function title(ch) {
-  if (ch.kind === 'reps') return ch.target + (ch.target === 1 ? ' rep' : ' reps') + ' of ' + ch.ex;
-  if (ch.kind === 'workouts') return ch.target + (ch.target === 1 ? ' workout' : ' workouts');
-  if (ch.kind === 'sets') return ch.target + (ch.target === 1 ? ' set' : ' sets') + (ch.muscle ? ' for ' + lower(ch.muscle) : '');
-  return fmt(cvv(ch.target)) + ' ' + U() + ' lifted';
+  if (ch.kind === 'reps') return T('solo.title.reps', {n: ch.target, ex: exName(ch.ex)});
+  if (ch.kind === 'workouts') return T('solo.title.workouts', {n: ch.target});
+  if (ch.kind === 'sets') return ch.muscle ? T('solo.title.setsFor', {n: ch.target, muscle: lower(ch.muscle)}) : T('solo.title.sets', {n: ch.target});
+  return T('solo.title.volume', {n: fmt(cvv(ch.target)), unit: U()});
 }
 function progressText(ch, v) {
-  var u = UNIT[ch.kind] || '';
-  if (ch.kind === 'volume') return fmt(cvv(v)) + ' of ' + fmt(cvv(ch.target)) + ' ' + U();
-  var left = ch.kind === 'sets' ? round1(v) : Math.round(v);
-  return left + ' of ' + ch.target + ' ' + u;
+  if (ch.kind === 'volume') return T('solo.prog.volume', {v: fmt(cvv(v)), target: fmt(cvv(ch.target)), unit: U()});
+  var a = {v: nfmt(ch.kind === 'sets' ? round1(v) : Math.round(v)), target: nfmt(ch.target)};
+  if (ch.kind === 'reps') return T('solo.prog.reps', a);
+  if (ch.kind === 'sets') return T('solo.prog.sets', a);
+  return T('solo.prog.workouts', a);
 }
 function detail(ch) { return rangeText(ch.from, ch.to); }
 
@@ -230,11 +242,11 @@ function statusOf(ch, m, now) {
   var ended = today > ch.to;
   var st = done ? 'done' : ended ? 'ended' : today < ch.from ? 'upcoming' : 'active';
   var left = Math.round((day(ch.to) - day(today)) / DAY);
-  var text = done ? 'Done'
-    : ended ? 'Ended'
-    : st === 'upcoming' ? 'Starts ' + niceDate(ch.from)
-    : left <= 0 ? 'Ends today'
-    : left + (left === 1 ? ' day left' : ' days left');
+  var text = done ? T('common.done')
+    : ended ? T('solo.ended')
+    : st === 'upcoming' ? T('solo.starts', {date: niceDate(ch.from)})
+    : left <= 0 ? T('solo.endsToday')
+    : T('solo.daysLeft', {n: left});
   return {ch: ch, value: v, target: target, sessions: m.sessions, pct: pct, done: done, ended: ended,
     state: st, left: left, text: text, title: title(ch), detail: progressText(ch, v),
     when: detail(ch), whenText: text + ' \u00b7 ' + detail(ch)};
@@ -289,7 +301,7 @@ function listRows(rows) {
       '<span class="soringwrap">' + ringHtml(r.pct, r.done) + '</span>' +
       '<div class="twt"><b>' + esc(r.title) + '</b><span>' + esc(r.detail) + '</span>' +
       '<span>' + esc(r.whenText) + '</span></div>' +
-      '<button class="scdel" type="button" data-scdel="' + esc(r.ch.id) + '" aria-label="Remove ' + esc(r.title) + '">Remove</button>' +
+      '<button class="scdel" type="button" data-scdel="' + esc(r.ch.id) + '" aria-label="' + TH('solo.removeAria', {title: r.title}) + '">' + TH('solo.remove') + '</button>' +
       '</div>';
   }).join('');
 }
@@ -301,13 +313,12 @@ function listSheet(now) {
     var ended = rows.filter(function (r) { return r.state === 'ended'; });
     var shown = active.concat(done).slice(0, 6).concat(ended.slice(-3).reverse());
     var rest = rows.length - shown.length;
-    global.openSheet('<h2 style="margin:0 0 4px;font-size:24px">Solo challenges</h2>' +
-      '<p class="sub" style="margin-bottom:10px">A challenge you set yourself. Progress comes from the sets you log, ' +
-      'so it can never be out of step with your history; only the challenge is stored, on this device.</p>' +
-      (shown.length ? listRows(shown) : '<p class="pgsub">No challenges yet. Pick one below \u2014 it can be one set.</p>') +
-      (rest > 0 ? '<p class="pgsub">' + rest + ' more ' + (rest === 1 ? 'is' : 'are') + ' kept — the card shows the closest ones.</p>' : '') +
-      '<button class="log" id="scNew" type="button" style="margin-top:14px">New challenge</button>' +
-      '<button class="twbtn" id="scListDone" type="button">Done</button>');
+    global.openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + TH('solo.heading') + '</h2>' +
+      '<p class="sub" style="margin-bottom:10px">' + TH('solo.listIntro') + '</p>' +
+      (shown.length ? listRows(shown) : '<p class="pgsub">' + TH('solo.listEmpty') + '</p>') +
+      (rest > 0 ? '<p class="pgsub">' + TH('solo.more', {n: rest}) + '</p>' : '') +
+      '<button class="log" id="scNew" type="button" style="margin-top:14px">' + TH('solo.new') + '</button>' +
+      '<button class="twbtn" id="scListDone" type="button">' + TH('common.done') + '</button>');
     wireSheet(document.getElementById('sheetBody'));
   }).catch(function () {});
 }
@@ -315,22 +326,22 @@ function listSheet(now) {
 /* ---------- the create sheet: four templates, then just the fields that one needs ---------- */
 function templates() {
   return [
-    {id: 'reps', kind: 'reps', window: 'today', target: 10, title: 'Reps of an exercise',
-      hint: 'For today'},
-    {id: 'workouts', kind: 'workouts', window: 'month', target: 8, title: 'Workouts',
-      hint: 'This month'},
-    {id: 'sets', kind: 'sets', window: 'week', target: 10, title: 'Sets for a muscle',
-      hint: 'This week'},
-    {id: 'custom', kind: 'workouts', window: 'custom', target: 8, title: 'Custom',
-      hint: 'Your own target and dates'}
+    {id: 'reps', kind: 'reps', window: 'today', target: 10, title: T('solo.tpl.reps'),
+      hint: T('solo.tpl.repsHint')},
+    {id: 'workouts', kind: 'workouts', window: 'month', target: 8, title: T('solo.tpl.workouts'),
+      hint: T('solo.tpl.workoutsHint')},
+    {id: 'sets', kind: 'sets', window: 'week', target: 10, title: T('solo.tpl.sets'),
+      hint: T('solo.tpl.setsHint')},
+    {id: 'custom', kind: 'workouts', window: 'custom', target: 8, title: T('solo.tpl.custom'),
+      hint: T('solo.tpl.customHint')}
   ];
 }
 function newSheet(now) {
   if (!global.openSheet) return Promise.resolve();
   now = now == null ? Date.now() : now;
   var list = templates();
-  global.openSheet('<h2 style="margin:0 0 4px;font-size:24px">New solo challenge</h2>' +
-    '<p class="sub" style="margin-bottom:12px">Pick a starting point \u2014 you can change the numbers next.</p>' +
+  global.openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + TH('solo.newTitle') + '</h2>' +
+    '<p class="sub" style="margin-bottom:12px">' + TH('solo.newSub') + '</p>' +
     list.map(function (t) {
       return '<button class="scbtn" id="scTpl-' + t.id + '" type="button"><b>' + esc(t.title) + '</b>' +
         '<small>' + esc(t.hint) + '</small></button>';
@@ -383,34 +394,33 @@ function formSheet(tpl, now) {
     var exs = exerciseOptions(sessions), muscles = muscleOptions();
     var kindSel = '', exSel = '', mSel = '';
     if (custom) {
-      kindSel = '<label class="glf" for="scKind"><span>Count</span><select class="txt" id="scKind">' +
-        [['reps', 'Reps of an exercise'], ['workouts', 'Workouts'], ['sets', 'Sets'], ['volume', 'Volume (' + U() + ' lifted)']]
+      kindSel = '<label class="glf" for="scKind"><span>' + TH('solo.f.count') + '</span><select class="txt" id="scKind">' +
+        [['reps', TH('solo.tpl.reps')], ['workouts', TH('solo.tpl.workouts')], ['sets', TH('solo.f.sets')], ['volume', TH('solo.f.volume', {unit: U()})]]
           .map(function (o) { return '<option value="' + o[0] + '"' + (kind === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
         '</select></label>';
     }
     if (kind === 'reps') {
-      exSel = '<label class="glf" for="scEx"><span>Exercise</span><select class="txt" id="scEx">' +
-        exs.map(function (n) { return '<option value="' + esc(n) + '"' + (pre.ex === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') +
+      exSel = '<label class="glf" for="scEx"><span>' + TH('solo.f.ex') + '</span><select class="txt" id="scEx">' +
+        exs.map(function (n) { return '<option value="' + esc(n) + '"' + (pre.ex === n ? ' selected' : '') + '>' + esc(exName(n)) + '</option>'; }).join('') +
         '</select></label>';
     }
     if (kind === 'sets') {
-      mSel = '<label class="glf" for="scMuscle"><span>Muscle</span><select class="txt" id="scMuscle">' +
-        '<option value="">Any muscle</option>' +
+      mSel = '<label class="glf" for="scMuscle"><span>' + TH('solo.f.muscle') + '</span><select class="txt" id="scMuscle">' +
+        '<option value="">' + TH('solo.f.anyMuscle') + '</option>' +
         muscles.map(function (m) { return '<option value="' + m.key + '"' + (pre.muscle === m.key ? ' selected' : '') + '>' + esc(m.name) + '</option>'; }).join('') +
         '</select></label>';
     }
     global.openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + esc(tpl.title) + '</h2>' +
       '<p class="sub" style="margin-bottom:10px">' + (custom
-        ? 'Any window you like. Progress is counted from your logged sets between those days; warm-up sets never count.'
-        : esc(tpl.hint) + ' (' + esc(rangeText(win.from, win.to)) + '). Warm-up sets never count.') + '</p>' +
+        ? TH('solo.f.customIntro')
+        : TH('solo.f.fixedIntro', {hint: tpl.hint, range: rangeText(win.from, win.to)})) + '</p>' +
       kindSel + exSel + mSel +
-      '<label class="glf" for="scTarget"><span>Target</span><input class="txt num" id="scTarget" type="number" inputmode="numeric" min="1" max="1000000" value="' + target + '" aria-label="Target"></label>' +
-      (custom ? '<label class="glf" for="scFrom"><span>From</span><input class="txt num" id="scFrom" type="date" value="' + win.from + '" aria-label="Start date"></label>' +
-        '<label class="glf" for="scTo"><span>To</span><input class="txt num" id="scTo" type="date" value="' + win.to + '" aria-label="End date"></label>' : '') +
-      '<p class="pgsub" id="scHint">' + (custom ? 'Progress counts sets logged on or after the first day and on or before the last.'
-        : 'Progress counts sets logged on or after the first day and on or before the last.') + '</p>' +
-      '<button class="log" id="scSave" type="button">Start challenge</button>' +
-      '<button class="twbtn" id="scBack" type="button">Back</button>');
+      '<label class="glf" for="scTarget"><span>' + TH('solo.f.target') + '</span><input class="txt num" id="scTarget" type="number" inputmode="numeric" min="1" max="1000000" value="' + target + '" aria-label="' + TH('solo.f.target') + '"></label>' +
+      (custom ? '<label class="glf" for="scFrom"><span>' + TH('solo.f.from') + '</span><input class="txt num" id="scFrom" type="date" value="' + win.from + '" aria-label="' + TH('solo.f.fromAria') + '"></label>' +
+        '<label class="glf" for="scTo"><span>' + TH('solo.f.to') + '</span><input class="txt num" id="scTo" type="date" value="' + win.to + '" aria-label="' + TH('solo.f.toAria') + '"></label>' : '') +
+      '<p class="pgsub" id="scHint">' + TH('solo.f.hint') + '</p>' +
+      '<button class="log" id="scSave" type="button">' + TH('solo.f.save') + '</button>' +
+      '<button class="twbtn" id="scBack" type="button">' + TH('common.back') + '</button>');
     if (custom) {
       var k = document.getElementById('scKind');
       if (k) k.onchange = function () { rebind(tpl, now); };            // show the fields that kind reads
@@ -435,9 +445,9 @@ function formSheet(tpl, now) {
           return;
         }
         if (global.closeSheet) global.closeSheet();
-        if (global.toastOk) global.toastOk('Challenge started');
+        if (global.toastOk) global.toastOk(T('solo.started'));
         refresh();
-      }).catch(function () { if (global.toast) global.toast('Could not save that'); });
+      }).catch(function () { if (global.toast) global.toast(T('solo.saveErr')); });
     };
   }).catch(function () {});
 }
@@ -454,11 +464,11 @@ function sheetBlock() {
   var shown = rows.filter(function (r) { return r.state !== 'ended'; }).slice(0, 5);
   var ended = rows.filter(function (r) { return r.state === 'ended'; }).slice(-3).reverse();
   var all = shown.concat(ended);
-  return '<div class="achhead" style="margin-top:18px"><b>Solo challenges</b><small>' +
-    (rows.length ? rows.length + (rows.length === 1 ? ' challenge' : ' challenges') : 'none yet') + '</small></div>' +
-    '<p class="sub" style="margin:2px 0 4px">Progress counted from your logged sets; stored only on this device.</p>' +
-    (all.length ? listRows(all) : '<p class="pgsub">Nothing yet \u2014 set yourself a small one.</p>') +
-    '<button class="twbtn" id="scNew" type="button">New challenge</button>';
+  return '<div class="achhead" style="margin-top:18px"><b>' + TH('solo.heading') + '</b><small>' +
+    TH('solo.count', {n: rows.length}) + '</small></div>' +
+    '<p class="sub" style="margin:2px 0 4px">' + TH('solo.blockSub') + '</p>' +
+    (all.length ? listRows(all) : '<p class="pgsub">' + TH('solo.blockEmpty') + '</p>') +
+    '<button class="twbtn" id="scNew" type="button">' + TH('solo.new') + '</button>';
 }
 /* After Achieve.openAll writes the sheet: wire this group's buttons. */
 function wireSheet(root) {
@@ -473,7 +483,7 @@ function wireSheet(root) {
       if (global.buzz) global.buzz();
       var list = !!document.getElementById('scListDone');       // in the list sheet: redraw it
       remove(b.getAttribute('data-scdel')).then(function () {
-        if (global.toastOk) global.toastOk('Challenge removed');
+        if (global.toastOk) global.toastOk(T('solo.removed'));
         return refresh();
       }).then(function () {
         if (list) return listSheet();

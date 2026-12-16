@@ -8,6 +8,8 @@
 var store = null, wired = false, includeCycle = false;
 
 function $(id) { return document.getElementById(id); }
+function T(k, v) { return global.I18n ? global.I18n.t(k, v) : k; }
+function TH(k, v) { return global.I18n ? global.I18n.h(k, v) : k; }
 function say(msg) {
   if (typeof global.toast === 'function') global.toast(msg);
   else try { console.log(msg); } catch (e) {}
@@ -64,37 +66,36 @@ function restoreNow(data, strategy) {
   return store.restore(data, strategy).then(function (res) {
     return restoreChar(data, strategy).then(function (photos) {
       if (!res || !res.ok) {
-        say(photos ? 'Photos restored — server data could not be' : ((res && res.error) || 'Restore failed'));
+        say(photos ? T('bak.photosOnly') : ((res && res.error) || T('bak.restoreFailed')));
         return res;
       }
       if (typeof global.closeSheet === 'function') global.closeSheet();
-      say(photos ? 'Backup restored, including your photos' : 'Backup restored');
+      say(T(photos ? 'bak.restoredPhotos' : 'bak.restored'));
       if (typeof global.loadPlan === 'function') global.loadPlan();
       return res;
     });
   });
 }
 function previewSheet(data) {
-  var c = countsOf(data), when = data.exportedAt || 'unknown date';
-  var html = '<h2 style="margin:0 0 6px;font-size:24px">Restore backup</h2>' +
-    '<p class="sub" style="margin-bottom:12px">Exported ' + esc(when) +
-      (c.from ? ' · workouts ' + esc(c.from) + ' → ' + esc(c.to) : '') + '</p>' +
-    '<div class="list"><div class="prow"><div>Workouts</div><span class="num">' + c.sessions + '</span></div>' +
-    '<div class="prow"><div>Routines</div><span class="num">' + c.routines + '</span></div>' +
-    '<div class="prow"><div>Exercise notes</div><span class="num">' + c.notes + '</span></div>' +
-    '<div class="prow"><div>Custom exercises</div><span class="num">' + c.custom + '</span></div>' +
-    '<div class="prow"><div>Character + progress photos</div><span class="num">' + c.photos + '</span></div></div>' +
-    '<button class="log" id="rMerge" style="margin-top:14px">Merge into this phone</button>' +
-    '<button class="danger" id="rReplace">Replace everything</button>' +
-    '<button class="danger" id="rCancel">Cancel</button>';
+  var c = countsOf(data), when = data.exportedAt || T('bak.unknownDate');
+  var html = '<h2 style="margin:0 0 6px;font-size:24px">' + TH('bak.title') + '</h2>' +
+    '<p class="sub" style="margin-bottom:12px">' + (c.from ? TH('bak.exportedRange', {when: when, from: c.from, to: c.to}) : TH('bak.exported', {when: when})) + '</p>' +
+    '<div class="list"><div class="prow"><div>' + TH('bak.row.workouts') + '</div><span class="num">' + c.sessions + '</span></div>' +
+    '<div class="prow"><div>' + TH('bak.row.routines') + '</div><span class="num">' + c.routines + '</span></div>' +
+    '<div class="prow"><div>' + TH('bak.row.notes') + '</div><span class="num">' + c.notes + '</span></div>' +
+    '<div class="prow"><div>' + TH('bak.row.custom') + '</div><span class="num">' + c.custom + '</span></div>' +
+    '<div class="prow"><div>' + TH('bak.row.photos') + '</div><span class="num">' + c.photos + '</span></div></div>' +
+    '<button class="log" id="rMerge" style="margin-top:14px">' + TH('bak.merge') + '</button>' +
+    '<button class="danger" id="rReplace">' + TH('bak.replace') + '</button>' +
+    '<button class="danger" id="rCancel">' + TH('common.cancel') + '</button>';
   if (typeof global.openSheet !== 'function') {
-    if (!global.confirm('Restore this backup? OK = merge, Cancel = skip.')) return Promise.resolve(null);
+    if (!global.confirm(T('bak.confirmMerge'))) return Promise.resolve(null);
     return restoreNow(data, 'merge');
   }
   global.openSheet(html);
   $('rMerge').onclick = function () { restoreNow(data, 'merge').catch(function () {}); };
   $('rReplace').onclick = function () {
-    if (!global.confirm('Replace ALL gym data on this phone with the backup? This cannot be undone.')) return;
+    if (!global.confirm(T('bak.confirmReplace'))) return;
     restoreNow(data, 'replace').catch(function () {});
   };
   $('rCancel').onclick = function () { if (typeof global.closeSheet === 'function') global.closeSheet(); };
@@ -103,9 +104,9 @@ function previewSheet(data) {
 function restorePreview(text) {
   var data;
   try { data = JSON.parse(String(text || '')); }
-  catch (e) { say('That file is not valid JSON'); return Promise.resolve(false); }
+  catch (e) { say(T('bak.badJson')); return Promise.resolve(false); }
   if (!data || data.schemaVersion !== 1 || (data.sessions && !Array.isArray(data.sessions))) {
-    say('Not a valid Sollevo backup'); return Promise.resolve(false);
+    say(T('bak.badBackup')); return Promise.resolve(false);
   }
   return previewSheet(data);
 }
@@ -141,11 +142,11 @@ var Backup = {
         return store.saveFile('sollevo-backup-' + today() + '.json', JSON.stringify(data, null, 2))
           .then(function (ok) {
             // false = share sheet cancelled or the Android bridge failed: don't count it as a backup
-            if (ok === false) { say('Backup not saved'); return null; }
-            return store.set('lastBackupAt', Date.now()).then(function () { say('Backup saved'); return data; });
+            if (ok === false) { say(T('bak.notSaved')); return null; }
+            return store.set('lastBackupAt', Date.now()).then(function () { say(T('bak.saved')); return data; });
           });
       });
-    }).catch(function (e) { say('Backup failed'); throw e; });
+    }).catch(function (e) { say(T('bak.failed')); throw e; });
   },
 
   exportCsv: function () {
@@ -155,12 +156,12 @@ var Backup = {
       var text = data.companion_csv || data.hevy_csv ||
         (global.GymCore && typeof global.GymCore.csv === 'function'
           ? global.GymCore.csv(data.sessions || []) : '');
-      if (!text || text.indexOf('\n') < 0) { say('Nothing to export yet'); return null; }
+      if (!text || text.indexOf('\n') < 0) { say(T('bak.nothing')); return null; }
       return store.saveFile('sollevo-workouts-' + today() + '.csv', text).then(function (ok) {
-        if (ok === false) { say('CSV not saved'); return null; }
-        say('Workout CSV saved'); return text;
+        if (ok === false) { say(T('bak.csvNotSaved')); return null; }
+        say(T('bak.csvSaved')); return text;
       });
-    }).catch(function (e) { say('CSV export failed'); throw e; });
+    }).catch(function (e) { say(T('bak.csvFailed')); throw e; });
   },
 
   restoreFlow: function () {
@@ -194,7 +195,7 @@ var Backup = {
         if (Date.now() - num(v[0]) <= 7 * 86400000) return false;
         if (v[1] === today()) return false;                  // once per day
         return store.set('lastBackupNudge', today()).then(function () {
-          say('Back up your gym data'); return true;
+          say(T('bak.nudge')); return true;
         });
       }).catch(function () { return false; });
   },

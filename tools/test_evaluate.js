@@ -13,9 +13,10 @@ const fs = require('fs');
 const path = require('path');
 
 const SRC = process.env.GYM_SRC || path.join(process.env.HOME, 'projects/services/serverchat/static/gym');
-const win = {};
-new Function('window', fs.readFileSync(path.join(SRC, 'gymcore.js'), 'utf8'))(win);
-new Function('window', fs.readFileSync(path.join(SRC, 'evaluate.js'), 'utf8'))(win);
+const win = {navigator: {languages: ['en-GB']}};          // the page loads the translations first (English here)
+for (const f of ['i18n.js', 'lang.js', 'gymcore.js', 'evaluate.js']) {
+  new Function('window', 'I18n', fs.readFileSync(path.join(SRC, f), 'utf8'))(win, win.I18n);   // lang.js calls I18n.add
+}
 const G = win.GymCore, E = win.Evaluate;
 
 let fails = 0;

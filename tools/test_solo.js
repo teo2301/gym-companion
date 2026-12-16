@@ -23,9 +23,9 @@ const BASELINE = process.env.GYM_BASELINE || path.join(ROOT, '.features_baseline
 const CSV = path.join(BASELINE, 'real_workout_data.csv');
 
 /* one window for every file, like the page: solo.js and achieve.js see the same GymCore */
-const win = {};
-for (const f of ['gymcore.js', 'solo.js', 'achieve.js']) {
-  new Function('window', fs.readFileSync(path.join(SRC, f), 'utf8'))(win);
+const win = {navigator: {languages: ['en-GB']}};   // the page loads the translations first (English here)
+for (const f of ['i18n.js', 'lang.js', 'gymcore.js', 'solo.js', 'achieve.js']) {
+  new Function('window', 'I18n', fs.readFileSync(path.join(SRC, f), 'utf8'))(win, win.I18n);
 }
 const G = win.GymCore, Solo = win.Solo, A = win.Achieve;
 const DB = JSON.parse(fs.readFileSync(path.join(SRC, 'exercises.json'), 'utf8')).exercises;

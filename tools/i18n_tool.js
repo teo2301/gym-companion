@@ -199,6 +199,14 @@ var AI_SCREENS = {common: 'used on many screens', nav: 'tab bar and search', hom
   dash: 'Home section linking to the web dashboard', dev: 'one-time code to sign in on another device', pv: 'a friend\'s profile page (read-only)',
   pw: 'one of a friend\'s workouts, set by set', rx: 'quick reactions on a friend\'s workout ("add more weight!") shown to them later',
   feed: 'the friends feed of posts and comments', sh: 'posting a workout or photo to friends', st: 'set types written out',
+  ach: 'achievements, badges and weekly quests', tro: 'trophy wall of all-time bests', chr: 'character: hairstyles, colours, clothes',
+  pro: 'My profile screen', cal: 'training calendar', bms: 'body measurements (waist, chest, arm, thigh)', pho: 'body photos', pcmp: 'before / after photo comparison',
+  navx: 'search: feature titles (t.*) and comma-separated search keywords (k.*: words an Italian user might type to find it)',
+  solo: 'solo challenges you set yourself', chl: 'weekly challenge between friends', crd: 'cardio panel and its effectiveness card',
+  eva: 'evaluation of a finished workout (what went well, what to improve)', cld: 'encrypted cloud backup', bak: 'backup and restore',
+  bkc: 'backup encryption', sto: 'storage messages and errors', injm: 'sore / injured muscles', foc: 'focus areas (muscles to train more)',
+  story: 'the year story: full-screen cards, also shared as pictures', shc: 'workout share picture', chart: 'chart labels and empty states',
+  np: 'next-time plan', rat: 'rating a session 1-5 stars', bgs: 'scenes behind the character', idx: 'small labels on the main screen',
   est: 'the "About these estimates" sheet (strength benchmarks are rough population averages)',
   ins: 'wrap-up highlights ("what went well", "focus for next week"): a short title, then one encouraging sentence. ' +
     '{k} is the period (week / month / year); {name} is an exercise name and {m} a muscle, of either gender, so nothing agrees with them'};
