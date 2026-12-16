@@ -3,6 +3,22 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## 1.46 — 16 Dec 2026: programs, how-to videos and rest alerts in the browser
+
+- **Programs.** Multi-week training programs: start with **Foundation Linear**, **Double Progression** or **Percent
+  Strength** (8 weeks, 3–4 days), or build your own with up to 7 days and 16 weeks. Each exercise follows a rule
+  (linear, double progression, percentage of your 1RM or deload), every week's targets are worked out for you, and
+  a deload week takes the weight to the chosen percent with one set fewer. *Programs* on Home shows the week-by-week
+  plan and starts the day you're on. Your programs and current run travel in backups.
+- **How-to videos.** On the live exercise card and in the History sheet, a **▶ How to** button opens a YouTube search
+  for that exercise.
+- **Rest alert in the browser.** In the web app, *Settings → Rest alert in this browser* sends a notification when
+  rest is over, even with the app in the background. Needs a Friends account. The Android app and watch keep their
+  own alert.
+- **Italian everywhere.** The website, download page, web dashboard, watch app and Friends sign-in emails are in
+  Italian too.
+- Install over the existing app; your data is kept. Update the watch app too.
+
 ## 1.45 — Dec 2026: notes for today, smarter swap, import from other apps
 
 - **Notes for today.** *Note* under an exercise now has two kinds: **Every time** (as before, on the watch too) and
