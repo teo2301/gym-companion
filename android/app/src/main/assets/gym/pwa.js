@@ -85,11 +85,12 @@ function homeScreenTip() {
   d.id = 'a2hsTip';
   d.setAttribute('style', 'background:#20252e;color:#eef0f3;border:1px solid #2a303a;border-radius:18px;padding:14px 16px;' +
     'margin:-8px 0 18px;font:15px/1.4 system-ui,-apple-system,sans-serif');
-  d.innerHTML = '<b style="font-size:16px">Install Sollevo</b><br>' +
-    '<span style="color:#8d94a0">Tap <b style="color:#eef0f3">Share</b> then <b style="color:#eef0f3">Add to Home Screen</b>. ' +
-    'It works offline and keeps your workouts safe (Safari tabs can clear data you haven\u2019t opened for a week).</span>' +
+  var I = window.I18n, t = function (k, en) { return I ? I.h(k) : en; };
+  d.innerHTML = '<b style="font-size:16px">' + t('pwa.installTitle', 'Install Sollevo') + '</b><br>' +
+    '<span style="color:#8d94a0">' + t('pwa.installText', 'Tap <b>Share</b> then <b>Add to Home Screen</b>. It works offline and keeps your workouts safe.')
+      .replace(/<b>/g, '<b style="color:#eef0f3">') + '</span>' +
     '<button style="display:block;margin:10px 0 0 auto;border:0;border-radius:12px;padding:8px 16px;background:var(--volt);' +
-    'color:#0c0e12;font:600 15px system-ui,-apple-system,sans-serif">Got it</button>';
+    'color:#0c0e12;font:600 15px system-ui,-apple-system,sans-serif">' + t('pwa.gotIt', 'Got it') + '</button>';
   d.querySelector('button').onclick = function () { lsSet('gymA2hsTip', '1'); if (d.parentNode) d.parentNode.removeChild(d); };
   anchor.parentNode.insertBefore(d, anchor.nextSibling);
 }

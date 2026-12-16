@@ -1603,7 +1603,7 @@ function isoWeek(d) {
 }
 function nowText(d) {
   d = d || new Date();
-  return d.toLocaleDateString(I18n.locale(), {weekday: 'short', day: 'numeric', month: 'short'}) + ' \u00b7 W' + isoWeek(d) + ' \u00b7 ' +
+  return d.toLocaleDateString(I18n.locale(), {weekday: 'short', day: 'numeric', month: 'short'}) + ' \u00b7 ' + tr('home.weekNo', {n: isoWeek(d)}) + ' \u00b7 ' +
     d.toLocaleTimeString(I18n.locale(), {hour: '2-digit', minute: '2-digit', hour12: false});
 }
 function tickClock() {
@@ -1617,12 +1617,12 @@ function updateHello() {
   if (!Store || !Store.get) return;
   Promise.all([Store.get('socialMe'), Store.get('userName'), Store.get('namePrompted')]).then(function (v) {
     var name = String((v[0] && v[0].name) || v[1] || '').trim();
-    $('hello').textContent = name ? 'Hi ' + name : 'Hi';
+    $('hello').textContent = name ? tr('home.hiName', {name: name}) : tr('home.hi');
     var box = $('namePrompt');
     if (name || v[2]) { box.innerHTML = ''; return; }
     if (box.firstChild) return;
-    box.innerHTML = '<div class="nprompt"><input class="txt" id="npIn" maxlength="30" placeholder="What should we call you?" autocomplete="given-name" aria-label="Your name">' +
-      '<button class="ok" id="npOk">Save</button><button class="no" id="npNo" aria-label="Skip">Skip</button></div>';
+    box.innerHTML = '<div class="nprompt"><input class="txt" id="npIn" maxlength="30" placeholder="' + trh('home.namePh') + '" autocomplete="given-name" aria-label="' + trh('home.nameAria') + '">' +
+      '<button class="ok" id="npOk">' + trh('home.save') + '</button><button class="no" id="npNo" aria-label="' + trh('common.skip') + '">' + trh('common.skip') + '</button></div>';
     $('npOk').onclick = function () {
       var n = $('npIn').value.replace(/\s+/g, ' ').trim().slice(0, 30); if (!n) { $('npIn').focus(); return; }
       buzz(); Promise.all([Store.set('userName', n), Store.set('namePrompted', true)]).then(function () { box.innerHTML = ''; updateHello(); });
@@ -1677,7 +1677,7 @@ function renderHome() {
   updateHello();
   renderCheckin();
   var sug = plan.routines.filter(function (r) { return r.name === plan.suggested; })[0] || plan.routines[0];
-  $('hellosub').textContent = plan.routines.length + ' routines · built from your ' + (IS_PUBLIC ? 'lifts' : 'history');
+  $('hellosub').textContent = tr(IS_PUBLIC ? 'home.sub.lifts' : 'home.sub.history', {n: plan.routines.length});
   if (sug) {
     $('heroBox').innerHTML = '<div class="hero"><div class="tagrow"><span class="tag">Up next</span><button class="hedit" id="editSug">✎ Edit</button></div><h2>' + esc(sug.name) + '</h2>' +
       '<p>' + sug.exercises.length + (sug.exercises.length === 1 ? ' exercise' : ' exercises') + (sug.last_date ? ' · last done ' + daysAgo(sug.last_date) : ' · not done yet') + (sug.last_volume ? ' · ' + volT(sug.last_volume) + ' moved' : '') + '</p>' +
@@ -2439,6 +2439,8 @@ function recColour(d) {            // days since trained -> colour
 /* Exercise groups (GymCore.classify). i18n-keys: group.chest group.back group.shoulders group.arms group.legs group.core group.cardio group.other */
 /* Exercise names: stored in English, shown in the language (I18n.exName). i18n-prefix: exn. eqp. */
 function exn(n) { return I18n.exName(n); }
+/* Strength level names (engine / server English). i18n-keys: level.beginner level.novice level.intermediate level.advanced level.elite */
+function lvName(l) { return l ? I18n.tOr('level.' + String(l).toLowerCase(), l) : ''; }
 function gname(g) { return g ? I18n.tOr('group.' + String(g).toLowerCase(), g) : ''; }
 function mname(m) { return I18n.tOr('muscle.' + m, MN[m] || GymCore.MUSCLES[m] || m.replace('_', ' ').replace(/^./, function (c) { return c.toUpperCase(); })); }
 function drawMap(el, fills, infoEl, infoFn) {
@@ -2489,7 +2491,7 @@ function renderBody() {
       return '<b>' + esc(mname(m)) + ': ' + x.level + '</b> <small>· ' + esc(x.lift) + ' ' + fmtW(x.w) + '×' + x.r + ' (e1RM ' + fmtW(x.e1rm) + (perDb(x.lift) ? ', per dumbbell' : '') + ')' +
         (x.next_level ? ' · ' + x.next_level + ' at +' + wT(x.kg_to_next) + (perDb(x.lift) ? ' per dumbbell' : '') : ' · top tier') + (x.approx ? ' · approx standard' : '') + '</small>' + injBtn(m);
     });
-    $('bodyLegend').innerHTML = legend([[TIER_COL[0], 'Beginner'], [TIER_COL[1], 'Novice'], [TIER_COL[2], 'Intermediate'], [TIER_COL[3], 'Advanced'], [TIER_COL[4], 'Elite']]);
+    $('bodyLegend').innerHTML = legend([[TIER_COL[0], lvName('Beginner')], [TIER_COL[1], lvName('Novice')], [TIER_COL[2], lvName('Intermediate')], [TIER_COL[3], lvName('Advanced')], [TIER_COL[4], lvName('Elite')]]);
     $('bodyInfo').innerHTML = '<small>Best lift per muscle vs strength standards for ' + (prog ? wT(prog.bodyweight) : '–') + ' · tap a muscle</small>';
     injDraw();
     return;
@@ -2907,7 +2909,7 @@ function loadProgress(cb) {
 function renderLifter(score, lv, label) {
   if (!prog) return;
   var o = prog.overall, sc = score === undefined ? o.score : score, L = lv || o.lv;
-  var ti = sc < 0 ? -1 : Math.min(4, Math.floor(sc)), tier = ti < 0 ? 'Untrained' : prog.levels[ti];
+  var ti = sc < 0 ? -1 : Math.min(4, Math.floor(sc)), tier = ti < 0 ? tr('lv.untrained') : lvName(prog.levels[ti]);
   if (window.GymPhoto) GymPhoto.render($('lifterFig'), sc, L, TIER_COL[Math.max(0, ti)]);
   else $('lifterFig').innerHTML = Lifter.svg(sc);
   if (window.GymBg) GymBg.home();                 // phase Q: the chosen scene sits behind the character
@@ -2917,8 +2919,9 @@ function renderLifter(score, lv, label) {
   $('xpBar').style.width = Math.round(((sc * 10) % 1) * 100) + '%';
   if (label) { $('lvNext').innerHTML = label; return; }
   var nextTierLv = (ti + 1) * 10 + 1, w = prog.weakest && prog.muscles[prog.weakest];
-  $('lvNext').innerHTML = (ti < 4 ? 'Next tier <b>' + prog.levels[ti + 1] + '</b> at Lv ' + nextTierLv : 'Max tier reached') +
-    (w ? '<br>Weakest link: <b>' + esc(mname(prog.weakest)) + '</b> · +' + wT(w.kg_to_next) + ' ' + (perDb(w.lift) ? 'per dumbbell, ' : '') + esc(w.lift.replace(/ \(.*\)/, '')) + ' → ' + esc(w.next_level || '') : '');
+  $('lvNext').innerHTML = (ti < 4 ? trh('lv.nextTier', {tier: lvName(prog.levels[ti + 1]), lv: nextTierLv}) : trh('lv.maxTier')) +
+    (w ? '<br>' + trh(perDb(w.lift) ? 'lv.weakestDb' : 'lv.weakest', {m: mname(prog.weakest), w: wT(w.kg_to_next),
+      lift: exn(w.lift).replace(/ \(.*\)/, ''), next: lvName(w.next_level || '')}) : '');
 }
 $('lifterFig').onclick = function () {
   buzz([20, 60, 20]); var f = $('lifterFig'); f.classList.remove('flex'); void f.offsetWidth; f.classList.add('flex');
@@ -2966,7 +2969,7 @@ function levelUp(a, b) {
   var o = $('lvup');
   if (window.GymPhoto) GymPhoto.render($('lvupFig'), prog.overall.score, b, TIER_COL[Math.max(0, Math.floor(prog.overall.score))], {cls: 'flex'});
   else $('lvupFig').innerHTML = Lifter.svg(prog.overall.score, {cls: 'flex'});
-  $('lvupTxt').innerHTML = 'Lv ' + a + ' → <b>Lv ' + b + '</b>';
+  $('lvupTxt').innerHTML = trh('lv.up', {a: a, b: b});
   $('lvupSub').textContent = prog.overall.tier;
   o.classList.add('on'); buzz([40, 60, 40, 60, 120]); confetti();
   o.onclick = function () { o.classList.remove('on'); };
