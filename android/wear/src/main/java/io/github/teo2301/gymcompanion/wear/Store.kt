@@ -32,9 +32,11 @@ import java.util.UUID
  * the phone's copy is adopted (it is the authority).
  */
 object Store {
+    const val PREFS = "gym"
+    private const val LANG_KEY = "lang"
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var app: Context
-    private val prefs by lazy { app.getSharedPreferences("gym", 0) }
+    private val prefs by lazy { app.getSharedPreferences(PREFS, 0) }
     private val data: DataClient by lazy { Wearable.getDataClient(app) }
 
     var session: JSONObject? = null; private set
@@ -47,6 +49,8 @@ object Store {
     private var avatarKey = ""
     var avatarVersion = 0; private set
     var clockSkew = 0L; private set          // always 0: both devices follow network time
+    /** The phone's UI language ('en' or 'it'), published in its plan/live JSON; missing means English. */
+    var lang = "en"; private set
     var sync = Sync.UNKNOWN; private set
     enum class Sync { UNKNOWN, OK, PENDING, OFFLINE }
 
@@ -67,6 +71,7 @@ object Store {
         queue = JSONArray(prefs.getString("queue", "[]"))
         version = prefs.getInt("version", -1)
         liveSeen = prefs.getBoolean("live_seen", false)
+        lang = Lang.normalize(prefs.getString(LANG_KEY, "en"))
         recomputeSync()
     }
 
@@ -82,7 +87,7 @@ object Store {
         listeners.toList().forEach { it() }
         // redraw the watch tile when something it shows changes (routine, current exercise, plan)
         val s = session
-        val k = "${s?.optString("id")}|${s?.optBoolean("finished")}|${s?.optInt("current")}|${plan?.optLong("generated")}"
+        val k = "${s?.optString("id")}|${s?.optBoolean("finished")}|${s?.optInt("current")}|${plan?.optLong("generated")}|$lang"
         if (k != tileKey && ::app.isInitialized) { tileKey = k; GymTile.update(app) }
     }
     fun now() = System.currentTimeMillis() + clockSkew
@@ -93,7 +98,15 @@ object Store {
      */
     private fun persist() {
         prefs.edit().putString("session", session?.toString()).putString("queue", queue.toString())
-            .putInt("version", version).putBoolean("live_seen", liveSeen).commit()
+            .putInt("version", version).putBoolean("live_seen", liveSeen).putString(LANG_KEY, lang).commit()
+    }
+
+    private fun applyLang(code: String) {
+        val n = Lang.normalize(code)
+        if (n != lang) {
+            lang = n
+            prefs.edit().putString(LANG_KEY, n).apply()
+        }
     }
 
     private fun recomputeSync() {
@@ -107,8 +120,13 @@ object Store {
     }
 
     // ------------------------------------------------------------------ actions
-    fun act(op: JSONObject) {
+    fun act(op: JSONObject) = act(op, null)
+
+    /** [op] is applied and saved locally (display data); [wire] is the copy queued and sent to the phone. */
+    private fun act(op: JSONObject, wire: JSONObject?) {
         op.put("id", UUID.randomUUID().toString()).put("t", now())
+        val send = wire ?: op
+        send.put("id", op.getString("id")).put("t", op.getLong("t"))
         applyLocal(op)
         synchronized(this) {
             // one heart-rate reading is enough while the phone is away: drop older unsent ones
@@ -120,15 +138,35 @@ object Store {
                 }
                 queue = keep
             }
-            queue.put(op)
+            queue.put(send)
         }
         recomputeSync(); persist(); changed()
-        putOp(op)
+        putOp(send)
         checkPhone()
     }
 
-    fun start(routine: JSONObject) = act(JSONObject().put("op", "start").put("routine", routine.getString("name"))
-        .put("exercises", routine.getJSONArray("exercises")).put("last_volume", routine.optInt("last_volume")))
+    /**
+     * A routine from the phone's plan carries translated display names/whys plus the English originals
+     * ("name_en"/"why_en"). The watch shows the translated copy locally, while the queued start op sends the
+     * English names back so the phone stores the session in English like any other workout.
+     */
+    fun start(routine: JSONObject) {
+        val localExs = JSONArray(routine.getJSONArray("exercises").toString())
+        val wireExs = JSONArray()
+        for (i in 0 until localExs.length()) {
+            val loc = localExs.getJSONObject(i)
+            val wire = JSONObject(loc.toString())
+            if (wire.has("name_en")) wire.put("name", wire.getString("name_en"))
+            wire.remove("name_en")
+            if (wire.has("why_en")) wire.put("why", wire.getString("why_en"))
+            wire.remove("why_en")
+            wireExs.put(wire)
+            loc.remove("name_en"); loc.remove("why_en")
+        }
+        val base = { exs: JSONArray -> JSONObject().put("op", "start").put("routine", routine.getString("name"))
+            .put("exercises", exs).put("last_volume", routine.optInt("last_volume")) }
+        act(base(localExs), base(wireExs))
+    }
     fun log(ex: Int, w: Double, r: Int) = act(JSONObject().put("op", "log").put("ex", ex).put("w", w).put("r", r))
     fun undo(ex: Int) = act(JSONObject().put("op", "undo").put("ex", ex))
     fun select(ex: Int) = act(JSONObject().put("op", "select").put("ex", ex))
@@ -373,6 +411,7 @@ object Store {
         // an older generated stamp is a stale item, not a new plan (it would show LV 1 / Untrained)
         val gen = p.optLong("generated", 0L)
         if (gen > 0L && plan != null && gen < plan!!.optLong("generated", 0L)) return
+        applyLang(p.optString("lang", ""))
         p.optJSONObject("progress")?.let { progress = it; prefs.edit().putString("progress", it.toString()).apply() }
         p.remove("progress")
         plan = p
@@ -423,6 +462,7 @@ object Store {
     /** Adopt the phone's state, unless local actions are still waiting to be acknowledged. */
     private fun adoptLive(st: JSONObject) {
         liveSeen = true
+        applyLang(st.optString("lang", ""))
         if (synchronized(this) { queue.length() } > 0) return
         val v = st.optInt("version", -1)
         val next = if (st.isNull("session")) null else st.optJSONObject("session")

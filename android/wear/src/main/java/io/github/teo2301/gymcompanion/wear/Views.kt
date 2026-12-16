@@ -22,9 +22,6 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** "1 set" / "3 sets" */
-fun plural(n: Int, word: String) = "$n $word" + if (n == 1) "" else "s"
-
 object C {
     // Surface + accent colours follow the phone's theme (sent inside the plan as "theme"); defaults = Volt.
     var BG = Color.parseColor("#0C0E12"); private set

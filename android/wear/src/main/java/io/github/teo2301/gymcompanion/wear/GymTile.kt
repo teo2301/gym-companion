@@ -22,13 +22,16 @@ import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.google.common.util.concurrent.ListenableFuture
 import java.text.SimpleDateFormat
-import java.util.Locale
 
 /**
  * Watch tile (swipe left from the watch face): the next routine, days since the last workout and
  * this week's totals - or the live workout if one is running. Tap anywhere to open the app.
  */
 class GymTile : TileService() {
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(Lang.wrap(base))
+    }
 
     override fun onTileRequest(req: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
         Store.init(this)
@@ -61,35 +64,38 @@ class GymTile : TileService() {
     private fun gap(h: Float) = Spacer.Builder().setHeight(dp(h)).build()
 
     private fun layout(ctx: Context): LayoutElementBuilders.LayoutElement {
+        val lc = Lang.localized(ctx, Store.lang)
         val col = Column.Builder().setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
         val s = Store.session
         val plan = Store.plan
         val lif = plan?.optJSONObject("lifter")
-        col.addContent(txt(if (lif != null) "SOLLEVO · LV ${lif.optInt("lv")}" else "SOLLEVO", 12f, C.VOLT, true)).addContent(gap(4f))
+        col.addContent(txt(if (lif != null) lc.getString(R.string.tile_title_level, lif.optInt("lv")) else "SOLLEVO", 12f, C.VOLT, true)).addContent(gap(4f))
         if (s != null && !s.optBoolean("finished")) {
             val ex = s.getJSONArray("exercises").optJSONObject(s.optInt("current"))
             val done = ex?.getJSONArray("done")?.length() ?: 0
             val tot = ex?.optJSONArray("target")?.length() ?: 0
-            col.addContent(txt("Workout live", 11f, C.DIM))
+            col.addContent(txt(lc.getString(R.string.tile_live), 11f, C.DIM))
                 .addContent(txt(s.optString("routine"), 20f, 0xFFFFFFFF.toInt(), true))
                 .addContent(gap(4f))
                 .addContent(txt((ex?.optString("name") ?: "").replace(Regex(" \\(.*\\)"), ""), 13f, 0xFFFFFFFF.toInt()))
-                .addContent(txt("set ${minOf(done + 1, maxOf(tot, 1))} of $tot", 12f, C.DIM))
-                .addContent(gap(10f)).addContent(chip("Open"))
+                .addContent(txt(lc.getString(R.string.tile_set_of, minOf(done + 1, maxOf(tot, 1)), tot), 12f, C.DIM))
+                .addContent(gap(10f)).addContent(chip(lc.getString(R.string.tile_open)))
         } else if (plan != null) {
             val next = plan.optString("suggested", "")
             val wk = plan.optJSONObject("week")
-            col.addContent(txt("Up next", 11f, C.DIM))
+            col.addContent(txt(lc.getString(R.string.tile_up_next), 11f, C.DIM))
                 .addContent(txt(next, 22f, 0xFFFFFFFF.toInt(), true))
                 .addContent(gap(6f))
             wk?.let {
                 val last = it.optString("last_date", "")
-                col.addContent(txt("Last: " + ago(last) + (if (it.optString("last_title").isNotEmpty()) " · " + it.optString("last_title") else ""), 12f, C.DIM))
-                    .addContent(txt("This week: ${plural(it.optInt("workouts"), "workout")} · ${plural(it.optInt("sets"), "set")}", 12f, C.DIM))
+                col.addContent(txt(lc.getString(R.string.tile_last, ago(last, lc)) + (if (it.optString("last_title").isNotEmpty()) " · " + it.optString("last_title") else ""), 12f, C.DIM))
+                val wks = lc.resources.getQuantityString(R.plurals.workouts, it.optInt("workouts"), it.optInt("workouts"))
+                val sts = lc.resources.getQuantityString(R.plurals.sets, it.optInt("sets"), it.optInt("sets"))
+                col.addContent(txt(lc.getString(R.string.tile_this_week, wks, sts), 12f, C.DIM))
             }
-            col.addContent(gap(10f)).addContent(chip("Start"))
+            col.addContent(gap(10f)).addContent(chip(lc.getString(R.string.tile_start)))
         } else {
-            col.addContent(txt("Open the app once", 13f, C.DIM)).addContent(txt("to load routines", 13f, C.DIM))
+            col.addContent(txt(lc.getString(R.string.tile_open_once), 13f, C.DIM)).addContent(txt(lc.getString(R.string.tile_to_load), 13f, C.DIM))
         }
         val open = ModifiersBuilders.Clickable.Builder().setId("open")
             .setOnClick(ActionBuilders.LaunchAction.Builder()
@@ -106,9 +112,9 @@ class GymTile : TileService() {
                 .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(19f)).build()).build()).build())
         .addContent(txt(label, 15f, C.ON_ACCENT, true)).build()
 
-    private fun ago(d: String): String = try {
-        val days = ((System.currentTimeMillis() - SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(d)!!.time) / 86400000L).toInt()
-        when (days) { 0 -> "today"; 1 -> "yesterday"; else -> "$days days ago" }
+    private fun ago(d: String, lc: Context): String = try {
+        val days = ((System.currentTimeMillis() - SimpleDateFormat("yyyy-MM-dd", Lang.locale(Store.lang)).parse(d)!!.time) / 86400000L).toInt()
+        when (days) { 0 -> lc.getString(R.string.tile_ago_today); 1 -> lc.getString(R.string.tile_ago_yesterday); else -> lc.getString(R.string.tile_ago_days, days) }
     } catch (e: Exception) { "—" }
 
     companion object {

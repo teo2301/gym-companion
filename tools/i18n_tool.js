@@ -80,6 +80,16 @@ function appSources() {
   files.push('index.html');
   return files.sort();
 }
+/** Public website files (kept in this repo, not in SRC): site HTML pages and the web dashboard script. */
+function siteSources() {
+  var dir = path.join(ROOT, 'tools', 'site'), out = [];
+  try {
+    fs.readdirSync(dir).sort().forEach(function (f) {
+      if (/\.html$/.test(f) || f === 'dashboard.js') out.push({name: 'tools/site/' + f, text: fs.readFileSync(path.join(dir, f), 'utf8'), html: /\.html$/.test(f)});
+    });
+  } catch (e) {}
+  return out;
+}
 /** Keys used in code: tr('k'), trh('k'), I18n.t('k'), I18n.h('k'), data-i18n="k", data-i18n-html="k", data-i18n-attr. */
 function usedKeys() {
   var used = {}, dyn = [], prefixes = {};
@@ -102,8 +112,26 @@ function usedKeys() {
     while ((m = re6.exec(s))) m[1].trim().split(/\s+/).forEach(function (pre) { prefixes[pre] = f; });
     if (/(?<!function )\b(?:tr|trh)\(\s*[^'"\s)]/.test(s)) dyn.push(f);
   });
+  // the public site pages + dashboard.js use the same keys (data-i18n markup, init scripts, T/TH helpers)
+  siteSources().forEach(function (sf) {
+    var s = sf.text, m;
+    if (sf.html) {
+      var re2 = /data-i18n(?:-html)?="([^"]+)"/g;
+      while ((m = re2.exec(s))) used[m[1]] = sf.name;
+      var re3 = /data-i18n-attr="([^"]+)"/g;
+      while ((m = re3.exec(s))) m[1].split(';').forEach(function (p) { var k = (p.split(':')[1] || '').trim(); if (k) used[k] = sf.name; });
+      var reh = /\bI18n\.(?:t|h|tOr)\(\s*(['"])([^'"]+)\1\s*[,)]/g;
+      while ((m = reh.exec(s))) used[m[2]] = sf.name;
+    } else {
+      var re = /\b(?:tr|trh|I18n\.t|I18n\.h|I18n\.tOr|T|TH|TL|L)\(\s*(['"])([^'"]+)\1\s*[,)]/g;
+      while ((m = re.exec(s))) used[m[2]] = sf.name;
+    }
+    var re4 = /i18n-keys:\s*([^*]+)\*\//g;
+    while ((m = re4.exec(s))) m[1].trim().split(/\s+/).forEach(function (k) { used[k] = sf.name; });
+  });
   // a key written out as a quoted literal anywhere (e.g. trh(isNew ? 'we.add' : 'we.edit')) counts as used
-  var all = appSources().map(function (f) { return [f, fs.readFileSync(path.join(SRC, f), 'utf8')]; });
+  var all = appSources().map(function (f) { return [f, fs.readFileSync(path.join(SRC, f), 'utf8')]; })
+    .concat(siteSources().map(function (sf) { return [sf.name, sf.text]; }));
   Object.keys(readJson(path.join(LANG_DIR, BASE_LANG + '.json'))).forEach(function (k) {
     if (used[k]) return;
     for (var i = 0; i < all.length; i++) if (all[i][1].indexOf("'" + k + "'") >= 0 || all[i][1].indexOf('"' + k + '"') >= 0) { used[k] = all[i][0]; return; }
@@ -196,7 +224,8 @@ var AI_SCREENS = {common: 'used on many screens', nav: 'tab bar and search', hom
   onb: 'first-run setup sheet', cx: 'make your own exercise', settag: 'set types: one-letter tag in a small circle, and its name',
   soc: 'Friends: joining, your profile, account messages', fr: 'friends list and adding friends by code or @username',
   rk: 'recovery key: the only way back into a Friends account (must sound serious)', un: 'choosing a @username', em: 'linking an email for sign-in',
-  dash: 'Home section linking to the web dashboard', dev: 'one-time code to sign in on another device', pv: 'a friend\'s profile page (read-only)',
+  dash: 'Home section linking to the web dashboard, and the public web dashboard page itself (desktop stats, read-only)', dev: 'one-time code to sign in on another device', pv: 'a friend\'s profile page (read-only)',
+  site: 'public website download page: install steps, changelog, feature list and history', priv: 'public website privacy policy: precise plain policy Italian, same meaning and structure',
   pw: 'one of a friend\'s workouts, set by set', rx: 'quick reactions on a friend\'s workout ("add more weight!") shown to them later',
   feed: 'the friends feed of posts and comments', sh: 'posting a workout or photo to friends', st: 'set types written out',
   ach: 'achievements, badges and weekly quests', tro: 'trophy wall of all-time bests', chr: 'character: hairstyles, colours, clothes',
@@ -386,7 +415,8 @@ function printAiResult(id, r) {
 /* ---------- the review page (no server, no account: one HTML file) */
 var AREAS = {common: 'Ovunque', nav: 'Barra in basso e ricerca', home: 'Home', work: 'Allenamento in corso',
   done: 'Fine allenamento', rest: 'Timer di recupero', wrap: 'Riepilogo', lvup: 'Nuovo livello',
-  live: 'Striscia "allenamento in corso"', settings: 'Impostazioni', profile: 'Profilo e primo avvio'};   // shown to the reviewer
+  live: 'Striscia "allenamento in corso"', settings: 'Impostazioni', profile: 'Profilo e primo avvio',
+  site: 'Sito: download e novità', priv: 'Sito: informativa sulla privacy', dash: 'Dashboard web'};   // shown to the reviewer
 function reviewPage(id, all) {
   // by default only what still needs a person: strings the AI flagged or hasn't checked
   var en = dict(BASE_LANG), d = dict(id), st = reviewState(id), ai = readJson(aiFile(id), {});
@@ -468,7 +498,8 @@ function check() {
   });
   var u = usedKeys();
   Object.keys(u.used).forEach(function (k) { if (en[k] === undefined) errors.push(u.used[k] + ' uses ' + k + ', which is not in en.json'); });
-  Object.keys(en).forEach(function (k) { if (!u.used[k]) errors.push('en.json ' + k + ' is never used (or list it in an i18n-keys comment)'); });
+  // keys used outside the web app: the Wear OS watch strings (wat.*) and the Friends server's emails (mail.*)
+  Object.keys(en).forEach(function (k) { if (!u.used[k] && !/^(?:wat|mail)\./.test(k)) errors.push('en.json ' + k + ' is never used (or list it in an i18n-keys comment)'); });
   u.dynamic.forEach(function (f) { warnings.push(f + ' calls tr()/trh() with a computed key; list those keys in an /* i18n-keys: … */ comment'); });
   markupMismatches(en).forEach(function (x) { errors.push('index.html ' + x); });
   if (!fs.existsSync(path.join(SRC, 'lang.js')) || fs.readFileSync(path.join(SRC, 'lang.js'), 'utf8') !== packed())

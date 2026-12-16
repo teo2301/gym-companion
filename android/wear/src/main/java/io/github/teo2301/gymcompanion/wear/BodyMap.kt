@@ -118,6 +118,8 @@ class BodyMapView(ctx: Context) : View(ctx) {
         style = Paint.Style.STROKE; color = C.BG; strokeWidth = 1.6f; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
     }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = C.DIM2; textAlign = Paint.Align.CENTER; textSize = 15f; isFakeBoldText = true }
+    private val frontLabel = ctx.getString(R.string.body_front)
+    private val backLabel = ctx.getString(R.string.body_back)
 
     init {
         fun mirrored(d: String): Path {
@@ -158,7 +160,7 @@ class BodyMapView(ctx: Context) : View(ctx) {
                 c.drawPath(r.path, fill); edge.strokeWidth = 1.2f; c.drawPath(r.path, edge)
             }
             edge.strokeWidth = 1.6f; c.drawPath(lines.getValue(isFront), edge)
-            c.drawText(if (isFront) "FRONT" else "BACK", 100f, 418f, label)
+            c.drawText(if (isFront) frontLabel else backLabel, 100f, 418f, label)
             c.restore()
         }
         c.restore()

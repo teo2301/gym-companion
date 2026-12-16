@@ -7,6 +7,16 @@
 <meta name="color-scheme" content="dark light">
 <meta name="description" content="Sollevo: a free, offline gym logger with a levelling character, progress charts, a training calendar and optional friends. Your workouts stay on your phone.">
 <title>Sollevo · Download, what's new &amp; features</title>
+<script src="i18n.js"></script>
+<script src="lang.js"></script>
+<script>
+document.title = I18n.t('site.title');
+document.documentElement.lang = I18n.lang();
+(function () {
+  var m = document.querySelector('meta[name="description"]');
+  if (m) m.setAttribute('content', I18n.t('site.description'));
+})();
+</script>
 <link rel="icon" href="icon-192.png">
 <style>
 :root{--bg:#0c0e12;--card:#181c23;--card2:#20252e;--line:#2a303b;--text:#eef0f3;--body:#c9cdd4;--dim:#8d94a0;--volt:#d7ff3e;--on-volt:#0c0e12;--link:#d7ff3e}
@@ -40,247 +50,270 @@ small,.dim{color:var(--dim)}
 details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 16px;margin:8px 0}
 summary{cursor:pointer;font-weight:700;color:var(--text)}
 footer{margin-top:40px;color:var(--dim);font-size:14px}
+footer .lang{margin:12px 0 0}
+footer .lang button{font:inherit;color:var(--link);background:none;border:0;padding:8px 2px;min-height:44px;cursor:pointer}
+footer .lang button[aria-pressed="true"]{font-weight:700;text-decoration:underline;text-underline-offset:3px}
 </style></head>
 <body><main>
 
 <div class="brand"><svg viewBox="14 14 80 80" aria-hidden="true"><rect x="14" y="14" width="80" height="80" rx="20" fill="#0c0e12"/><circle cx="54" cy="54" r="26.5" fill="#1f252e" stroke="#2c3440" stroke-width="1.2"/><path d="M30.51,45.45A25,25 0 0,1 77.49,45.45" fill="none" stroke="#46515f" stroke-width="2.4" stroke-linecap="round"/><path d="M54,22a32,32 0 1,1 0,64a32,32 0 1,1 0,-64" fill="none" stroke="#d7ff3e" stroke-width="3.2"/><circle cx="54" cy="54" r="3.2" fill="#8d94a0"/></svg>Sollevo</div>
 
-<h1>Log your lifts. Watch your lifter level up.</h1>
-<p class="lead">A free gym logger with progress charts, a training calendar and optional friends. No account needed, no ads, no tracking: <b>your workouts stay on your phone</b> and it works offline.</p>
+<h1 data-i18n="site.h1">Log your lifts. Watch your lifter level up.</h1>
+<p class="lead" data-i18n-html="site.lead">A free gym logger with progress charts, a training calendar and optional friends. No account needed, no ads, no tracking: <b>your workouts stay on your phone</b> and it works offline.</p>
 
 <div class="cta">
-  <a class="btn primary" href="https://github.com/teo2301/gym-companion/releases/latest/download/gym-companion.apk">↓ Download for Android (APK)</a>
-  <a class="btn ghost" href="./">Open the web app</a>
+  <a class="btn primary" href="https://github.com/teo2301/gym-companion/releases/latest/download/gym-companion.apk" data-i18n="site.cta.android">↓ Download for Android (APK)</a>
+  <a class="btn ghost" href="./" data-i18n="site.cta.web">Open the web app</a>
 </div>
-<small>The Android link always gives the newest version. Install it over the old one to update; your data is kept.</small>
+<small data-i18n="site.cta.note">The Android link always gives the newest version. Install it over the old one to update; your data is kept.</small>
 
 <div class="card">
-  <h3>Wear OS watch (optional)</h3>
-  <p>Log sets from your wrist. It talks only to your paired Android phone (no account, no server, no internet permission). Install the phone app first, then:
-  <a href="https://github.com/teo2301/gym-companion/releases/latest/download/gym-companion-watch.apk">gym-companion-watch.apk</a>.
-  Open the phone app once so your routines reach the watch. Works with Android phones only, not iPhone.</p>
+  <h3 data-i18n="site.watch.title">Wear OS watch (optional)</h3>
+  <p data-i18n-html="site.watch.body">Log sets from your wrist. It talks only to your paired Android phone (no account, no server, no internet permission). Install the phone app first, then: <a href="https://github.com/teo2301/gym-companion/releases/latest/download/gym-companion-watch.apk">gym-companion-watch.apk</a>. Open the phone app once so your routines reach the watch. Works with Android phones only, not iPhone.</p>
 </div>
 
 <div class="card">
-  <h3>iPhone (or any browser)</h3>
+  <h3 data-i18n="site.iphone.title">iPhone (or any browser)</h3>
   <ol>
-    <li>Open <a href="./">teo2301.github.io/gym-companion</a> in <b>Safari</b>.</li>
-    <li>Tap <b>Share</b>, then <b>Add to Home Screen</b>.</li>
-    <li>Open it from the Home Screen: it runs full-screen and works offline.</li>
+    <li data-i18n-html="site.iphone.s1">Open <a href="./">teo2301.github.io/gym-companion</a> in <b>Safari</b>.</li>
+    <li data-i18n-html="site.iphone.s2">Tap <b>Share</b>, then <b>Add to Home Screen</b>.</li>
+    <li data-i18n="site.iphone.s3">Open it from the Home Screen: it runs full-screen and works offline.</li>
   </ol>
 </div>
 <div class="card">
-  <h3>Android</h3>
+  <h3 data-i18n="site.android.title">Android</h3>
   <ol>
-    <li>Tap <b>Download for Android</b> above and open the downloaded file.</li>
-    <li>If asked, allow your browser to install apps, then tap <b>Install</b>.</li>
+    <li data-i18n-html="site.android.s1">Tap <b>Download for Android</b> above and open the downloaded file.</li>
+    <li data-i18n-html="site.android.s2">If asked, allow your browser to install apps, then tap <b>Install</b>.</li>
   </ol>
 </div>
 
-<h2 id="new">What's new in 1.45 <span class="tag">Dec 2026</span></h2>
+<h2 id="new" data-i18n-html="site.new.title">What's new in 1.45 <span class="tag">Dec 2026</span></h2>
 <div class="card new"><ul>
-  <li><b>Notes for today:</b> next to the note that stays with an exercise, a <b>Just today</b> note is saved with the workout and shown once, as "Last time", next session.</li>
-  <li><b>Smarter swap:</b> the whole library for the same muscle, filters for what's free (no barbell, no machine, dumbbells only, bodyweight), and a sensible starting weight for an exercise you've never done. Keep the swap in the routine at the end, or not.</li>
-  <li><b>Import from another app:</b> Settings → <b>Import workouts from another app</b> reads Hevy, Strong, FitNotes, JEFIT or any CSV, with a preview, no duplicates and undo for 30 days.</li>
-  <li><b>Italian:</b> Settings → Language.</li>
-  <li>Install over the existing app; your data is kept. The watch app is unchanged.</li>
+  <li data-i18n-html="site.v145.b1"><b>Notes for today:</b> next to the note that stays with an exercise, a <b>Just today</b> note is saved with the workout and shown once, as "Last time", next session.</li>
+  <li data-i18n-html="site.v145.b2"><b>Smarter swap:</b> the whole library for the same muscle, filters for what's free (no barbell, no machine, dumbbells only, bodyweight), and a sensible starting weight for an exercise you've never done. Keep the swap in the routine at the end, or not.</li>
+  <li data-i18n-html="site.v145.b3"><b>Import from another app:</b> Settings → <b>Import workouts from another app</b> reads Hevy, Strong, FitNotes, JEFIT or any CSV, with a preview, no duplicates and undo for 30 days.</li>
+  <li data-i18n-html="site.v145.b4"><b>Italian:</b> Settings → Language.</li>
+  <li data-i18n="site.v145.b5">Install over the existing app; your data is kept. The watch app is unchanged.</li>
 </ul></div>
 
-<h2 id="prev144">Previously, in 1.44 <span class="tag">15 Dec 2026</span></h2>
+<h2 id="prev144" data-i18n-html="site.v144.title">Previously, in 1.44 <span class="tag">15 Dec 2026</span></h2>
 <div class="card new"><ul>
-  <li><b>One more set:</b> after an exercise's last planned set, tap <b>+1 set</b> on the rest screen (phone or watch) to do another. <b>+ Add set</b> on the phone and <b>+</b> in the watch's list work any time.</li>
-  <li><b>Fewer sets:</b> <b>×</b> on the phone or <b>−</b> on the watch takes back a planned set you won't do.</li>
-  <li><b>Fix or remove any set:</b> tap a logged set to change kg / reps or remove it, on the phone or (with the bezel) on the watch.</li>
-  <li><b>Workout clock on the watch:</b> time since you started, at the top of the set and rest screens.</li>
-  <li><b>kg or lb:</b> Settings → Units shows weights in pounds; the watch follows.</li>
-  <li><b>Saved as you go:</b> forget to tap Finish and the workout is saved for you after 3 hours, ending at your last set. Discard can be undone for a few seconds.</li>
-  <li>Install over the existing app; your data is kept. Update the watch app too.</li>
+  <li data-i18n-html="site.v144.b1"><b>One more set:</b> after an exercise's last planned set, tap <b>+1 set</b> on the rest screen (phone or watch) to do another. <b>+ Add set</b> on the phone and <b>+</b> in the watch's list work any time.</li>
+  <li data-i18n-html="site.v144.b2"><b>Fewer sets:</b> <b>×</b> on the phone or <b>−</b> on the watch takes back a planned set you won't do.</li>
+  <li data-i18n-html="site.v144.b3"><b>Fix or remove any set:</b> tap a logged set to change kg / reps or remove it, on the phone or (with the bezel) on the watch.</li>
+  <li data-i18n-html="site.v144.b4"><b>Workout clock on the watch:</b> time since you started, at the top of the set and rest screens.</li>
+  <li data-i18n-html="site.v144.b5"><b>kg or lb:</b> Settings → Units shows weights in pounds; the watch follows.</li>
+  <li data-i18n-html="site.v144.b6"><b>Saved as you go:</b> forget to tap Finish and the workout is saved for you after 3 hours, ending at your last set. Discard can be undone for a few seconds.</li>
+  <li data-i18n="site.v144.b7">Install over the existing app; your data is kept. Update the watch app too.</li>
 </ul></div>
 
-<h2 id="prev143">Previously, in 1.43 <span class="tag">14 Dec 2026</span></h2>
+<h2 id="prev143" data-i18n-html="site.v143.title">Previously, in 1.43 <span class="tag">14 Dec 2026</span></h2>
 <div class="card new"><ul>
-  <li><b>Ease in, come back steady:</b> start about 10% lighter after 6+ weeks off (15% after back-to-back days, same sets), and after a hard high-rep set in a new rep range or on deadlifts/RDLs the coach tells you to keep the rest at 3 in reserve.</li>
-  <li><b>A quiet note while you enter a set:</b> if the weight is well above your recent best, or you're going heavier after a short rest, one plain line appears. It never blocks you.</li>
-  <li><b>Daily check-in:</b> a quick Energy and Soreness question on Home, compared with your own usual. On a low day the coach keeps the weight steady and leaves more in reserve. Check-ins travel in backups.</li>
-  <li><b>Injured areas:</b> while a muscle is marked injured, its exercises get the same cautious advice.</li>
-  <li>Install over the existing app; your data is kept. The watch app is unchanged.</li>
+  <li data-i18n-html="site.v143.b1"><b>Ease in, come back steady:</b> start about 10% lighter after 6+ weeks off (15% after back-to-back days, same sets), and after a hard high-rep set in a new rep range or on deadlifts/RDLs the coach tells you to keep the rest at 3 in reserve.</li>
+  <li data-i18n-html="site.v143.b2"><b>A quiet note while you enter a set:</b> if the weight is well above your recent best, or you're going heavier after a short rest, one plain line appears. It never blocks you.</li>
+  <li data-i18n-html="site.v143.b3"><b>Daily check-in:</b> a quick Energy and Soreness question on Home, compared with your own usual. On a low day the coach keeps the weight steady and leaves more in reserve. Check-ins travel in backups.</li>
+  <li data-i18n-html="site.v143.b4"><b>Injured areas:</b> while a muscle is marked injured, its exercises get the same cautious advice.</li>
+  <li data-i18n="site.v143.b5">Install over the existing app; your data is kept. The watch app is unchanged.</li>
 </ul></div>
 
-<h2 id="prev142">Previously, in 1.42 <span class="tag">14 Dec 2026</span></h2>
+<h2 id="prev142" data-i18n-html="site.v142.title">Previously, in 1.42 <span class="tag">14 Dec 2026</span></h2>
 <div class="card new"><ul>
-  <li><b>A friend's whole workout:</b> on their profile, tap a recent workout to see every exercise and every set.</li>
-  <li><b>Quick reactions:</b> cheer a friend on with <b>Add weight</b>, <b>More reps</b> or <b>👏</b> on each exercise, or <b>👏 Great session</b> for the workout. You'll see what friends said on your workout, and as a nudge the next time you do that exercise.</li>
-  <li><b>Per dumbbell:</b> strength ratios and benchmarks for dumbbell lifts now say they count one dumbbell, the way you log them.</li>
-  <li><b>Split squats</b> (dumbbell, barbell, bodyweight) are in the exercise list.</li>
-  <li><b>Fixed:</b> on Monday mornings the Progress training chart left out the current week.</li>
-  <li>Install over the existing app; your data is kept. Update the watch app too: it now says Sollevo.</li>
+  <li data-i18n-html="site.v142.b1"><b>A friend's whole workout:</b> on their profile, tap a recent workout to see every exercise and every set.</li>
+  <li data-i18n-html="site.v142.b2"><b>Quick reactions:</b> cheer a friend on with <b>Add weight</b>, <b>More reps</b> or <b>👏</b> on each exercise, or <b>👏 Great session</b> for the workout. You'll see what friends said on your workout, and as a nudge the next time you do that exercise.</li>
+  <li data-i18n-html="site.v142.b3"><b>Per dumbbell:</b> strength ratios and benchmarks for dumbbell lifts now say they count one dumbbell, the way you log them.</li>
+  <li data-i18n-html="site.v142.b4"><b>Split squats</b> (dumbbell, barbell, bodyweight) are in the exercise list.</li>
+  <li data-i18n-html="site.v142.b5"><b>Fixed:</b> on Monday mornings the Progress training chart left out the current week.</li>
+  <li data-i18n="site.v142.b6">Install over the existing app; your data is kept. Update the watch app too: it now says Sollevo.</li>
 </ul></div>
 
-<h2 id="prev141">Previously, in 1.41 <span class="tag">13 Dec 2026</span></h2>
+<h2 id="prev141" data-i18n-html="site.v141.title">Previously, in 1.41 <span class="tag">13 Dec 2026</span></h2>
 <div class="card new"><ul>
-  <li><b>New name:</b> Gym Companion is now <b>Sollevo</b>. Same app, same data: install over the old one and every workout, photo and setting stays.</li>
-  <li><b>New icon:</b> the plate-in-the-ring mark on the phone launcher, the web app and the watch, with a themed Android icon and a maskable web icon. The app header and this page use it too.</li>
-  <li>Install over the existing app; your data is kept. The watch app is unchanged.</li>
+  <li data-i18n-html="site.v141.b1"><b>New name:</b> Gym Companion is now <b>Sollevo</b>. Same app, same data: install over the old one and every workout, photo and setting stays.</li>
+  <li data-i18n-html="site.v141.b2"><b>New icon:</b> the plate-in-the-ring mark on the phone launcher, the web app and the watch, with a themed Android icon and a maskable web icon. The app header and this page use it too.</li>
+  <li data-i18n="site.v141.b3">Install over the existing app; your data is kept. The watch app is unchanged.</li>
 </ul></div>
 
-<h2 id="prev140">Previously, in 1.40 <span class="tag">12 Dec 2026</span></h2>
+<h2 id="prev140" data-i18n-html="site.v140.title">Previously, in 1.40 <span class="tag">12 Dec 2026</span></h2>
 <div class="card new"><ul>
-  <li><b>Clothes:</b> in Settings, under Your character, dress your lifter in a <b>top</b> and <b>bottoms</b>, each in its own colour. The hoodie and joggers are free; more styles unlock with levels and achievements, and whatever you wear stays.</li>
-  <li>Your outfit is kept in backups, and the watch shows it too.</li>
-  <li>Install over the existing app; your data is kept. The watch app is unchanged.</li>
+  <li data-i18n-html="site.v140.b1"><b>Clothes:</b> in Settings, under Your character, dress your lifter in a <b>top</b> and <b>bottoms</b>, each in its own colour. The hoodie and joggers are free; more styles unlock with levels and achievements, and whatever you wear stays.</li>
+  <li data-i18n="site.v140.b2">Your outfit is kept in backups, and the watch shows it too.</li>
+  <li data-i18n="site.v140.b3">Install over the existing app; your data is kept. The watch app is unchanged.</li>
 </ul></div>
 
-<h2 id="prev0">Previously, in 1.39 <span class="tag">12 Dec 2026</span></h2>
+<h2 id="prev0" data-i18n-html="site.v139.title">Previously, in 1.39 <span class="tag">12 Dec 2026</span></h2>
 <div class="card new"><ul>
-  <li><b>Remove any photo:</b> character photos in Me → Progress photos now have a <b>Remove</b> button too.</li>
-  <li><b>Remove progress photos:</b> each photo has a <b>Remove</b> button, and on Android the confirm dialog now works.</li>
-  <li><b>Update a photo:</b> swap the picture and keep its date and Private/Public setting.</li>
-  <li><b>From files:</b> add progress and character photos from the phone's files (Downloads, internal storage), not only the photo picker or cloud photos.</li>
-  <li>Install over the existing app; your data is kept. The watch app is unchanged.</li>
+  <li data-i18n-html="site.v139.b1"><b>Remove any photo:</b> character photos in Me → Progress photos now have a <b>Remove</b> button too.</li>
+  <li data-i18n-html="site.v139.b2"><b>Remove progress photos:</b> each photo has a <b>Remove</b> button, and on Android the confirm dialog now works.</li>
+  <li data-i18n-html="site.v139.b3"><b>Update a photo:</b> swap the picture and keep its date and Private/Public setting.</li>
+  <li data-i18n-html="site.v139.b4"><b>From files:</b> add progress and character photos from the phone's files (Downloads, internal storage), not only the photo picker or cloud photos.</li>
+  <li data-i18n="site.v139.b5">Install over the existing app; your data is kept. The watch app is unchanged.</li>
 </ul></div>
 
-<h2 id="prev">Previously, in 1.37 <span class="tag">11 Dec 2026</span></h2>
+<h2 id="prev" data-i18n-html="site.v137.title">Previously, in 1.37 <span class="tag">11 Dec 2026</span></h2>
 <div class="card new"><ul>
-  <li><b>Incline walk:</b> a new <b>Incline Walk (Treadmill)</b> cardio exercise, a <b>Walk</b> pace on the treadmill, and a <b>% incline</b> field that feeds the calorie estimate.</li>
-  <li><b>Log cardio after the fact:</b> the cardio panel no longer needs the timer. Type minutes, distance, speed or incline and tap <b>Log interval</b> — during the workout or when you edit it later.</li>
-  <li>The incline is kept in backups and in the CSV notes.</li>
-  <li>Install over the existing app; your data is kept. The watch app is unchanged.</li>
+  <li data-i18n-html="site.v137.b1"><b>Incline walk:</b> a new <b>Incline Walk (Treadmill)</b> cardio exercise, a <b>Walk</b> pace on the treadmill, and a <b>% incline</b> field that feeds the calorie estimate.</li>
+  <li data-i18n-html="site.v137.b2"><b>Log cardio after the fact:</b> the cardio panel no longer needs the timer. Type minutes, distance, speed or incline and tap <b>Log interval</b> — during the workout or when you edit it later.</li>
+  <li data-i18n="site.v137.b3">The incline is kept in backups and in the CSV notes.</li>
+  <li data-i18n="site.v137.b4">Install over the existing app; your data is kept. The watch app is unchanged.</li>
 </ul></div>
 
-<h2 id="prev1">Previously, in 1.35 <span class="tag">10 Dec 2026</span></h2>
+<h2 id="prev1" data-i18n-html="site.v135.title">Previously, in 1.35 <span class="tag">10 Dec 2026</span></h2>
 <div class="card new"><ul>
-  <li><b>Web dashboard on the home screen:</b> scroll down past Friends and tap <b>Open dashboard</b>. To use it on a computer, tap <b>Other devices → Get a code</b>.</li>
-  <li><b>Dashboard themes:</b> it opens in your app's theme, and you can switch at the top.</li>
-  <li><b>Recent workouts</b> on the dashboard.</li>
-  <li>Install over the existing app; your data is kept. The watch app is unchanged.</li>
+  <li data-i18n-html="site.v135.b1"><b>Web dashboard on the home screen:</b> scroll down past Friends and tap <b>Open dashboard</b>. To use it on a computer, tap <b>Other devices → Get a code</b>.</li>
+  <li data-i18n-html="site.v135.b2"><b>Dashboard themes:</b> it opens in your app's theme, and you can switch at the top.</li>
+  <li data-i18n-html="site.v135.b3"><b>Recent workouts</b> on the dashboard.</li>
+  <li data-i18n="site.v135.b4">Install over the existing app; your data is kept. The watch app is unchanged.</li>
 </ul></div>
 
-<h2 id="prev2">Previously, in 1.34 <span class="tag">10 Dec 2026</span></h2>
+<h2 id="prev2" data-i18n-html="site.v134.title">Previously, in 1.34 <span class="tag">10 Dec 2026</span></h2>
 <div class="card new"><ul>
-  <li>A small update for whoever runs the Friends server: an owner-only dashboard link in Friends. Nothing changes for anyone else.</li>
-  <li>Updating keeps all your workouts, photos and settings. Install it over the existing app; don't uninstall first. The watch app is unchanged.</li>
+  <li data-i18n="site.v134.b1">A small update for whoever runs the Friends server: an owner-only dashboard link in Friends. Nothing changes for anyone else.</li>
+  <li data-i18n="site.v134.b2">Updating keeps all your workouts, photos and settings. Install it over the existing app; don't uninstall first. The watch app is unchanged.</li>
 </ul></div>
 
-<h2 id="prev3">Previously, in 1.33 <span class="tag">10 Dec 2026</span></h2>
+<h2 id="prev3" data-i18n-html="site.v133.title">Previously, in 1.33 <span class="tag">10 Dec 2026</span></h2>
 <div class="card new"><ul>
-  <li><b>Web dashboard:</b> see your training (and your friends') on a computer, with the full analytics: weekly volume, sets and time, consistency calendar, level over time, muscles trained, training split, strength by muscle, bodyweight ratios, PRs and per-exercise bests. Open it from Friends → <i>Open web dashboard</i>, or sign in on any browser with a one-time code.</li>
-  <li><b>Sign in with email:</b> no password. A 6-digit code emailed to you signs you in on a new phone or the web, and every device keeps its own login. You can still <b>continue without an email</b> and add one later.</li>
-  <li><b>Usernames:</b> pick a unique @username so friends can add you by name. Friend codes still work.</li>
-  <li><b>Encrypted cloud backup</b> (optional): Friends → Profile → <i>Encrypted cloud backup</i>. Your workout history is encrypted on your phone with a passphrase you choose; the server can't read it and can't recover it. Sign in on a new phone and restore everything.</li>
-  <li><b>Recovery key:</b> new accounts see it straight after joining and must confirm they've saved it. It's the only way back if you lose your email or phone.</li>
-  <li><b>Sign out</b> of Friends on one device without affecting the others.</li>
-  <li>Updating keeps all your workouts, photos and settings. Install it over the existing app; don't uninstall first. The watch app is unchanged.</li>
+  <li data-i18n-html="site.v133.b1"><b>Web dashboard:</b> see your training (and your friends') on a computer, with the full analytics: weekly volume, sets and time, consistency calendar, level over time, muscles trained, training split, strength by muscle, bodyweight ratios, PRs and per-exercise bests. Open it from Friends → <i>Open web dashboard</i>, or sign in on any browser with a one-time code.</li>
+  <li data-i18n-html="site.v133.b2"><b>Sign in with email:</b> no password. A 6-digit code emailed to you signs you in on a new phone or the web, and every device keeps its own login. You can still <b>continue without an email</b> and add one later.</li>
+  <li data-i18n-html="site.v133.b3"><b>Usernames:</b> pick a unique @username so friends can add you by name. Friend codes still work.</li>
+  <li data-i18n-html="site.v133.b4"><b>Encrypted cloud backup</b> (optional): Friends → Profile → <i>Encrypted cloud backup</i>. Your workout history is encrypted on your phone with a passphrase you choose; the server can't read it and can't recover it. Sign in on a new phone and restore everything.</li>
+  <li data-i18n-html="site.v133.b5"><b>Recovery key:</b> new accounts see it straight after joining and must confirm they've saved it. It's the only way back if you lose your email or phone.</li>
+  <li data-i18n-html="site.v133.b6"><b>Sign out</b> of Friends on one device without affecting the others.</li>
+  <li data-i18n="site.v133.b7">Updating keeps all your workouts, photos and settings. Install it over the existing app; don't uninstall first. The watch app is unchanged.</li>
 </ul></div>
 
-<h2 id="prev4">Previously, in 1.32 <span class="tag">10 Dec 2026</span></h2>
+<h2 id="prev4" data-i18n-html="site.v132.title">Previously, in 1.32 <span class="tag">10 Dec 2026</span></h2>
 <div class="card new"><ul>
-  <li><b>Hair colour:</b> Settings → Your character → Hair colour. Natural, eight presets, or <b>any colour</b> from the rainbow colour picker. Shading is kept, and it shows on the watch too.</li>
+  <li data-i18n-html="site.v132.b1"><b>Hair colour:</b> Settings → Your character → Hair colour. Natural, eight presets, or <b>any colour</b> from the rainbow colour picker. Shading is kept, and it shows on the watch too.</li>
 </ul></div>
 
-<h2 id="features">Everything it can do</h2>
+<h2 id="features" data-i18n="site.features.title">Everything it can do</h2>
 <div class="grid">
-  <div class="card"><h3>🏋️ Logging &amp; workouts</h3><ul>
-    <li>Routines built from your lifts, fully editable</li>
-    <li>Targets for next time (double progression)</li>
-    <li>190 preset exercises with muscles, plus your own custom exercises</li>
-    <li>Warm-up and working sets, rest timer, per-exercise notes</li>
-    <li>Edit or delete any past workout (title, sets, duration, notes)</li>
+  <div class="card"><h3 data-i18n="site.f.log.title">🏋️ Logging &amp; workouts</h3><ul>
+    <li data-i18n="site.f.log.1">Routines built from your lifts, fully editable</li>
+    <li data-i18n="site.f.log.2">Targets for next time (double progression)</li>
+    <li data-i18n="site.f.log.3">190 preset exercises with muscles, plus your own custom exercises</li>
+    <li data-i18n="site.f.log.4">Warm-up and working sets, rest timer, per-exercise notes</li>
+    <li data-i18n="site.f.log.5">Edit or delete any past workout (title, sets, duration, notes)</li>
   </ul></div>
-  <div class="card"><h3>📈 Progress &amp; charts</h3><ul>
-    <li>One period filter (1M to All) for every chart</li>
-    <li>Tiles with change vs the previous period</li>
-    <li>Training per week, consistency, level over time</li>
-    <li>Sets per muscle, muscle-group trends, training split</li>
-    <li>Workout quality (duration, kg per minute) and best workouts</li>
-    <li>Bodyweight trend; a Table view on every chart</li>
+  <div class="card"><h3 data-i18n="site.f.prog.title">📈 Progress &amp; charts</h3><ul>
+    <li data-i18n="site.f.prog.1">One period filter (1M to All) for every chart</li>
+    <li data-i18n="site.f.prog.2">Tiles with change vs the previous period</li>
+    <li data-i18n="site.f.prog.3">Training per week, consistency, level over time</li>
+    <li data-i18n="site.f.prog.4">Sets per muscle, muscle-group trends, training split</li>
+    <li data-i18n="site.f.prog.5">Workout quality (duration, kg per minute) and best workouts</li>
+    <li data-i18n="site.f.prog.6">Bodyweight trend; a Table view on every chart</li>
   </ul></div>
-  <div class="card"><h3>📅 Calendar &amp; back-logging</h3><ul>
-    <li>Month grid of gym days back through your whole history</li>
-    <li>Monthly count, sessions per week, current and best streak</li>
-    <li>Add, edit or delete workouts on any past day</li>
-    <li>"Your weeks" card: this week, 4 / 12-week averages, best week</li>
+  <div class="card"><h3 data-i18n="site.f.cal.title">📅 Calendar &amp; back-logging</h3><ul>
+    <li data-i18n="site.f.cal.1">Month grid of gym days back through your whole history</li>
+    <li data-i18n="site.f.cal.2">Monthly count, sessions per week, current and best streak</li>
+    <li data-i18n="site.f.cal.3">Add, edit or delete workouts on any past day</li>
+    <li data-i18n="site.f.cal.4">"Your weeks" card: this week, 4 / 12-week averages, best week</li>
   </ul></div>
-  <div class="card"><h3>🏆 Strength levels, coaching &amp; PRs</h3><ul>
-    <li>Lifter level and tier from bodyweight-relative strength standards</li>
-    <li>Strength by muscle, weakest link and what to train next</li>
-    <li>PR timeline; per exercise: estimated 1RM, heaviest, volume and reps charts</li>
-    <li>Rep maxes, strength-standard lines and "you reach X kg by &lt;date&gt;"</li>
+  <div class="card"><h3 data-i18n="site.f.str.title">🏆 Strength levels, coaching &amp; PRs</h3><ul>
+    <li data-i18n="site.f.str.1">Lifter level and tier from bodyweight-relative strength standards</li>
+    <li data-i18n="site.f.str.2">Strength by muscle, weakest link and what to train next</li>
+    <li data-i18n="site.f.str.3">PR timeline; per exercise: estimated 1RM, heaviest, volume and reps charts</li>
+    <li data-i18n="site.f.str.4">Rep maxes, strength-standard lines and "you reach X kg by &lt;date&gt;"</li>
   </ul></div>
-  <div class="card"><h3>🧍 Character &amp; photos</h3><ul>
-    <li>A cartoon lifter that grows with your level, choice of skin tone</li>
-    <li>Optional photo character with tier frame and before/after slider</li>
-    <li>Dated progress-photo timeline</li>
+  <div class="card"><h3 data-i18n="site.f.char.title">🧍 Character &amp; photos</h3><ul>
+    <li data-i18n="site.f.char.1">A cartoon lifter that grows with your level, choice of skin tone</li>
+    <li data-i18n="site.f.char.2">Optional photo character with tier frame and before/after slider</li>
+    <li data-i18n="site.f.char.3">Dated progress-photo timeline</li>
   </ul></div>
-  <div class="card"><h3>🤝 Friends &amp; sharing <small>(optional)</small></h3><ul>
-    <li>Add friends with a code or invite link</li>
-    <li>Friends-only feed: workout posts, photos, likes, comments</li>
-    <li>Friend profiles: calendar and full Progress, read-only</li>
-    <li>You choose: Share my stats on/off, each photo Public or Private</li>
-    <li>Login link and recovery key to move your account to a new phone</li>
+  <div class="card"><h3 data-i18n-html="site.f.friends.title">🤝 Friends &amp; sharing <small>(optional)</small></h3><ul>
+    <li data-i18n="site.f.friends.1">Add friends with a code or invite link</li>
+    <li data-i18n="site.f.friends.2">Friends-only feed: workout posts, photos, likes, comments</li>
+    <li data-i18n="site.f.friends.3">Friend profiles: calendar and full Progress, read-only</li>
+    <li data-i18n="site.f.friends.4">You choose: Share my stats on/off, each photo Public or Private</li>
+    <li data-i18n="site.f.friends.5">Login link and recovery key to move your account to a new phone</li>
   </ul></div>
-  <div class="card"><h3>🏃 Cardio</h3><ul>
-    <li>Cardio panel with timer, speed, distance and kcal</li>
-    <li>Jog / Run / Sprint intervals, also on past workouts</li>
-    <li>Health-benefits summary after a workout</li>
+  <div class="card"><h3 data-i18n="site.f.cardio.title">🏃 Cardio</h3><ul>
+    <li data-i18n="site.f.cardio.1">Cardio panel with timer, speed, distance and kcal</li>
+    <li data-i18n="site.f.cardio.2">Jog / Run / Sprint intervals, also on past workouts</li>
+    <li data-i18n="site.f.cardio.3">Health-benefits summary after a workout</li>
   </ul></div>
-  <div class="card"><h3>💾 Backup, restore &amp; offline</h3><ul>
-    <li>Works fully offline on iPhone and Android</li>
-    <li>Download a backup (JSON) or your workouts (CSV) any time</li>
-    <li>Restore by replacing or merging; older backups keep working</li>
+  <div class="card"><h3 data-i18n="site.f.backup.title">💾 Backup, restore &amp; offline</h3><ul>
+    <li data-i18n="site.f.backup.1">Works fully offline on iPhone and Android</li>
+    <li data-i18n="site.f.backup.2">Download a backup (JSON) or your workouts (CSV) any time</li>
+    <li data-i18n="site.f.backup.3">Restore by replacing or merging; older backups keep working</li>
   </ul></div>
-  <div class="card"><h3>🔒 Privacy</h3><ul>
-    <li>No account, ads, analytics or tracking</li>
-    <li>Without Friends, nothing ever leaves your phone</li>
-    <li>Shared photos are resized and stripped of location data</li>
-    <li>Android app asks for no special permissions</li>
+  <div class="card"><h3 data-i18n="site.f.privacy.title">🔒 Privacy</h3><ul>
+    <li data-i18n="site.f.privacy.1">No account, ads, analytics or tracking</li>
+    <li data-i18n="site.f.privacy.2">Without Friends, nothing ever leaves your phone</li>
+    <li data-i18n="site.f.privacy.3">Shared photos are resized and stripped of location data</li>
+    <li data-i18n="site.f.privacy.4">Android app asks for no special permissions</li>
   </ul></div>
 </div>
 
-<h2 id="history">Version history</h2>
-<details><summary>1.31 · 1.29 · 1.28 · 1.25: New characters &amp; sharing</summary><ul>
-  <li><b>1.31</b> Illustrated male and female characters, 20 hairstyles, refined style, Aurora theme, your character on the watch.</li>
-  <li><b>1.29 · 1.28</b> Share-your-workout picture card, edit logged sets, watch effort rating.</li>
-  <li><b>1.25</b> Smarter coach tips during ramp sets.</li>
+<h2 id="history" data-i18n="site.history.title">Version history</h2>
+<details><summary data-i18n="site.h.31.title">1.31 · 1.29 · 1.28 · 1.25: New characters &amp; sharing</summary><ul>
+  <li data-i18n-html="site.h.31.b1"><b>1.31</b> Illustrated male and female characters, 20 hairstyles, refined style, Aurora theme, your character on the watch.</li>
+  <li data-i18n-html="site.h.31.b2"><b>1.29 · 1.28</b> Share-your-workout picture card, edit logged sets, watch effort rating.</li>
+  <li data-i18n-html="site.h.31.b3"><b>1.25</b> Smarter coach tips during ramp sets.</li>
 </ul></details>
-<details><summary>1.24 · 1.23 · 1.22: Coach &amp; wrap-ups</summary><ul>
-  <li><b>1.24</b> “Ready to go up” in wrap-ups, ramp sets, gentler rep reset after a weight increase.</li>
-  <li><b>1.23</b> Weekly, monthly and yearly wrap-ups.</li>
-  <li><b>1.22</b> Effort-rating coach, 0.5 kg steps and type-in weights, Violet theme, watch follows the phone's theme.</li>
+<details><summary data-i18n="site.h.24.title">1.24 · 1.23 · 1.22: Coach &amp; wrap-ups</summary><ul>
+  <li data-i18n-html="site.h.24.b1"><b>1.24</b> “Ready to go up” in wrap-ups, ramp sets, gentler rep reset after a weight increase.</li>
+  <li data-i18n-html="site.h.24.b2"><b>1.23</b> Weekly, monthly and yearly wrap-ups.</li>
+  <li data-i18n-html="site.h.24.b3"><b>1.22</b> Effort-rating coach, 0.5 kg steps and type-in weights, Violet theme, watch follows the phone's theme.</li>
 </ul></details>
-<details><summary>1.21 · 1.20 · 1.19: Watch app, themes, calendars</summary><ul>
-  <li><b>1.21</b> Wear OS watch app, benchmarks for women and men, goals, optional cycle tracking, Bloom theme.</li>
-  <li><b>1.20</b> Volt, Midnight and Ember themes, your own colours, week number in the header.</li>
-  <li><b>1.19</b> Training calendars, logging past workouts, friends see your full Progress, progress photos.</li>
+<details><summary data-i18n="site.h.21.title">1.21 · 1.20 · 1.19: Watch app, themes, calendars</summary><ul>
+  <li data-i18n-html="site.h.21.b1"><b>1.21</b> Wear OS watch app, benchmarks for women and men, goals, optional cycle tracking, Bloom theme.</li>
+  <li data-i18n-html="site.h.21.b2"><b>1.20</b> Volt, Midnight and Ember themes, your own colours, week number in the header.</li>
+  <li data-i18n-html="site.h.21.b3"><b>1.19</b> Training calendars, logging past workouts, friends see your full Progress, progress photos.</li>
 </ul></details>
-<details><summary>1.18 · 1.17 · 1.16: Progress cards</summary><ul>
-  <li><b>1.18</b> Training split: share of your sets per muscle group, labelled with %.</li>
-  <li><b>1.17</b> Workout quality (duration and density) and best workouts.</li>
-  <li><b>1.16</b> Muscle-group trends: Push / Pull / Legs / Core on one shared scale.</li>
+<details><summary data-i18n="site.h.18.title">1.18 · 1.17 · 1.16: Progress cards</summary><ul>
+  <li data-i18n-html="site.h.18.b1"><b>1.18</b> Training split: share of your sets per muscle group, labelled with %.</li>
+  <li data-i18n-html="site.h.18.b2"><b>1.17</b> Workout quality (duration and density) and best workouts.</li>
+  <li data-i18n-html="site.h.18.b3"><b>1.16</b> Muscle-group trends: Push / Pull / Legs / Core on one shared scale.</li>
 </ul></details>
-<details><summary>1.15 · 1.14 · 1.11: Friends accounts &amp; profiles</summary><ul>
-  <li><b>1.15</b> Recovery key brings your Friends account back on a new phone.</li>
-  <li><b>1.14</b> One-off login link to sign in on another device.</li>
-  <li><b>1.11</b> Friend profiles: level, muscle levels, stats, recent workouts.</li>
+<details><summary data-i18n="site.h.15.title">1.15 · 1.14 · 1.11: Friends accounts &amp; profiles</summary><ul>
+  <li data-i18n-html="site.h.15.b1"><b>1.15</b> Recovery key brings your Friends account back on a new phone.</li>
+  <li data-i18n-html="site.h.15.b2"><b>1.14</b> One-off login link to sign in on another device.</li>
+  <li data-i18n-html="site.h.15.b3"><b>1.11</b> Friend profiles: level, muscle levels, stats, recent workouts.</li>
 </ul></details>
-<details><summary>1.10 · 1.9 · 1.8 · 1.6: Progress &amp; charts</summary><ul>
-  <li><b>1.10</b> Exercise detail: own period filter, strength-standard lines, projection.</li>
-  <li><b>1.9</b> Cardio intervals on past workouts.</li>
-  <li><b>1.8</b> Every tile compares with the previous period.</li>
-  <li><b>1.6</b> The Progress screen: one filter, many charts, table views.</li>
+<details><summary data-i18n="site.h.10.title">1.10 · 1.9 · 1.8 · 1.6: Progress &amp; charts</summary><ul>
+  <li data-i18n-html="site.h.10.b1"><b>1.10</b> Exercise detail: own period filter, strength-standard lines, projection.</li>
+  <li data-i18n-html="site.h.10.b2"><b>1.9</b> Cardio intervals on past workouts.</li>
+  <li data-i18n-html="site.h.10.b3"><b>1.8</b> Every tile compares with the previous period.</li>
+  <li data-i18n-html="site.h.10.b4"><b>1.6</b> The Progress screen: one filter, many charts, table views.</li>
 </ul></details>
-<details><summary>1.7 · 1.5: Photo character, cardio, Friends</summary><ul>
-  <li><b>1.7</b> Optional photo character and the cardio panel.</li>
-  <li><b>1.5</b> Friends (codes, invite links, feed, photos, likes, comments) and "Your weeks".</li>
+<details><summary data-i18n="site.h.7.title">1.7 · 1.5: Photo character, cardio, Friends</summary><ul>
+  <li data-i18n-html="site.h.7.b1"><b>1.7</b> Optional photo character and the cardio panel.</li>
+  <li data-i18n-html="site.h.7.b2"><b>1.5</b> Friends (codes, invite links, feed, photos, likes, comments) and "Your weeks".</li>
 </ul></details>
-<details><summary>1.3 · 1.2 · 1.1 · 1.0: The start</summary><ul>
-  <li><b>1.3</b> Edit or delete past workouts; in-app update notice.</li>
-  <li><b>1.2</b> Edit buttons on every routine; Settings button.</li>
-  <li><b>1.1</b> 190 preset exercises; skin tone.</li>
-  <li><b>1.0</b> First release: offline web app + Android app, JSON / CSV backups.</li>
+<details><summary data-i18n="site.h.3.title">1.3 · 1.2 · 1.1 · 1.0: The start</summary><ul>
+  <li data-i18n-html="site.h.3.b1"><b>1.3</b> Edit or delete past workouts; in-app update notice.</li>
+  <li data-i18n-html="site.h.3.b2"><b>1.2</b> Edit buttons on every routine; Settings button.</li>
+  <li data-i18n-html="site.h.3.b3"><b>1.1</b> 190 preset exercises; skin tone.</li>
+  <li data-i18n-html="site.h.3.b4"><b>1.0</b> First release: offline web app + Android app, JSON / CSV backups.</li>
 </ul></details>
 
 <footer>
-  <p><a href="privacy.html">Privacy policy</a> · <a href="https://github.com/teo2301/gym-companion">Source on GitHub</a> · <a href="https://github.com/teo2301/gym-companion/issues">Report a problem</a></p>
-  <p>Sollevo is free. Back up from Settings before changing phones.</p>
+  <p data-i18n-html="site.footer.links"><a href="privacy.html">Privacy policy</a> · <a href="https://github.com/teo2301/gym-companion">Source on GitHub</a> · <a href="https://github.com/teo2301/gym-companion/issues">Report a problem</a></p>
+  <p data-i18n="site.footer.note">Sollevo is free. Back up from Settings before changing phones.</p>
+  <p class="lang" role="group" aria-label="Language" data-i18n-attr="aria-label:settings.language"><button type="button" data-setlang="en" aria-pressed="false">English</button> · <button type="button" data-setlang="it" aria-pressed="false">Italiano</button></p>
 </footer>
-</main></body></html>
+</main>
+<script>
+(function () {
+  function refresh() {
+    I18n.apply(document);
+    document.title = I18n.t('site.title');
+    document.documentElement.lang = I18n.lang();
+    var m = document.querySelector('meta[name="description"]');
+    if (m) m.setAttribute('content', I18n.t('site.description'));
+    var bs = document.querySelectorAll('[data-setlang]');
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-setlang') === I18n.lang() ? 'true' : 'false');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-setlang]') : null;
+    if (!b) return;
+    I18n.setLang(b.getAttribute('data-setlang'));
+    refresh();
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refresh); else refresh();
+})();
+</script>
+</body></html>

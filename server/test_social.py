@@ -65,6 +65,30 @@ def jpeg_with_gps(w=3000, h=2000):
     out = io.BytesIO(); im.save(out, "JPEG", exif=exif); return out.getvalue()
 
 
+def mail_lang(base):
+    """Emails follow the app's language: `lang` in the request (it -> Italian, anything else -> English)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("gym_social_under_test", str(HERE / "social.py"))
+    soc = importlib.util.module_from_spec(spec); spec.loader.exec_module(soc)
+    subj, body = soc.mail_text("login", "123456", "it")
+    check(subj == "Il tuo codice Sollevo" and "123456" in body and "10 minuti" in body, "mail: Italian sign-in code")
+    subj, body = soc.mail_text("link", "654321", "it")
+    check(subj == "Conferma la tua email Sollevo" and "654321" in body and "codice di conferma" in body, "mail: Italian confirm email")
+    check(soc.mail_text("login", "1", "en")[0] == "Your Sollevo code" and soc.mail_text("login", "1", "fr")[0] == "Your Sollevo code"
+          and soc.mail_text("login", "1", None)[0] == "Your Sollevo code", "mail: unknown or missing language -> English")
+    # the Italian templates are the same strings the app's Gemini-checked lang files hold
+    src = Path(os.environ.get("GYM_SRC", os.path.expanduser("~/projects/services/serverchat/static/gym")))
+    itf = src / "lang" / "it.json"
+    if itf.exists():
+        it = json.loads(itf.read_text("utf-8"))
+        check(it.get("mail.login.subject") == soc.MAIL["it"]["login_subject"] and it.get("mail.login.body") == soc.MAIL["it"]["login_body"]
+              and it.get("mail.link.subject") == soc.MAIL["it"]["link_subject"] and it.get("mail.link.body") == soc.MAIL["it"]["link_body"],
+              "mail: server's Italian templates equal the app's lang/it.json (mail.*)")
+    s, r, _ = call(base, "POST", "/api/auth/start", {"email": "mail.it@example.test", "lang": "it"}, ip="10.21.0.1")
+    check(s == 200 and r.get("dev_code"), "mail: /api/auth/start accepts lang")
+    return r.get("dev_code")
+
+
 def accounts(base):
     """Email sign-in, multi-device sessions, usernames, device links and the encrypted backup blob."""
     ip = [0]
@@ -498,10 +522,12 @@ def main():
         check(call(base, "POST", "/api/posts", {"caption": "x" * 20000}, token=B)[0] == 413, "oversized JSON -> 413")
 
         accounts(base)
+        mail_lang(base)
         challenges(base)
     finally:
         proc.terminate()
         err = proc.communicate(timeout=5)[1].decode()
+        check("mail not configured: Il tuo codice Sollevo" in err, "mail: an Italian request sends the Italian subject")
         if "Traceback" in err or "ERROR" in err:
             print(err[-2000:]); fails.append("server logged an error")
     print("SOCIAL TESTS OK" if not fails else "SOCIAL TESTS FAILED (%d)" % len(fails))

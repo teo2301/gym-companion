@@ -256,6 +256,30 @@ def normalize_username(s):
     return s if USERNAME_RE.fullmatch(s) else ""
 
 
+# Transactional emails in the app's languages. The app sends its current language (`lang`) with the request that
+# triggers the email; anything unknown gets English, the way the app falls back.
+MAIL = {
+    "en": {
+        "login_subject": "Your Sollevo code",
+        "login_body": "Your sign-in code is %s\n\nIt expires in 10 minutes. If you didn't ask for it, you can ignore this email.\n",
+        "link_subject": "Confirm your Sollevo email",
+        "link_body": "Your confirmation code is %s\n\nIt expires in 10 minutes.\n",
+    },
+    "it": {
+        "login_subject": "Il tuo codice Sollevo",
+        "login_body": "Il tuo codice di accesso è %s\n\nScade tra 10 minuti. Se non l\u2019hai richiesto tu, puoi ignorare questa email.\n",
+        "link_subject": "Conferma la tua email Sollevo",
+        "link_body": "Il tuo codice di conferma è %s\n\nScade tra 10 minuti.\n",
+    },
+}
+
+
+def mail_text(kind, code, lang=None):
+    """Subject and body of one email (kind: login | link) for a language code ('it', anything else -> 'en')."""
+    L = MAIL.get(str(lang or "").strip().lower()[:2], MAIL["en"])
+    return L[kind + "_subject"], L[kind + "_body"] % code
+
+
 def send_mail(to, subject, body):
     """Best effort transactional mail. Returns False when SMTP is not configured or fails."""
     if not SMTP_HOST or not SMTP_FROM:
@@ -962,9 +986,7 @@ class Handler(BaseHTTPRequestHandler):
             u = con.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
             code = issue_code(con, email, u["id"] if u else None, "login" if u else "signup",
                               clean_text(b.get("name"), 30) or None)
-            sent = send_mail(email, "Your Sollevo code",
-                             "Your sign-in code is %s\n\nIt expires in 10 minutes. "
-                             "If you didn't ask for it, you can ignore this email.\n" % code)
+            sent = send_mail(email, *mail_text("login", code, b.get("lang")))
             if not sent and not AUTH_DEBUG:
                 raise ApiError(502, "couldn't send the email — try again")
             out = {"ok": True, "sent": True}          # same response whether the address is known or not
@@ -1032,7 +1054,8 @@ class Handler(BaseHTTPRequestHandler):
             return 200, {"ok": True, "code": raw[:4] + "-" + raw[4:], "expires": now_ms() + DEVICE_CODE_TTL}
 
         if method == "POST" and path == "/api/auth/link":
-            email = normalize_email(self._json().get("email"))
+            b = self._json()
+            email = normalize_email(b.get("email"))
             if not email:
                 raise ApiError(400, "enter a valid email address")
             if limited(email, "auth_email"):
@@ -1041,8 +1064,7 @@ class Handler(BaseHTTPRequestHandler):
             if other:
                 raise ApiError(409, "that email is already used by another account")
             code = issue_code(con, email, uid, "link")
-            if not send_mail(email, "Confirm your Sollevo email",
-                             "Your confirmation code is %s\n\nIt expires in 10 minutes.\n" % code) and not AUTH_DEBUG:
+            if not send_mail(email, *mail_text("link", code, b.get("lang"))) and not AUTH_DEBUG:
                 raise ApiError(502, "couldn't send the email — try again")
             out = {"ok": True, "sent": True}
             if AUTH_DEBUG:

@@ -23,18 +23,64 @@ var MAX_ITEM = 90000;          // a Data Layer item is limited to 100 KB
 function parse(s, d) { try { return JSON.parse(s); } catch (e) { return d; } }
 function S() { return g.Store || null; }
 
+/* Display-only translation for the watch (never for data stored on the phone or ops sent back):
+ * the phone's UI language decides; English sends everything exactly as before (plus lang: 'en'). */
+function curLang() { return g.I18n && g.I18n.lang ? g.I18n.lang() : 'en'; }
+function trExName(name, lang) {
+  return (typeof name === 'string' && name && lang === 'it' && g.I18n) ? g.I18n.exName(name) : name;
+}
+function trCoach(text, lang) {
+  if (typeof text !== 'string' || !text || lang !== 'it' || !g.I18n) return text;
+  return g.I18n.tx(text, 'coach.', function (v, arg) {
+    if (arg === 'm' && typeof v === 'string') {
+      var k = 'muscle.' + v.replace(/ /g, '_');
+      return g.I18n.exists(k) ? g.I18n.t(k).toLowerCase() : v;
+    }
+    return arg === 'name' ? g.I18n.exName(v) : v;
+  });
+}
+function trTier(o, lang) {
+  if (!o || lang !== 'it' || !g.I18n) return o;
+  var out = JSON.parse(JSON.stringify(o));
+  if (typeof out.tier === 'string' && out.tier) out.tier = g.I18n.tOr('level.' + out.tier.toLowerCase(), out.tier);
+  return out;
+}
+function localizedSession(ses, lang) {
+  if (!ses || lang !== 'it') return ses;
+  var out = JSON.parse(JSON.stringify(ses));
+  var exs = out.exercises;
+  if (Array.isArray(exs)) {
+    for (var i = 0; i < exs.length; i++) {
+      var e = exs[i];
+      if (!e) continue;
+      if (typeof e.name === 'string') e.name = trExName(e.name, lang);
+      if (typeof e.tip === 'string') e.tip = trCoach(e.tip, lang);
+      if (typeof e.why === 'string') e.why = trCoach(e.why, lang);
+    }
+  }
+  return out;
+}
+
 function byTime(a, b) {
   var d = (a.t || 0) - (b.t || 0);
   return d || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
 /* routine exercises are the bulk of the plan: keep only what the watch screens use, and shrink further if needed */
-function slimRoutines(list, level) {
+function slimRoutines(list, level, lang) {
   return (list || []).slice(0, level >= 2 ? 8 : 20).map(function (r) {
     return {name: r.name, count: r.count, last_date: r.last_date, last_volume: r.last_volume, last_minutes: r.last_minutes,
       exercises: (r.exercises || []).map(function (x) {
         var o = {name: x.name, last: x.last, target: x.target, step: x.step, warmup: x.warmup, rest: x.rest, best: x.best, group: x.group};
         if (level < 1) { o.why = x.why; o.note = x.note; o.muscles = x.muscles; o.last_date = x.last_date; }
+        if (lang === 'it') {
+          var nn = trExName(x.name, lang);
+          if (nn !== x.name) { o.name = nn; o.name_en = x.name; }   // the watch sends the English one back in a start op
+          if (level < 1 && typeof x.why === 'string' && x.why) {
+            var tw = trCoach(x.why, lang);
+            if (tw !== x.why) { o.why = tw; o.why_en = x.why; }
+          }
+        }
         return o;
       })};
   });
@@ -43,9 +89,10 @@ function slimRoutines(list, level) {
 function publishLive(s) {
   return s.live(-1).then(function (st) {
     if (!st) return;
-    var out = {version: st.version, session: st.session || null, server_time: st.server_time || Date.now()};
+    var lang = curLang();
+    var out = {version: st.version, session: localizedSession(st.session || null, lang), server_time: st.server_time || Date.now(), lang: lang};
     if (st.summary) out.summary = st.summary;
-    var key = JSON.stringify({v: out.version, s: out.session});
+    var key = JSON.stringify({v: out.version, s: out.session, l: lang});
     if (key === lastLive) return;
     var str = JSON.stringify(out);
     if (str.length > MAX_ITEM) return;
@@ -68,12 +115,13 @@ function themeColors() {
 function publishPlan(s) {
   return Promise.all([s.plan(), s.progress()]).then(function (v) {
     var p = v[0] || {}, q = v[1] || {};
+    var lang = curLang();
     var weeks = (q.weeks || []).slice(-26).map(function (w) { return {week: w.week, score: w.score, lv: w.lv}; });
     var level = 0, out, str;
     do {
-      out = {routines: slimRoutines(p.routines, level), suggested: p.suggested || '', week: p.week || null,
-        lifter: p.lifter || q.overall || null, generated: 0, theme: themeColors(),
-        /* the watch shows the phone's unit; weights stay kg */ units: g.GymCore && g.GymCore.unit ? g.GymCore.unit() : 'kg', progress: {overall: q.overall || p.lifter || null, weeks: weeks}};
+      out = {routines: slimRoutines(p.routines, level, lang), suggested: p.suggested || '', week: p.week || null,
+        lifter: trTier(p.lifter || q.overall || null, lang), generated: 0, theme: themeColors(),
+        /* the watch shows the phone's unit; weights stay kg */ units: g.GymCore && g.GymCore.unit ? g.GymCore.unit() : 'kg', progress: {overall: trTier(q.overall || p.lifter || null, lang), weeks: weeks}, lang: lang};
       str = JSON.stringify(out);
       level++;
     } while (str.length > MAX_ITEM && level <= 2);

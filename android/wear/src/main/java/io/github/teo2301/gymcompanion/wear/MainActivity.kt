@@ -5,6 +5,7 @@ import kotlin.math.floor
 import android.os.SystemClock
 import android.Manifest
 import android.animation.ValueAnimator
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -34,7 +35,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -78,11 +78,19 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    private val onStore: () -> Unit = { render() }
+    private var shownLang = ""
+    private val onStore: () -> Unit = {
+        if (Store.lang != shownLang) { shownLang = Store.lang; recreate() } else render()
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(Lang.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Store.init(this)
+        shownLang = Store.lang
         lifecycle.addObserver(ambientObserver)
         W = resources.displayMetrics.widthPixels
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
@@ -99,6 +107,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (Store.lang != shownLang) { shownLang = Store.lang; recreate(); return }
         Store.listen(onStore); Store.startLoop()
         if (Store.session?.optBoolean("finished") == false) GymService.start(this) else Aod.release(this)
         shownKey = ""; render()
@@ -112,11 +121,11 @@ class MainActivity : ComponentActivity() {
         val st = session()?.optLong("started") ?: return ""
         val sec = maxOf(0L, (Store.now() - st) / 1000)
         val h = sec / 3600; val m = (sec / 60) % 60; val ss = sec % 60
-        if (ambient) return if (h > 0) "%d h %02d".format(h, m) else "$m min"     // the dimmed screen updates once a minute
-        return if (h > 0) "%d:%02d:%02d".format(h, m, ss) else "%d:%02d".format(m, ss)
+        if (ambient) return if (h > 0) getString(R.string.elapsed_hours, h, m) else getString(R.string.elapsed_minutes, m)     // the dimmed screen updates once a minute
+        return if (h > 0) getString(R.string.elapsed_hms, h, m, ss) else getString(R.string.elapsed_ms, m, ss)
     }
     private fun addClock(cy: Float) {
-        val v = tv(elapsed(), 10f, C.DIM, true).apply { contentDescription = "Workout time" }
+        val v = tv(elapsed(), 10f, C.DIM, true).apply { contentDescription = getString(R.string.workout_time) }
         clockView = v
         place(v, .5f, cy, .4f)
         ui.removeCallbacks(clockTick); if (!ambient) ui.postDelayed(clockTick, 1000 - Store.now() % 1000)
@@ -240,8 +249,8 @@ class MainActivity : ComponentActivity() {
             return
         }
         // Something is queued: say how much and why, and let a tap push it again.
-        val why = if (Store.phoneReachable()) "phone app closed" else "no phone"
-        val chip = pill("$n waiting · $why", C.CARD2, C.VOLT, 9f) { buzz(25); Store.resend() }
+        val why = getString(if (Store.phoneReachable()) R.string.waiting_phone_closed else R.string.waiting_no_phone)
+        val chip = pill(getString(R.string.waiting_chip, n, why), C.CARD2, C.VOLT, 9f) { buzz(25); Store.resend() }
         clockView?.takeIf { it.parent === content }?.visibility = View.INVISIBLE   // the chip takes the clock's spot for now
         val px = (W * 0.045f).toInt()
         chip.setPadding(px, (W * 0.012f).toInt(), px, (W * 0.012f).toInt())
@@ -251,7 +260,13 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    private fun fmt(w: Double) = if (w == w.toLong().toDouble()) w.toLong().toString() else ("%.2f".format(w)).trimEnd('0').trimEnd('.')
+    private val loc get() = Lang.locale(Store.lang)
+    private fun nfmt(v: Int) = String.format(loc, "%,d", v)
+    private fun fmt(w: Double): String {
+        if (w == w.toLong().toDouble()) return w.toLong().toString()
+        val sep = java.text.DecimalFormatSymbols.getInstance(loc).decimalSeparator
+        return String.format(loc, "%.2f", w).trimEnd('0').trimEnd(sep)
+    }
     // Weights stay in kg (ops, plan, live state); the phone's Settings → Units decides what is shown ("units" in the plan).
     private val isLb get() = Store.plan?.optString("units") == "lb"
     private fun uL() = if (isLb) "lb" else "kg"
@@ -290,17 +305,17 @@ class MainActivity : ComponentActivity() {
             }
             card.addView(fig, LinearLayout.LayoutParams((W * (if (Store.avatar.isNotEmpty()) 0.23f else 0.18f)).toInt(), (W * 0.225f).toInt()))
             val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            info.addView(tv("LV $lv · ${l.optString("tier")}", 9.5f, C.VOLT, true))
+            info.addView(tv(getString(R.string.level_badge, lv, l.optString("tier")), 9.5f, C.VOLT, true))
             val xp = XpBar(this).apply { progress = l.optDouble("xp", 0.0).toFloat() }
             info.addView(xp, LinearLayout.LayoutParams((W * 0.26f).toInt(), (W * 0.018f).toInt()).apply { topMargin = 8 })
-            info.addView(tv("tap · growth", 8.5f, C.DIM), LinearLayout.LayoutParams(-2, -2).apply { topMargin = 6 })
+            info.addView(tv(getString(R.string.home_tap_growth), 8.5f, C.DIM), LinearLayout.LayoutParams(-2, -2).apply { topMargin = 6 })
             card.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
             col.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
         }
         weekGlance()?.let { col.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 }) }
         if (plan == null) {
-            col.addView(tv("Open Sollevo on your phone to load your routines", 12f, C.DIM).apply { setPadding(14, 30, 14, 0); gravity = Gravity.CENTER })
-            col.addView(pill("Retry", C.CARD2, Color.WHITE) { Store.refreshPlan() }.apply { setPadding(40, 18, 40, 18) },
+            col.addView(tv(getString(R.string.open_phone), 12f, C.DIM).apply { setPadding(14, 30, 14, 0); gravity = Gravity.CENTER })
+            col.addView(pill(getString(R.string.retry), C.CARD2, Color.WHITE) { Store.refreshPlan() }.apply { setPadding(40, 18, 40, 18) },
                 LinearLayout.LayoutParams(-2, -2).apply { topMargin = 20 })
             return
         }
@@ -315,9 +330,10 @@ class MainActivity : ComponentActivity() {
                 background = GradientDrawable().apply { cornerRadius = 60f; setColor(if (first) C.VOLT else C.CARD) }
                 setOnClickListener { haptic(this); pressAnim(this); startRoutine(r) }
             }
-            if (first) box.addView(tv("UP NEXT", 9f, C.ON_ACCENT, true).apply { letterSpacing = 0.18f })
+            if (first) box.addView(tv(getString(R.string.up_next), 9f, C.ON_ACCENT, true).apply { letterSpacing = 0.18f })
             box.addView(tv(r.getString("name"), if (first) 19f else 15f, if (first) C.ON_ACCENT else Color.WHITE, true))
-            box.addView(tv("${plural(r.getJSONArray("exercises").length(), "exercise")} · ${ago(r.optString("last_date"))}", 10f, if (first) C.VOLT_INK else C.DIM))
+            val nEx = r.getJSONArray("exercises").length()
+            box.addView(tv(getString(R.string.routine_meta, resources.getQuantityString(R.plurals.exercises, nEx, nEx), ago(r.optString("last_date"))), 10f, if (first) C.VOLT_INK else C.DIM))
             col.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (first) 14 else 8 })
             box.alpha = 0f; box.translationY = 30f
             box.animate().alpha(1f).translationY(0f).setStartDelay(60L * i).setDuration(380).setInterpolator(DecelerateInterpolator(2f)).start()
@@ -349,9 +365,9 @@ class MainActivity : ComponentActivity() {
             setPadding(12, 10, 12, 10)
             background = GradientDrawable().apply { cornerRadius = 50f; setColor(C.CARD) }
         }
-        row.addView(tv(if (thisWeek > 0) "THIS WEEK · ${plural(thisWeek, "set")}" else "THIS WEEK · not started",
+        row.addView(tv(if (thisWeek > 0) resources.getQuantityString(R.plurals.week_sets, thisWeek, thisWeek) else getString(R.string.this_week_not_started),
             9f, Color.WHITE, true).apply { letterSpacing = 0.1f })
-        if (streak > 0) row.addView(tv("$streak-week streak", 8.5f, C.VOLT),
+        if (streak > 0) row.addView(tv(resources.getQuantityString(R.plurals.streak_weeks, streak, streak), 8.5f, C.VOLT),
             LinearLayout.LayoutParams(-2, -2).apply { topMargin = 4 })
         return row
     }
@@ -360,11 +376,11 @@ class MainActivity : ComponentActivity() {
     private fun buildEvolution() {
         content.removeAllViews()
         val weeks = Store.progress?.optJSONArray("weeks") ?: JSONArray()
-        if (ambient) { place(tv("Growth", 18f, Color.WHITE, true), .5f, .42f, .8f); return }
+        if (ambient) { place(tv(getString(R.string.growth_title), 18f, Color.WHITE, true), .5f, .42f, .8f); return }
         if (weeks.length() == 0) {
-            place(tv("No history yet", 13f, C.DIM), .5f, .34f, .8f)
-            place(tv("Finish a workout to start", 10f, C.DIM2), .5f, .43f, .8f)
-            place(pill("Back", C.CARD2, Color.WHITE) { go(Screen.HOME) }, .5f, .72f, .34f, .13f)
+            place(tv(getString(R.string.no_history_yet), 13f, C.DIM), .5f, .34f, .8f)
+            place(tv(getString(R.string.finish_workout_to_start), 10f, C.DIM2), .5f, .43f, .8f)
+            place(pill(getString(R.string.back), C.CARD2, Color.WHITE) { go(Screen.HOME) }, .5f, .72f, .34f, .13f)
             return
         }
         evoIndex = evoIndex.coerceIn(0, weeks.length() - 1)
@@ -372,18 +388,18 @@ class MainActivity : ComponentActivity() {
         val fig = LifterView(this).apply { score = w.optDouble("score", 0.0).toFloat() }
         place(fig, .5f, .32f, .44f, .55f)
         val date = try {
-            SimpleDateFormat("d MMM", Locale.UK).format(SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(w.getString("week"))!!)
+            SimpleDateFormat("d MMM", loc).format(SimpleDateFormat("yyyy-MM-dd", loc).parse(w.getString("week"))!!)
         } catch (e: Exception) { w.optString("week") }
-        place(tv("w/c $date · Lv ${w.optInt("lv")}", 11f, C.VOLT, true), .5f, .65f, .8f)
-        place(tv("${evoIndex + 1}/${weeks.length()} · bezel to travel", 9f, C.DIM), .5f, .73f, .8f)
-        place(pill("Back", C.CARD2, Color.WHITE) { go(Screen.HOME) }, .5f, .86f, .3f, .12f)
+        place(tv(getString(R.string.week_commencing, date, w.optInt("lv")), 11f, C.VOLT, true), .5f, .65f, .8f)
+        place(tv(getString(R.string.bezel_to_travel, evoIndex + 1, weeks.length()), 9f, C.DIM), .5f, .73f, .8f)
+        place(pill(getString(R.string.back), C.CARD2, Color.WHITE) { go(Screen.HOME) }, .5f, .86f, .3f, .12f)
     }
 
     private fun ago(d: String): String {
         if (d.isEmpty()) return ""
         return try {
-            val days = ((System.currentTimeMillis() - SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(d)!!.time) / 86400000L).toInt()
-            when (days) { 0 -> "today"; 1 -> "yesterday"; else -> "${days}d ago" }
+            val days = ((System.currentTimeMillis() - SimpleDateFormat("yyyy-MM-dd", loc).parse(d)!!.time) / 86400000L).toInt()
+            when (days) { 0 -> getString(R.string.ago_today); 1 -> getString(R.string.ago_yesterday); else -> getString(R.string.ago_days_short, days) }
         } catch (e: Exception) { "" }
     }
 
@@ -442,7 +458,7 @@ class MainActivity : ComponentActivity() {
         if (ambient) {
             place(tv(ex.getString("name"), 13f, Color.WHITE, false, 2), .5f, .26f, .7f)
             place(tv("${fw(dW)} ${uL()} × $dR", 22f, Color.WHITE), .5f, .45f, .8f)
-            place(tv(if (warmK >= 0) "Warm-up ${warmK + 1}" else "Set ${minOf(done.length() + 1, nTarget)} of $nTarget", 11f, C.DIM2), .5f, .62f, .8f)
+            place(tv(if (warmK >= 0) getString(R.string.warmup_short, warmK + 1) else getString(R.string.set_of, minOf(done.length() + 1, nTarget), nTarget), 11f, C.DIM2), .5f, .62f, .8f)
             return
         }
         // workout progress around the edge
@@ -454,13 +470,13 @@ class MainActivity : ComponentActivity() {
         syncDot()
 
         val note = ex.optString("note", "")
-        val title = tv(ex.getString("name").replace(Regex(" \\((Barbell|Dumbbell|Machine|Cable)\\)"), ""), 15f, Color.WHITE, true, 2)
+        val title = tv(ex.getString("name").replace(Regex(" \\((Barbell|Dumbbell|Machine|Cable|bilanciere|manubri|macchina|cavo)\\)"), ""), 15f, Color.WHITE, true, 2)
         if (note.isNotEmpty()) title.setOnClickListener { haptic(it); showNote(note) }
         place(title, .5f, .12f, .66f)
         val hrNow = if (System.currentTimeMillis() - HeartRate.at < 30000) "  ♥${HeartRate.bpm}" else ""
         val noteMark = if (note.isNotEmpty()) "  ✎" else ""
-        val label = if (warmK >= 0) "WARM-UP ${warmK + 1}/${ex.getJSONArray("warmup").length()}$noteMark"
-                    else "SET ${minOf(done.length() + 1, nTarget)}/$nTarget$hrNow$noteMark"
+        val label = if (warmK >= 0) getString(R.string.warmup_label, warmK + 1, ex.getJSONArray("warmup").length()) + noteMark
+                    else getString(R.string.set_label, minOf(done.length() + 1, nTarget), nTarget) + hrNow + noteMark
         place(tv(label, 10f, if (warmK >= 0) C.DIM else C.VOLT, true).apply {
             letterSpacing = 0.12f
             if (note.isNotEmpty()) setOnClickListener { haptic(it); showNote(note) }
@@ -482,9 +498,9 @@ class MainActivity : ComponentActivity() {
         val last = ex.optJSONArray("last")
         val showDone = warmK < 0 && done.length() > 0
         val hint = when {
-            warmK >= 0 -> "then " + setStr(target(ex)) + " × ${plural(nTarget, "set")}"
-            showDone -> "done: " + setsStr(done)
-            last != null && last.length() > 0 -> "last: " + setsStr(last)
+            warmK >= 0 -> getString(R.string.hint_then, setStr(target(ex)), resources.getQuantityString(R.plurals.sets, nTarget, nTarget))
+            showDone -> getString(R.string.hint_done, setsStr(done))
+            last != null && last.length() > 0 -> getString(R.string.hint_last, setsStr(last))
             else -> ex.optString("why")
         }
         // coach tip from the phone's RPE rating ("Felt easy · try 102.5 kg next set") beats last session's numbers
@@ -494,7 +510,7 @@ class MainActivity : ComponentActivity() {
             if (showDone) setOnClickListener { haptic(it); openEdit(idx, done.length() - 1) }   // fix a logged set
         }, .5f, if (alsoLast || tip.isNotEmpty()) .53f else .555f, .74f)
         // while logging, last session's numbers stay on screen so each set has something to beat
-        if (alsoLast) place(tv("last: " + setsStr(last, 3), 8.5f, C.DIM2), .5f, .598f, .74f)
+        if (alsoLast) place(tv(getString(R.string.hint_last, setsStr(last, 3)), 8.5f, C.DIM2), .5f, .598f, .74f)
         if (tip.isNotEmpty()) place(tv("↗ $tip", 8.5f, C.ACCENT_TEXT, false, 2), .5f, .598f, .5f)
 
         // ✓ log (outlined while warming up)
@@ -581,7 +597,7 @@ class MainActivity : ComponentActivity() {
         celebrated = k
         getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 60, 60, 60, 60, 160), -1))
         burst.post { burst.fire() }
-        val t = tv("🏆 PR", 22f, C.PR, true)
+        val t = tv(getString(R.string.pr_badge), 22f, C.PR, true)
         val p = FrameLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER }
         root.addView(t, p)
         t.scaleX = 0f; t.scaleY = 0f
@@ -625,8 +641,8 @@ class MainActivity : ComponentActivity() {
             eFor = key; delArmed = false; focusWeight = !eTimed
         }
         addClock(.05f)
-        if (ambient) { place(tv("Edit set ${editI + 1}", 16f, Color.WHITE), .5f, .42f, .8f); return }
-        place(tv("EDIT SET ${editI + 1}/$n", 10f, C.VOLT, true).apply { letterSpacing = 0.12f }, .5f, .13f, .7f)
+        if (ambient) { place(tv(getString(R.string.edit_set, editI + 1), 16f, Color.WHITE), .5f, .42f, .8f); return }
+        place(tv(getString(R.string.edit_set_label, editI + 1, n), 10f, C.VOLT, true).apply { letterSpacing = 0.12f }, .5f, .13f, .7f)
         place(tv(ex.getString("name").replace(Regex(" \\(.*\\)"), ""), 11f, C.DIM, false, 1), .5f, .2f, .64f)
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER or Gravity.BOTTOM }
@@ -642,7 +658,7 @@ class MainActivity : ComponentActivity() {
         }
         place(row, .5f, .3f, .9f)
         paintFocus()
-        place(tv("turn the bezel · tap kg or reps", 8.5f, C.DIM2), .5f, .47f, .7f)
+        place(tv(getString(R.string.edit_hint), 8.5f, C.DIM2), .5f, .47f, .7f)
 
         // ‹ › : the other logged sets of this exercise
         if (editI > 0) place(circleBtn("‹", C.CARD, Color.WHITE, 16f) { editI--; eFor = ""; shownKey = ""; render() }, .2f, .55f, .13f, .13f)
@@ -663,7 +679,7 @@ class MainActivity : ComponentActivity() {
         val delHint = tv("", 9f, C.HR)
         place(delHint, .5f, .625f, .7f)
         place(circleBtn("⌫", C.CARD, Color.WHITE, 15f) {
-            if (!delArmed) { delArmed = true; buzz(20); delHint.text = "tap ⌫ again to remove this set"; return@circleBtn }
+            if (!delArmed) { delArmed = true; buzz(20); delHint.text = getString(R.string.edit_del_hint); return@circleBtn }
             buzz(120); Store.delSet(editEx, editI); closeEdit()
         }, .22f, .70f, .15f, .15f)
         place(circleBtn("✕", C.CARD, Color.WHITE, 15f) { closeEdit() }, .78f, .70f, .15f, .15f)
@@ -686,11 +702,11 @@ class MainActivity : ComponentActivity() {
     private fun rateColor(v: Int) = when { v >= 4 -> C.HR; v >= 2 -> C.VOLT; else -> C.DIM }
     /** Same words as the phone's effort buttons, plus the reps-left hint. */
     private fun rateLabel(v: Int) = when (v) {
-        5 -> "Max · not 1 more"
-        4 -> "Very hard · 1 more"
-        3 -> "Hard · 2 more"
-        2 -> "Moderate · 3 more"
-        else -> "Easy · 4+ more"
+        5 -> getString(R.string.rate_max)
+        4 -> getString(R.string.rate_very_hard)
+        3 -> getString(R.string.rate_hard)
+        2 -> getString(R.string.rate_moderate)
+        else -> getString(R.string.rate_easy)
     }
 
     private fun paintRate() {
@@ -707,7 +723,7 @@ class MainActivity : ComponentActivity() {
         rateRing = EdgeRing(this).apply { stroke = W * 0.04f; glow = false; track = C.CARD2 }
         content.addView(rateRing, FrameLayout.LayoutParams(-1, -1))
         rateRing.setProgress(rateVal / 5f, 0)
-        place(tv("HOW HARD?", 10f, C.DIM, true).apply { letterSpacing = 0.2f }, .5f, .13f, .6f)
+        place(tv(getString(R.string.rate_title), 10f, C.DIM, true).apply { letterSpacing = 0.2f }, .5f, .13f, .6f)
         val w = d.optDouble("w")
         place(tv((if (w > 0) fw(w) + " " + uL() + " × " else "") + d.optInt("r") + " · " +
             ex.getString("name").replace(Regex(" \\(.*\\)"), ""), 10f, C.DIM2, false, 1), .5f, .2f, .66f)
@@ -717,10 +733,10 @@ class MainActivity : ComponentActivity() {
         place(rateWord, .5f, .55f, .8f)
         place(circleBtn("−", C.CARD, Color.WHITE, 18f) { stepRate(-1) }, .2f, .42f, .15f, .15f)
         place(circleBtn("+", C.CARD, Color.WHITE, 18f) { stepRate(1) }, .8f, .42f, .15f, .15f)
-        place(pill("OK", C.VOLT, C.ON_ACCENT, 15f) {
+        place(pill(getString(R.string.ok), C.VOLT, C.ON_ACCENT, 15f) {
             buzz(30); Store.rate(e, i, (rateVal + 5).toDouble()); rateFor = null; shownKey = ""; render()
         }, .5f, .74f, .34f, .14f)
-        place(tv("skip", 10f, C.DIM2).apply { setPadding(0, 16, 0, 16); setOnClickListener { haptic(it); rateFor = null; shownKey = ""; render() } },
+        place(tv(getString(R.string.skip_lower), 10f, C.DIM2).apply { setPadding(0, 16, 0, 16); setOnClickListener { haptic(it); rateFor = null; shownKey = ""; render() } },
             .5f, .82f, .3f)
         paintRate()
     }
@@ -759,28 +775,28 @@ class MainActivity : ComponentActivity() {
         addClock(.08f)
         if (ambient) {
             val until = session()!!.getLong("rest_until")
-            place(tv("REST UNTIL", 10f, C.DIM2), .5f, .3f, .8f)
-            place(tv(SimpleDateFormat("HH:mm:ss", Locale.UK).format(Date(until)), 24f, Color.WHITE), .5f, .4f, .8f)
+            place(tv(getString(R.string.rest_until), 10f, C.DIM2), .5f, .3f, .8f)
+            place(tv(SimpleDateFormat("HH:mm:ss", loc).format(Date(until)), 24f, Color.WHITE), .5f, .4f, .8f)
             place(tv(ex.getString("name"), 11f, C.DIM2, false, 2), .5f, .6f, .7f)
             return
         }
         restRing = EdgeRing(this).apply { stroke = W * 0.05f; track = C.VOLT_DIM }
         content.addView(restRing, FrameLayout.LayoutParams(-1, -1))
         syncDot()
-        place(tv("REST", 11f, C.DIM, true).apply { letterSpacing = 0.25f }, .5f, .2f, .6f)
+        place(tv(getString(R.string.rest_title), 11f, C.DIM, true).apply { letterSpacing = 0.25f }, .5f, .2f, .6f)
         restText = tv("0:00", 46f, Color.WHITE, true)
         place(restText, .5f, .27f, .8f)
         val t = target(ex)
-        place(tv("next  " + ex.getString("name").replace(Regex(" \\(.*\\)"), ""), 11f, C.DIM, false, 1), .5f, .52f, .66f)
+        place(tv(getString(R.string.rest_next, ex.getString("name").replace(Regex(" \\(.*\\)"), "")), 11f, C.DIM, false, 1), .5f, .52f, .66f)
         place(tv("${if (t.optDouble("w") > 0) fw(t.optDouble("w")) + " " + uL() + " × " else ""}${t.optInt("r")}", 15f, Color.WHITE, true), .5f, .60f, .7f)
         val fin = finishedJustNow(session()!!)
         if (fin != null) {
             // that was the last planned set: one more of it (takes the note's spot; the note is on the set screen)
             val name = session()!!.getJSONArray("exercises").getJSONObject(fin).getString("name").replace(Regex(" \\(.*\\)"), "")
-            place(pill("+1 set · $name", C.CARD, Color.WHITE, 11f) { buzz(30); Store.addSet(fin) }, .5f, .685f, .56f, .1f)
+            place(pill(getString(R.string.rest_add_set, name), C.CARD, Color.WHITE, 11f) { buzz(30); Store.addSet(fin) }, .5f, .685f, .56f, .1f)
         } else ex.optString("note", "").takeIf { it.isNotEmpty() }?.let { place(tv("✎ $it", 9.5f, C.VOLT, false, 1), .5f, .685f, .62f) }
         place(pill("+30", C.CARD2, Color.WHITE) { Store.restAdd(30) }, .33f, .80f, .24f, .13f)
-        place(pill("Skip", C.VOLT, C.ON_ACCENT) { Store.restSkip() }, .67f, .80f, .24f, .13f)
+        place(pill(getString(R.string.skip), C.VOLT, C.ON_ACCENT) { Store.restSkip() }, .67f, .80f, .24f, .13f)
         place(circleBtn("≡", C.CARD, Color.WHITE, 15f) { go(Screen.LIST) }, .5f, .925f, .13f, .13f)
         ui.removeCallbacks(restTick); restRing.postOnAnimation(restTick)
     }
@@ -811,7 +827,7 @@ class MainActivity : ComponentActivity() {
         val mins = ((Store.now() - s.getLong("started")) / 60000).toInt()
         val sum = Store.summary(s)
         col.addView(tv(s.getString("routine"), 15f, Color.WHITE, true))
-        col.addView(tv("$mins min · ${"%,d".format(vol(sum.optInt("volume")))} ${uL()}", 10f, C.DIM))
+        col.addView(tv(getString(R.string.list_stats, mins, nfmt(vol(sum.optInt("volume"))), uL()), 10f, C.DIM))
         for (i in 0 until exs.length()) {
             val e = exs.getJSONObject(i); val n = e.getJSONArray("done").length(); val t = maxOf(e.optJSONArray("target")?.length() ?: 0, 1)
             val rowv = LinearLayout(this).apply {
@@ -823,7 +839,7 @@ class MainActivity : ComponentActivity() {
             rowv.addView(mr, LinearLayout.LayoutParams((W * 0.08f).toInt(), (W * 0.08f).toInt()).apply { rightMargin = 14 })
             val txt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             txt.addView(tv(e.getString("name"), 12f, if (n >= t) C.DIM else Color.WHITE, true).apply { gravity = Gravity.START })
-            txt.addView(tv("$n/$t sets", 9.5f, C.DIM).apply { gravity = Gravity.START })
+            txt.addView(tv(getString(R.string.list_sets, n, t), 9.5f, C.DIM).apply { gravity = Gravity.START })
             rowv.addView(txt, LinearLayout.LayoutParams(0, -2, 1f))
             // − : drop a planned set not done yet (stays on the list) · + : one more set (a copy of the last one), then back to it
             if (!e.optBoolean("cardio")) {
@@ -831,20 +847,20 @@ class MainActivity : ComponentActivity() {
                 val minus = circleBtn("−", C.CARD2, if (canDrop) Color.WHITE else C.DIM2, 16f) {
                     if (canDrop) { buzz(30); Store.dropSet(i); go(Screen.LIST) }
                 }
-                minus.contentDescription = "Remove a planned set from ${e.getString("name")}"
+                minus.contentDescription = getString(R.string.a11y_remove_set, e.getString("name"))
                 minus.alpha = if (canDrop) 1f else 0.5f
                 rowv.addView(minus, LinearLayout.LayoutParams((W * 0.12f).toInt(), (W * 0.12f).toInt()).apply { leftMargin = 6 })
                 val plus = circleBtn("+", C.CARD2, Color.WHITE, 16f) { buzz(30); Store.addSet(i); go(Screen.EXERCISE) }
-                plus.contentDescription = "Add a set to ${e.getString("name")}"
+                plus.contentDescription = getString(R.string.a11y_add_set, e.getString("name"))
                 rowv.addView(plus, LinearLayout.LayoutParams((W * 0.12f).toInt(), (W * 0.12f).toInt()).apply { leftMargin = 6 })
             }
             col.addView(rowv, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
             if (i == s.optInt("current") && i > 0) scroll.post { scroll.scrollTo(0, maxOf(0, rowv.top - (W * 0.3f).toInt())) }
             rowv.alpha = 0f; rowv.animate().alpha(1f).setStartDelay(30L * i).setDuration(250).start()
         }
-        col.addView(pill("Back", C.CARD2, Color.WHITE) { go(Screen.EXERCISE) }.apply { setPadding(0, 22, 0, 22) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
-        col.addView(pill("Finish workout", C.VOLT, C.ON_ACCENT) { go(Screen.CONFIRM) }.apply { setPadding(0, 22, 0, 22) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
-        col.addView(tv("Hold to discard", 9.5f, C.DIM2).apply {
+        col.addView(pill(getString(R.string.back), C.CARD2, Color.WHITE) { go(Screen.EXERCISE) }.apply { setPadding(0, 22, 0, 22) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
+        col.addView(pill(getString(R.string.finish_workout), C.VOLT, C.ON_ACCENT) { go(Screen.CONFIRM) }.apply { setPadding(0, 22, 0, 22) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
+        col.addView(tv(getString(R.string.hold_to_discard), 9.5f, C.DIM2).apply {
             setPadding(0, 22, 0, 0)
             setOnLongClickListener { buzz(200); Store.discard(); true }
         })
@@ -853,9 +869,10 @@ class MainActivity : ComponentActivity() {
 
     private fun buildConfirm() {
         content.removeAllViews()
-        place(tv("Finish & save?", 16f, Color.WHITE, true), .5f, .28f, .8f)
+        place(tv(getString(R.string.finish_save_q), 16f, Color.WHITE, true), .5f, .28f, .8f)
         val sum = Store.summary(session()!!)
-        place(tv("${plural(sum.optInt("sets"), "set")} · ${"%,d".format(vol(sum.optInt("volume")))} ${uL()}", 11f, C.DIM), .5f, .40f, .8f)
+        val setsTxt = resources.getQuantityString(R.plurals.sets, sum.optInt("sets"), sum.optInt("sets"))
+        place(tv(getString(R.string.confirm_stats, setsTxt, nfmt(vol(sum.optInt("volume"))), uL()), 11f, C.DIM), .5f, .40f, .8f)
         place(circleBtn("✓", C.VOLT, C.ON_ACCENT, 24f) { buzz(120); screen = Screen.SUMMARY; Store.finish() }, .62f, .66f, .22f, .22f)
         place(circleBtn("✕", C.CARD2, Color.WHITE, 18f) { go(Screen.LIST) }, .36f, .66f, .18f, .18f)
     }
@@ -880,14 +897,16 @@ class MainActivity : ComponentActivity() {
         col.addView(check, LinearLayout.LayoutParams((W * 0.15f).toInt(), (W * 0.15f).toInt()))
         check.scaleX = 0f; check.scaleY = 0f
         check.animate().scaleX(1f).scaleY(1f).setDuration(600).setInterpolator(OvershootInterpolator(3f)).start()
-        col.addView(tv(s.getString("routine") + " done", 14f, Color.WHITE, true, 2), gap(0.03f))
+        col.addView(tv(getString(R.string.summary_routine_done, s.getString("routine")), 14f, Color.WHITE, true, 2), gap(0.03f))
 
         val prs = sum.optJSONArray("prs")?.length() ?: 0
-        val lines = mutableListOf("${sum.optInt("minutes")}" to "min", "%,d".format(vol(sum.optInt("volume"))) to uL(), "${sum.optInt("sets")}" to (if (sum.optInt("sets") == 1) "set" else "sets"))
-        if (prs > 0) lines.add("$prs" to if (prs == 1) "PR" else "PRs")
-        if (!sum.isNull("hr_avg")) lines.add("${sum.optInt("hr_avg")}" to "avg bpm")
+        val nSets = sum.optInt("sets")
+        val lines = mutableListOf("${sum.optInt("minutes")}" to getString(R.string.unit_min), nfmt(vol(sum.optInt("volume"))) to uL(), "$nSets" to getString(if (nSets == 1) R.string.unit_set else R.string.unit_sets))
+        var prLine = -1
+        if (prs > 0) { prLine = lines.size; lines.add("$prs" to getString(if (prs == 1) R.string.unit_pr else R.string.unit_prs)) }
+        if (!sum.isNull("hr_avg")) lines.add("${sum.optInt("hr_avg")}" to getString(R.string.summary_avg_bpm))
         lines.forEachIndexed { i, (v, u) ->
-            val t = tv("", 14f, if (u.startsWith("PR")) C.PR else Color.WHITE, true)
+            val t = tv("", 14f, if (i == prLine) C.PR else Color.WHITE, true)
             col.addView(t, gap(if (i == 0) 0.03f else 0.005f))
             countUp(t, v, u, 250L + i * 120)
         }
@@ -899,7 +918,7 @@ class MainActivity : ComponentActivity() {
                 val p = (W * 0.04f).toInt(); setPadding(p * 2, p, p * 2, p + 2)
                 background = GradientDrawable().apply { cornerRadius = 40f; setColor(C.CARD) }
             }
-            card.addView(tv("LV ${l.optInt("lv")} · ${l.optString("tier")}", 11f, C.VOLT, true))
+            card.addView(tv(getString(R.string.level_badge, l.optInt("lv"), l.optString("tier")), 11f, C.VOLT, true))
             card.addView(XpBar(this).apply { progress = l.optDouble("xp", 0.0).toFloat() },
                 LinearLayout.LayoutParams(-1, (W * 0.022f).toInt()).apply { topMargin = (W * 0.025f).toInt() })
             col.addView(card, LinearLayout.LayoutParams((W * 0.62f).toInt(), -2).apply { topMargin = (W * 0.05f).toInt() })
@@ -908,17 +927,17 @@ class MainActivity : ComponentActivity() {
         // Muscle heatmap: worked muscles in red, deeper red = more sets.
         val worked = Muscles.setsFor(s, Store.plan)
         if (worked.isNotEmpty()) {
-            col.addView(tv("MUSCLES WORKED", 9f, C.DIM, true).apply { letterSpacing = 0.15f }, gap(0.07f))
+            col.addView(tv(getString(R.string.muscles_worked), 9f, C.DIM, true).apply { letterSpacing = 0.15f }, gap(0.07f))
             val mw = (W * 0.74f).toInt()
             col.addView(BodyMapView(this).apply { sets = worked },
                 LinearLayout.LayoutParams(mw, (mw * 420f / 400f).toInt()).apply { topMargin = (W * 0.02f).toInt() })
             val top = worked.entries.sortedByDescending { it.value }.take(4).joinToString(" · ") { (m, n) ->
-                m.replace('_', ' ').replaceFirstChar { c -> c.uppercase() } + " " + fmt(Math.round(n * 2) / 2.0)
+                muscleName(m) + " " + fmt(Math.round(n * 2) / 2.0)
             }
             col.addView(tv(top, 9f, C.DIM, false, 3), gap(0.015f))
         }
 
-        col.addView(pill("Done", C.CARD2, Color.WHITE) { Store.close() }.apply { setPadding(0, 22, 0, 22) },
+        col.addView(pill(getString(R.string.done), C.CARD2, Color.WHITE) { Store.close() }.apply { setPadding(0, 22, 0, 22) },
             LinearLayout.LayoutParams((W * 0.4f).toInt(), -2).apply { topMargin = (W * 0.06f).toInt() })
         scroll.requestFocus()
         if (prs > 0) burst.postDelayed({ burst.fire() }, 500)
@@ -950,7 +969,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showLevelUp(a: Int, b: Int, l: JSONObject) {
-        val unlocks = arrayOf("wristbands", "headband", "lifting belt", "gold belt + aura")
+        val unlocks = intArrayOf(R.string.unlock_wristbands, R.string.unlock_headband, R.string.unlock_lifting_belt, R.string.unlock_gold_belt_aura)
         val oldTier = ((a - 1) / 10).coerceIn(0, 4)
         val newTier = ((b - 1) / 10).coerceIn(0, 4)
         val overlay = FrameLayout(this).apply {
@@ -962,11 +981,11 @@ class MainActivity : ComponentActivity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         val fig = LifterView(this).apply { score = l.optDouble("score", 0.0).toFloat() }
         col.addView(fig, LinearLayout.LayoutParams((W * 0.42f).toInt(), (W * 0.525f).toInt()))
-        col.addView(tv("LEVEL UP", 10f, C.VOLT, true).apply { letterSpacing = 0.25f })
-        col.addView(tv("Lv $a → $b", 17f, Color.WHITE, true))
+        col.addView(tv(getString(R.string.level_up), 10f, C.VOLT, true).apply { letterSpacing = 0.25f })
+        col.addView(tv(getString(R.string.level_from_to, a, b), 17f, Color.WHITE, true))
         col.addView(tv(l.optString("tier"), 11f, C.DIM, true))
         if (newTier > oldTier && newTier >= 1) {
-            val what = if (Store.avatar.isNotEmpty()) "NEW LOOK" else "UNLOCKED " + unlocks[newTier - 1].uppercase(Locale.UK)
+            val what = if (Store.avatar.isNotEmpty()) getString(R.string.new_look) else getString(R.string.unlocked, getString(unlocks[newTier - 1]))
             col.addView(tv(what, 9f, C.PR, true))
         }
         overlay.addView(col, FrameLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER })
@@ -983,11 +1002,33 @@ class MainActivity : ComponentActivity() {
         ui.postDelayed(dismiss, 4200)
     }
 
+    private fun muscleName(id: String): String = when (id) {
+        "abs" -> getString(R.string.muscle_abs)
+        "adductors" -> getString(R.string.muscle_adductors)
+        "biceps" -> getString(R.string.muscle_biceps)
+        "calves" -> getString(R.string.muscle_calves)
+        "chest" -> getString(R.string.muscle_chest)
+        "forearms" -> getString(R.string.muscle_forearms)
+        "front_delts" -> getString(R.string.muscle_front_delts)
+        "glutes" -> getString(R.string.muscle_glutes)
+        "hamstrings" -> getString(R.string.muscle_hamstrings)
+        "lats" -> getString(R.string.muscle_lats)
+        "lower_back" -> getString(R.string.muscle_lower_back)
+        "obliques" -> getString(R.string.muscle_obliques)
+        "quads" -> getString(R.string.muscle_quads)
+        "rear_delts" -> getString(R.string.muscle_rear_delts)
+        "side_delts" -> getString(R.string.muscle_side_delts)
+        "traps" -> getString(R.string.muscle_traps)
+        "triceps" -> getString(R.string.muscle_triceps)
+        "upper_back" -> getString(R.string.muscle_upper_back)
+        else -> id.replace('_', ' ').replaceFirstChar { c -> c.uppercaseChar() }
+    }
+
     private fun countUp(t: TextView, v: String, unit: String, delay: Long) {
         val target = v.replace(",", "").toIntOrNull() ?: 0
         ValueAnimator.ofInt(0, target).apply {
             duration = 900; startDelay = delay; interpolator = DecelerateInterpolator(2f)
-            addUpdateListener { t.text = "%,d $unit".format(it.animatedValue as Int) }
+            addUpdateListener { t.text = String.format(loc, "%,d %s", it.animatedValue as Int, unit) }
             start()
         }
         t.text = "0 $unit"

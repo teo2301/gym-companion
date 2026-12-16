@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0c0f">
 <title>Sollevo — Dashboard</title>
+<script src="i18n.js"></script>
+<script src="lang.js"></script>
+<script>
+document.title = I18n.t('dash.pageTitle');
+document.documentElement.lang = I18n.lang();
+</script>
 <link rel="icon" href="icon-192.png">
 <style>
 :root{
@@ -167,6 +173,10 @@ tbody tr:hover{background:color-mix(in srgb,var(--card) 55%,transparent)}
 /* footer + states */
 .foot{color:var(--dim2);font-size:11.5px;line-height:1.7;padding:26px 0 54px;border-top:1px solid var(--rule);margin-top:2px}
 .foot b{color:var(--dim)}
+.lang{display:inline-flex;align-items:center;gap:4px;margin-top:8px;font-size:11.5px;color:var(--dim2)}
+.lang button{background:none;border:0;padding:8px 4px;min-height:44px;color:var(--dim);font:inherit;cursor:pointer}
+.lang button[aria-pressed="true"]{color:var(--text);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.signin .lang{margin-top:12px}
 
 /* sign in */
 .center{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg)}

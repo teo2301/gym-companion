@@ -4,60 +4,89 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0c0e12">
 <title>Sollevo · Privacy</title>
+<script src="i18n.js"></script>
+<script src="lang.js"></script>
+<script>
+document.title = I18n.t('priv.title');
+document.documentElement.lang = I18n.lang();
+</script>
 <style>
 :root{--bg:#0c0e12;--card:#181c23;--text:#eef0f3;--dim:#8d94a0;--volt:#d7ff3e}
 html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,Roboto,sans-serif}
 main{max-width:680px;margin:0 auto;padding:32px 16px 64px}
 h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:28px 0 6px}
 p,li{color:#c9cdd4}small{color:var(--dim)}a{color:var(--volt)}
+p.lang{margin:20px 0 0}
+p.lang button{font:inherit;color:var(--volt);background:none;border:0;padding:8px 2px;min-height:44px;cursor:pointer}
+p.lang button[aria-pressed="true"]{font-weight:700;text-decoration:underline;text-underline-offset:3px}
 </style></head>
 <body><main>
-<h1>Privacy policy</h1>
-<small>Sollevo · last updated 10 December 2026 (optional email sign-in, usernames and encrypted cloud backup added)</small>
+<h1 data-i18n="priv.h1">Privacy policy</h1>
+<small data-i18n="priv.updated">Sollevo · last updated 10 December 2026 (optional email sign-in, usernames and encrypted cloud backup added)</small>
 
-<h2>The short version</h2>
-<p>Sollevo keeps your workouts on your device. There are no analytics, no ads and no tracking. If you never use <b>Friends</b>, nothing ever leaves your phone.</p>
-<p><b>Friends</b> is optional. If you join it, the things you choose to share are stored on the Sollevo server so your friends can see them (details below).</p>
+<h2 data-i18n="priv.short.title">The short version</h2>
+<p data-i18n-html="priv.short.p1">Sollevo keeps your workouts on your device. There are no analytics, no ads and no tracking. If you never use <b>Friends</b>, nothing ever leaves your phone.</p>
+<p data-i18n-html="priv.short.p2"><b>Friends</b> is optional. If you join it, the things you choose to share are stored on the Sollevo server so your friends can see them (details below).</p>
 
-<h2>What the app stores</h2>
+<h2 data-i18n="priv.stores.title">What the app stores</h2>
 <ul>
-<li>The workouts you log (exercises, sets, weights, reps, rest times, any heart-rate figures you enter).</li>
-<li>Your starting lifts, bodyweight, routines, custom exercises and notes.</li>
-<li>If you choose <b>My photo</b>, the full-body picture you pick (cropped to the character frame), and the date and level it was saved at; and any <b>progress photos</b> you add, with their date. These stay in your phone's app storage unless you mark a photo Public (see Friends); the character shown by default is a drawing.</li>
-<li>The first name you give the app for its greeting ("Hi &lt;name&gt;"). It stays on your phone.</li>
+<li data-i18n="priv.stores.1">The workouts you log (exercises, sets, weights, reps, rest times, any heart-rate figures you enter).</li>
+<li data-i18n="priv.stores.2">Your starting lifts, bodyweight, routines, custom exercises and notes.</li>
+<li data-i18n-html="priv.stores.3">If you choose <b>My photo</b>, the full-body picture you pick (cropped to the character frame), and the date and level it was saved at; and any <b>progress photos</b> you add, with their date. These stay in your phone's app storage unless you mark a photo Public (see Friends); the character shown by default is a drawing.</li>
+<li data-i18n-html="priv.stores.4">The first name you give the app for its greeting ("Hi &lt;name&gt;"). It stays on your phone.</li>
 </ul>
-<p>This is stored only in the app's storage on your phone (or, for the web version, in your browser's storage for this site). It is used only to show your progress, levels and suggested targets.</p>
+<p data-i18n="priv.stores.note">This is stored only in the app's storage on your phone (or, for the web version, in your browser's storage for this site). It is used only to show your progress, levels and suggested targets.</p>
 
-<h2>Friends (optional)</h2>
-<p>Joining Friends asks for an <b>email address</b> by default. It is used only to send a 6-digit sign-in code — there is no password — so you can use a new phone or the web. You can skip it and join with just a name; then your phone keeps a secret key instead, and you can add an email later. Every signed-in device gets its own secret key, so signing in on one device does not sign out another.</p>
-<p><b>Save the recovery key</b> the app shows you when you join. It is the only way back into your account if you lose access to your email. We cannot recover it for you.</p>
-<p>If you set a <b>username</b>, other people can add you by it (put <code>@</code> before it in the app); you can change it or keep using your friend code. Your friend code can be reset at any time. A username is only a way to find you — it is never used to sign in.</p>
-<p>When you <b>share</b> a post, the server stores what that post contains: the workout summary you chose to include (title, time, sets, volume, top lifts, records, level), your caption, and an optional photo. Likes and comments you add are stored too. Nothing is posted automatically.</p>
-<p><b>Your stats:</b> while you are in Friends and <b>Share my stats</b> is on (the default), the app keeps a summary of your training on the server so friends can view your profile: your level, muscle levels, the date, title, duration, sets and volume of each workout (for your training calendar), and the numbers behind your Progress cards (per-exercise bests, PRs, weekly sets per muscle). Your bodyweight, notes and photos are not part of it. Turn <b>Share my stats</b> off and the summary is replaced by your name and level only.</p>
-<p><b>Progress photos and character pictures</b> are <b>Private</b> (on your phone only) by default. Only a photo you mark <b>Public</b> is uploaded, as a resized copy, and only your friends can see it. Marking it Private again deletes it from the server.</p>
-<p><b>Who can see it:</b> only you and the people you are friends with. Someone becomes your friend only when one of you enters the other's friend code. You can remove a friend, or get a new friend code, at any time.</p>
-<p><b>Photos</b> are re-saved by the server when you upload them, which removes hidden data such as GPS location and camera details. They are only shown through temporary private links.</p>
-<p>The server is run privately by the app's developer for friends and family; it is backed up nightly and backups are kept for 30 days. Your data is never sold or shared with anyone else.</p>
+<h2 data-i18n="priv.friends.title">Friends (optional)</h2>
+<p data-i18n-html="priv.friends.p1">Joining Friends asks for an <b>email address</b> by default. It is used only to send a 6-digit sign-in code — there is no password — so you can use a new phone or the web. You can skip it and join with just a name; then your phone keeps a secret key instead, and you can add an email later. Every signed-in device gets its own secret key, so signing in on one device does not sign out another.</p>
+<p data-i18n-html="priv.friends.p2"><b>Save the recovery key</b> the app shows you when you join. It is the only way back into your account if you lose access to your email. We cannot recover it for you.</p>
+<p data-i18n-html="priv.friends.p3">If you set a <b>username</b>, other people can add you by it (put <code>@</code> before it in the app); you can change it or keep using your friend code. Your friend code can be reset at any time. A username is only a way to find you — it is never used to sign in.</p>
+<p data-i18n-html="priv.friends.p4">When you <b>share</b> a post, the server stores what that post contains: the workout summary you chose to include (title, time, sets, volume, top lifts, records, level), your caption, and an optional photo. Likes and comments you add are stored too. Nothing is posted automatically.</p>
+<p data-i18n-html="priv.friends.p5"><b>Your stats:</b> while you are in Friends and <b>Share my stats</b> is on (the default), the app keeps a summary of your training on the server so friends can view your profile: your level, muscle levels, the date, title, duration, sets and volume of each workout (for your training calendar), and the numbers behind your Progress cards (per-exercise bests, PRs, weekly sets per muscle). Your bodyweight, notes and photos are not part of it. Turn <b>Share my stats</b> off and the summary is replaced by your name and level only.</p>
+<p data-i18n-html="priv.friends.p6"><b>Progress photos and character pictures</b> are <b>Private</b> (on your phone only) by default. Only a photo you mark <b>Public</b> is uploaded, as a resized copy, and only your friends can see it. Marking it Private again deletes it from the server.</p>
+<p data-i18n-html="priv.friends.p7"><b>Who can see it:</b> only you and the people you are friends with. Someone becomes your friend only when one of you enters the other's friend code. You can remove a friend, or get a new friend code, at any time.</p>
+<p data-i18n-html="priv.friends.p8"><b>Photos</b> are re-saved by the server when you upload them, which removes hidden data such as GPS location and camera details. They are only shown through temporary private links.</p>
+<p data-i18n="priv.friends.p9">The server is run privately by the app's developer for friends and family; it is backed up nightly and backups are kept for 30 days. Your data is never sold or shared with anyone else.</p>
 
-<h2>Encrypted cloud backup (optional)</h2>
-<p>You can store one encrypted copy of your workout data in your Friends account. The app encrypts it on your device with a passphrase you choose and uploads only the encrypted result — the server has no key and cannot read it. Because of that, nobody (including the developer) can recover the backup if you forget the passphrase. Deleting the cloud backup or your account removes the encrypted copy from the server.</p>
+<h2 data-i18n="priv.cloud.title">Encrypted cloud backup (optional)</h2>
+<p data-i18n="priv.cloud.p">You can store one encrypted copy of your workout data in your Friends account. The app encrypts it on your device with a passphrase you choose and uploads only the encrypted result — the server has no key and cannot read it. Because of that, nobody (including the developer) can recover the backup if you forget the passphrase. Deleting the cloud backup or your account removes the encrypted copy from the server.</p>
 
-<h2>What leaves your device</h2>
-<p>Without Friends: nothing, unless you choose to export it. <b>Back up</b> and <b>Export CSV</b> create a file that you save wherever you choose (for example Downloads or Files). That file contains your workout data in plain text, and the <b>JSON backup</b> also contains your Friends login and recovery key, so treat it like a password and keep it private. Your character photos are included in the JSON backup so a new phone can restore them, and only the ones you mark Public (with Friends) are ever uploaded.</p>
-<p>The optional <b>encrypted cloud backup</b> works on both the web and Android apps. It uploads only the encrypted result; the passphrase stays on your device.</p>
+<h2 data-i18n="priv.leaves.title">What leaves your device</h2>
+<p data-i18n-html="priv.leaves.p1">Without Friends: nothing, unless you choose to export it. <b>Back up</b> and <b>Export CSV</b> create a file that you save wherever you choose (for example Downloads or Files). That file contains your workout data in plain text, and the <b>JSON backup</b> also contains your Friends login and recovery key, so treat it like a password and keep it private. Your character photos are included in the JSON backup so a new phone can restore them, and only the ones you mark Public (with Friends) are ever uploaded.</p>
+<p data-i18n-html="priv.leaves.p2">The optional <b>encrypted cloud backup</b> works on both the web and Android apps. It uploads only the encrypted result; the passphrase stays on your device.</p>
 
-<h2>Permissions</h2>
-<p>The Android app asks for no special permissions. It keeps the screen on while it is open, and vibrates for feedback. It uses the system photo picker only when you choose a profile, progress or character photo, and the file picker only when you restore a backup. It asks for no camera or storage permission. It uses the internet only for Friends.</p>
+<h2 data-i18n="priv.perm.title">Permissions</h2>
+<p data-i18n="priv.perm.p">The Android app asks for no special permissions. It keeps the screen on while it is open, and vibrates for feedback. It uses the system photo picker only when you choose a profile, progress or character photo, and the file picker only when you restore a backup. It asks for no camera or storage permission. It uses the internet only for Friends.</p>
 
-<h2>Deleting your data</h2>
-<p><b>Friends:</b> Profile &rarr; <b>Delete my account and all my posts</b> removes your profile, stats summary, photos, posts, likes and comments from the server immediately (they disappear from nightly backups within 30 days). You can also delete any single post.</p>
-<p><b>Workouts:</b> uninstall the app (Android), or remove the Home Screen app / clear this site's data in your browser settings (iPhone and other browsers). Workouts are never stored anywhere else, so that deletes them completely. (Delete your Friends account first if you joined.)</p>
+<h2 data-i18n="priv.del.title">Deleting your data</h2>
+<p data-i18n-html="priv.del.p1"><b>Friends:</b> Profile &rarr; <b>Delete my account and all my posts</b> removes your profile, stats summary, photos, posts, likes and comments from the server immediately (they disappear from nightly backups within 30 days). You can also delete any single post.</p>
+<p data-i18n-html="priv.del.p2"><b>Workouts:</b> uninstall the app (Android), or remove the Home Screen app / clear this site's data in your browser settings (iPhone and other browsers). Workouts are never stored anywhere else, so that deletes them completely. (Delete your Friends account first if you joined.)</p>
 
-<h2>Children</h2>
-<p>The app is not directed at children under 13.</p>
+<h2 data-i18n="priv.children.title">Children</h2>
+<p data-i18n="priv.children.p">The app is not directed at children under 13.</p>
 
-<h2>Changes and contact</h2>
-<p>If this policy changes, the new version will be posted on this page. Questions: open an issue at <a href="https://github.com/teo2301/gym-companion/issues">github.com/teo2301/gym-companion</a>.</p>
+<h2 data-i18n="priv.changes.title">Changes and contact</h2>
+<p data-i18n-html="priv.changes.p">If this policy changes, the new version will be posted on this page. Questions: open an issue at <a href="https://github.com/teo2301/gym-companion/issues">github.com/teo2301/gym-companion</a>.</p>
 
-<p><a href="./">← Back to the app</a></p>
-</main></body></html>
+<p><a href="./" data-i18n="priv.back">← Back to the app</a></p>
+<p class="lang" role="group" aria-label="Language" data-i18n-attr="aria-label:settings.language"><button type="button" data-setlang="en" aria-pressed="false">English</button> · <button type="button" data-setlang="it" aria-pressed="false">Italiano</button></p>
+</main>
+<script>
+(function () {
+  function refresh() {
+    I18n.apply(document);
+    document.title = I18n.t('priv.title');
+    document.documentElement.lang = I18n.lang();
+    var bs = document.querySelectorAll('[data-setlang]');
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-setlang') === I18n.lang() ? 'true' : 'false');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-setlang]') : null;
+    if (!b) return;
+    I18n.setLang(b.getAttribute('data-setlang'));
+    refresh();
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refresh); else refresh();
+})();
+</script>
+</body></html>

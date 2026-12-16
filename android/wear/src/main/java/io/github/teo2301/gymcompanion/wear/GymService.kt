@@ -53,6 +53,10 @@ class GymService : Service(), SensorEventListener {
         }
     }
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(Lang.wrap(base))
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -91,10 +95,10 @@ class GymService : Service(), SensorEventListener {
 
     private fun goForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CH, "Workout in progress", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CH, getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = Notification.Builder(this, CH).setContentTitle("Workout in progress").setContentText("Tap to open")
+        val n = Notification.Builder(this, CH).setContentTitle(getString(R.string.notif_title)).setContentText(getString(R.string.notif_text))
             .setSmallIcon(R.drawable.ic_launcher).setOngoing(true).setContentIntent(open).build()
         try { startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH) } catch (e: Exception) {
             try { startForeground(1, n) } catch (e2: Exception) { }

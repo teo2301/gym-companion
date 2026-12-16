@@ -19,6 +19,8 @@ function media(p) { return p ? ORIGIN + p : ''; }
 
 /* ---------- API */
 var inFlight = 0, relinking = false;   // requests still running; set while the owner link waits to reload
+/* the current language, so the server's emails come in it (see /api/auth/start and /api/auth/link) */
+function langCode() { return window.I18n ? I18n.lang() : 'en'; }
 function api(method, path, body, blob) {
   var h = {};
   if (token) h.Authorization = 'Bearer ' + token;
@@ -245,7 +247,7 @@ function joinSheet() {
     var em = $('sEm').value.trim();
     if (!em) { toast(T('soc.enterEmail')); return; }
     this.disabled = true; this.textContent = T('soc.sending');
-    api('POST', '/api/auth/start', {email: em, name: $('sName').value.trim() || undefined}).then(function () {
+    api('POST', '/api/auth/start', {email: em, name: $('sName').value.trim() || undefined, lang: langCode()}).then(function () {
       $('sEmBox').style.display = 'block'; toastOk(T('soc.codeSent')); $('sEmC').focus();
     }).catch(function (err) {
       toast(err.status === 502 ? T('soc.noEmailSetup') : err.message);
@@ -415,7 +417,7 @@ function emailLinkSheet() {
   $('sElGo').onclick = function () {
     var em = $('sEl').value.trim(); if (!em) { toast(T('soc.enterEmail')); return; }
     this.disabled = true;
-    api('POST', '/api/auth/link', {email: em}).then(function () {
+    api('POST', '/api/auth/link', {email: em, lang: langCode()}).then(function () {
       $('sElBox').style.display = 'block'; toastOk(T('soc.codeSent'));
     }).catch(function (err) {
       toast(err.status === 502 ? T('em.noSetup') : err.message);

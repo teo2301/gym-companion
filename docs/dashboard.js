@@ -21,6 +21,19 @@ var state = { token: null, me: null, friends: [], cache: {}, who: null, mweek: 0
 
 /* ---------------------------------------------------------------- helpers */
 function $(id) { return document.getElementById(id); }
+function T(k, v) { return window.I18n ? I18n.t(k, v) : k; }
+function TH(k, v) { return window.I18n ? I18n.h(k, v) : k; }
+function lang() { return window.I18n ? I18n.lang() : 'en'; }
+function loc() { return window.I18n ? I18n.locale() : 'en-GB'; }
+function fnum(v, d) {
+  if (!window.I18n || lang() === 'en') return Number(v).toFixed(d);
+  try { return Number(v).toLocaleString(loc(), { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  catch (e) { return Number(v).toFixed(d); }
+}
+function ntxt(v) {
+  if (!window.I18n || lang() === 'en') return String(v);
+  return I18n.num(v, { maximumFractionDigits: 1 });
+}
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -31,7 +44,7 @@ function initials(name) {
   return String(name || '?').split(/\s+/).map(function (w) { return w[0] || ''; }).join('').slice(0, 2).toUpperCase();
 }
 function n(v, d) { var x = parseFloat(v); return isFinite(x) ? x : (d || 0); }
-function fmt(v) { return Math.round(v).toLocaleString('en-GB'); }
+function fmt(v) { return Math.round(v).toLocaleString(loc()); }
 /* Weights arrive in kg (the app always stores kg). The kg / lb switch in the top bar only changes what is
  * shown; it is kept in this browser. First visit: US English starts in lb, everyone else in kg. */
 var UNIT_KEY = 'gcDashUnits';
@@ -53,12 +66,20 @@ function addDays(s, days) { var d = parseD(s); d.setDate(d.getDate() + days); re
 function monday(s) { var d = parseD(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dstr(d); }
 function niceDate(s, short) {
   var d = parseD(s);
-  if (short) return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  if (short) return d.toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
+  return d.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 function prettyMuscle(k) {
-  return String(k || '').replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); })
+  var en = String(k || '').replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); })
     .replace(/\bDelts\b/, 'Delts').replace(/\bAbs\b/, 'Abs');
+  if (lang() !== 'en' && window.I18n) return I18n.tOr('muscle.' + String(k || ''), en);
+  return en;
+}
+function tierName(t) {
+  t = t || 'Untrained';
+  if (lang() === 'en' || !window.I18n) return t;
+  if (t === 'Untrained') return T('lv.untrained');
+  return I18n.tOr('level.' + String(t).toLowerCase(), t);
 }
 function tierColor(i) { return TIER_COL[i == null || i < 0 ? 0 : Math.min(4, i)]; }
 
@@ -78,9 +99,7 @@ function readToken() {
   try { var j = JSON.parse(raw); if (typeof j === 'string') return j; } catch (e) {}
   return /^[A-Za-z0-9_-]{20,80}$/.test(raw) ? raw : null;
 }
-var NET_HELP = 'Can’t reach the friends server. If this device uses Tailscale, Chrome blocks this page from it: ' +
-  'tap the icon left of the address bar → Permissions (Site settings) → allow Local network access, then reload.';
-function netFail() { var e = new Error(NET_HELP); e.net = true; throw e; }
+function netFail() { var e = new Error(T('dash.netHelp')); e.net = true; throw e; }
 function api(path) {
   return fetch(API + path, { headers: { Authorization: 'Bearer ' + state.token } }).then(readJson, netFail);
 }
@@ -97,15 +116,14 @@ function readJson(r) {
       throw err;
     }
     return j;
-  }, function () { throw new Error('No connection to the friends server'); });
+  }, function () { throw new Error(T('dash.noConn')); });
 }
 
 /* ---------------------------------------------------------------- boot */
 function boot() {
   loadTheme();   // before readToken(), which clears the link's #hash
   if (!API) {
-    $('app').innerHTML = '<div class="center"><div class="signin"><h1>Dashboard unavailable</h1>' +
-      '<p>This build has no friends server configured.</p></div></div>';
+    $('app').innerHTML = unavailableView();
     return;
   }
   state.token = readToken();
@@ -113,7 +131,7 @@ function boot() {
   bootFromToken();
 }
 function bootFromToken() {
-  $('app').innerHTML = '<div class="empty">Loading your dashboard…</div>';
+  $('app').innerHTML = '<div class="empty">' + T('dash.loading') + '</div>';
   api('/api/me').then(function (j) {
     state.me = j.me;
     return api('/api/friends');
@@ -128,10 +146,10 @@ function bootFromToken() {
       clearToken(); state.token = null; state.me = null; state.cache = {};
       render();
       var e = $('siErr');
-      if (e) e.textContent = 'That login has expired. Open a fresh link from the app.';
+      if (e) e.textContent = T('dash.expired');
       return;
     }
-    $('app').innerHTML = '<div class="empty">' + (err.net ? '' : 'Couldn’t reach the friends server.<br><br>') +
+    $('app').innerHTML = '<div class="empty">' + (err.net ? '' : T('dash.cantReach') + '<br><br>') +
       esc(err.message) + '</div>';
   });
 }
@@ -141,7 +159,7 @@ function loadProfiles() {
     return api('/api/users/' + id).then(function (j) {
       state.cache[id] = j;
     }, function (err) {
-      state.cache[id] = { user: { id: id, name: 'Private' }, error: err.message };
+      state.cache[id] = { user: { id: id, name: T('dash.private') }, error: err.message };
     });
   }));
 }
@@ -169,7 +187,8 @@ function heatmap(dayMap, cut) {
   var weeks = 26, end = new Date(); end.setHours(12, 0, 0, 0);
   end.setDate(end.getDate() + (6 - ((end.getDay() + 6) % 7)));     // end on Sunday
   var start = new Date(end); start.setDate(start.getDate() - (weeks * 7 - 1));
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var MONTHS = lang() === 'it' ? ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
+    : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var cols = '', labels = [], prevM = -1, startW = 0;
   for (var w = 0; w < weeks; w++) {
     var wd = new Date(start); wd.setDate(start.getDate() + w * 7);
@@ -184,7 +203,7 @@ function heatmap(dayMap, cut) {
       var key = dstr(day), sets = dayMap[key] || 0, style = '';
       if (!cut || (key >= cut && sets > 0)) style = sets > 0 ? 'background:rgba(var(--volt-rgb),' + Math.min(.9, .2 + sets / 22).toFixed(2) + ')' : '';
       else if (key < cut) style = 'opacity:.3';
-      col += '<i style="' + style + '" title="' + key + (sets ? ' · ' + sets + ' sets' : '') + '"></i>';
+      col += '<i style="' + style + '" title="' + esc(key + (sets ? ' · ' + T('dash.setsTitle', { n: sets }) : '')) + '"></i>';
     }
     cols += '<div class="calw">' + col + '</div>';
   }
@@ -192,7 +211,8 @@ function heatmap(dayMap, cut) {
   var months = labels.map(function (l) {
     return '<span style="width:calc((var(--cell) + 2px) * ' + l.span + ')">' + l.name + '</span>';
   }).join('');
-  var days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (x) { return '<span>' + x + '</span>'; }).join('');
+  var DAYS = lang() === 'it' ? ['L', 'M', 'M', 'G', 'V', 'S', 'D'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  var days = DAYS.map(function (x) { return '<span>' + x + '</span>'; }).join('');
   return '<div class="calwrap"><div class="calm">' + months + '</div><div class="cald">' + days + '</div><div class="cal">' + cols + '</div></div>';
 }
 
@@ -201,7 +221,7 @@ function render() {
   var app = $('app');
   if (!state.token || !state.me) { app.innerHTML = signinView(); wireSignin(); return; }
   var j = state.cache[state.who];
-  app.innerHTML = topBar() + '<div class="wrap">' + (j ? dashboardView(j) : '<div class="empty">Loading…</div>') + footer() + '</div>';
+  app.innerHTML = topBar() + '<div class="wrap">' + (j ? dashboardView(j) : '<div class="empty">' + T('dash.loadingShort') + '</div>') + footer() + '</div>';
   wire();
 }
 /* ---------------------------------------------------------------- themes (same palettes as the app) */
@@ -240,13 +260,14 @@ function applyTheme(t) {
 }
 function themePicker() {
   var cur = state.theme && !state.theme.btn && !state.theme.bg && !state.theme.card ? state.theme.id : '';
-  return '<div class="themes" title="Theme">' + THEMES.map(function (x) {
-    return '<button data-theme-id="' + x[0] + '" aria-label="' + x[1] + ' theme" title="' + x[1] + '" style="background:' + x[2] + '"' +
+  return '<div class="themes" title="' + esc(T('idx.theme')) + '">' + THEMES.map(function (x) {
+    var name = window.I18n ? I18n.tOr('idx.theme.' + x[0], x[1]) : x[1];
+    return '<button data-theme-id="' + x[0] + '" aria-label="' + esc(T('idx.themeAria', { name: name })) + '" title="' + esc(name) + '" style="background:' + x[2] + '"' +
       (x[0] === cur ? ' class="on"' : '') + '></button>';
   }).join('') + '</div>';
 }
 function unitPicker() {
-  return '<div class="units" role="group" aria-label="Weight units">' + ['kg', 'lb'].map(function (u) {
+  return '<div class="units" role="group" aria-label="' + esc(T('settings.units')) + '">' + ['kg', 'lb'].map(function (u) {
     return '<button data-unit-id="' + u + '"' + (u === unit ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + u + '</button>';
   }).join('') + '</div>';
 }
@@ -258,54 +279,72 @@ function pickTheme(id) {
 function topBar() {
   var chips = [{ id: state.me.id, name: state.me.name, avatar: state.me.avatar, me: true }]
     .concat(state.friends.map(function (f) { return { id: f.id, name: f.name, avatar: f.avatar }; }));
-  return '<div class="top"><div class="wrap"><div class="brand"><span class="dot"></span>Sollevo <small>Dashboard</small></div>' +
+  return '<div class="top"><div class="wrap"><div class="brand"><span class="dot"></span>Sollevo <small>' + esc(T('dash.word')) + '</small></div>' +
     '<div class="chips">' + chips.map(function (c) {
       var pj = state.cache[c.id], lv = pj && pj.profile && pj.profile.lv;
       return '<button class="chip' + (c.id === state.who ? ' on' : '') + '" data-who="' + esc(c.id) + '">' +
-        avatarImg(c, 'av') + '<b>' + esc(c.name) + (c.me ? ' (you)' : '') + '</b>' + (lv ? '<i>LV ' + lv + '</i>' : '') + '</button>';
+        avatarImg(c, 'av') + '<b>' + esc(c.name) + (c.me ? ' ' + esc(T('dash.you')) : '') + '</b>' + (lv ? '<i>LV ' + lv + '</i>' : '') + '</button>';
     }).join('') + '</div>' + unitPicker() + themePicker() + '</div></div>';
 }
 function avatarImg(u, cls) {
   if (u && u.avatar) return '<img class="' + cls + '" src="' + esc(media(u.avatar)) + '" alt="">';
   return '<span class="' + cls + '">' + esc(initials(u && u.name)) + '</span>';
 }
+function langSwitch() {
+  var cur = lang();
+  return '<span class="lang" role="group" aria-label="' + esc(T('settings.language')) + '">' +
+    ['en', 'it'].map(function (id) {
+      return '<button type="button" data-setlang="' + id + '" aria-pressed="' + (id === cur ? 'true' : 'false') + '">' +
+        (id === 'en' ? 'English' : 'Italiano') + '</button>';
+    }).join(' · ') + '</span>';
+}
+function unavailableView() {
+  return '<div class="center"><div class="signin"><h1>' + T('dash.unavailable') + '</h1>' +
+    '<p>' + T('dash.noServer') + '</p>' + langSwitch() + '</div></div>';
+}
+function pickLang(id) {
+  if (!window.I18n) return;
+  I18n.setLang(id);
+  document.documentElement.lang = I18n.lang();
+  document.title = T('dash.pageTitle');
+  if (!API) { $('app').innerHTML = unavailableView(); return; }
+  render();
+}
 function footer() {
-  return '<div class="foot"><b>Read-only.</b> This page shows the stats each person chose to share from the Sollevo app (' +
-    'Friends → <i>Share my stats</i>). Workouts, bodyweight history, sleep and heart-rate data are never sent here. ' +
-    'Turn sharing off in the app and friends see only your name and level.</div>';
+  return '<div class="foot">' + TH('dash.footer') + langSwitch() + '</div>';
 }
 
 /* ---------------------------------------------------------------- render: sign in */
 function signinView() {
   return '<div class="center"><div class="signin">' +
-    '<h1>Sollevo <span style="color:var(--volt)">Dashboard</span></h1>' +
-    '<p>Your training — and your friends’ — in one place. Read-only.</p>' +
-    '<label for="siEmail">Email (optional)</label>' +
+    '<h1>Sollevo <span style="color:var(--volt)">' + esc(T('dash.word')) + '</span></h1>' +
+    '<p>' + T('dash.signin.sub') + '</p>' +
+    '<label for="siEmail">' + T('dash.signin.email') + '</label>' +
     '<input class="input" id="siEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">' +
-    '<input class="input" id="siName" placeholder="Display name (only for a new account)" autocomplete="nickname" style="margin-top:8px">' +
-    '<button class="btn" id="siSend">Email me a code</button>' +
-    '<div id="siCodeBox" style="display:none"><label for="siCode">Code from the email</label>' +
+    '<input class="input" id="siName" placeholder="' + esc(T('dash.signin.namePh')) + '" autocomplete="nickname" style="margin-top:8px">' +
+    '<button class="btn" id="siSend">' + T('dash.signin.send') + '</button>' +
+    '<div id="siCodeBox" style="display:none"><label for="siCode">' + T('dash.signin.codeLabel') + '</label>' +
     '<input class="input" id="siCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">' +
-    '<button class="btn" id="siVerify">Sign in</button></div>' +
+    '<button class="btn" id="siVerify">' + T('dash.signin.signIn') + '</button></div>' +
     '<div id="siMsg" class="hint" style="display:none"></div>' +
     '<hr style="border:0;border-top:1px solid var(--line);margin:22px 0">' +
-    '<label for="siDev">Or a device code from the app</label>' +
+    '<label for="siDev">' + T('dash.signin.devLabel') + '</label>' +
     '<input class="input" id="siDev" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
-    '<button class="btn ghost" id="siDevGo">Sign in with device code</button>' +
-    '<details style="margin-top:16px"><summary style="cursor:pointer;color:var(--dim);font-size:12.5px">I have a login link</summary>' +
+    '<button class="btn ghost" id="siDevGo">' + T('dash.signin.devGo') + '</button>' +
+    '<details style="margin-top:16px"><summary style="cursor:pointer;color:var(--dim);font-size:12.5px">' + T('dash.signin.linkSummary') + '</summary>' +
     '<input class="input" id="siTok" placeholder="…dashboard.html#social-login=…" autocomplete="off" spellcheck="false" style="margin-top:8px">' +
-    '<button class="btn ghost" id="siGo">Open dashboard</button></details>' +
+    '<button class="btn ghost" id="siGo">' + T('dash.signin.go') + '</button></details>' +
     '<div class="err" id="siErr"></div>' +
-    '<div class="hint">In the app: <b>Friends → Sign in on another device</b> gives you a device code. ' +
-    'New here? Create an account above. Lost your login? Use your <b>recovery key</b> in the app — it keeps your friends and posts.</div>' +
+    '<div class="hint">' + TH('dash.signin.hint') + '</div>' +
+    langSwitch() +
     '</div></div>';
 }
 function wireSignin() {
   var busy = false;
   function fail(err) {
-    var m = err && err.message || 'Something went wrong';
-    if (err && err.status === 502) m = 'Email sending isn’t set up yet — use a device code from the app.';
-    if (err && err.status === 429) m = 'Too many tries. Wait a few minutes and try again.';
+    var m = err && err.message || T('dash.err.generic');
+    if (err && err.status === 502) m = T('dash.err.noEmail');
+    if (err && err.status === 429) m = T('dash.err.tooMany');
     $('siErr').textContent = m;
   }
   function done(j) {
@@ -315,42 +354,42 @@ function wireSignin() {
   }
   function emailOf() {
     var v = $('siEmail').value.trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { $('siErr').textContent = 'Enter a valid email address.'; return null; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { $('siErr').textContent = T('dash.err.email'); return null; }
     return v;
   }
   $('siSend').onclick = function () {
     if (busy) return;
     var email = emailOf(); if (!email) return;
-    busy = true; $('siErr').textContent = ''; $('siSend').textContent = 'Sending…';
+    busy = true; $('siErr').textContent = ''; $('siSend').textContent = T('dash.signin.sending');
     apiPublic('/api/auth/start', { email: email, name: $('siName').value.trim() || undefined }).then(function () {
       $('siCodeBox').style.display = 'block';
       $('siMsg').style.display = 'block';
-      $('siMsg').textContent = 'We emailed a 6-digit code to ' + email + '. It expires in 10 minutes.';
+      $('siMsg').textContent = T('dash.signin.sent', { email: email });
       $('siCode').focus();
-    }).catch(fail).then(function () { busy = false; $('siSend').textContent = 'Email me a code'; });
+    }).catch(fail).then(function () { busy = false; $('siSend').textContent = T('dash.signin.send'); });
   };
   $('siVerify').onclick = function () {
     if (busy) return;
     var email = emailOf(); if (!email) return;
     var code = $('siCode').value.replace(/\D/g, '');
-    if (code.length !== 6) { $('siErr').textContent = 'Enter the 6-digit code.'; return; }
-    busy = true; $('siErr').textContent = ''; $('siVerify').textContent = 'Signing in…';
+    if (code.length !== 6) { $('siErr').textContent = T('dash.err.code'); return; }
+    busy = true; $('siErr').textContent = ''; $('siVerify').textContent = T('dash.signin.signingIn');
     apiPublic('/api/auth/verify', { email: email, code: code, name: $('siName').value.trim() || undefined })
-      .then(done).catch(fail).then(function () { busy = false; if ($('siVerify')) $('siVerify').textContent = 'Sign in'; });
+      .then(done).catch(fail).then(function () { busy = false; if ($('siVerify')) $('siVerify').textContent = T('dash.signin.signIn'); });
   };
   $('siDevGo').onclick = function () {
     if (busy) return;
     var code = $('siDev').value.replace(/[^A-Za-z0-9]/g, '');
-    if (code.length !== 8) { $('siErr').textContent = 'Enter the 8-character code from the app.'; return; }
-    busy = true; $('siErr').textContent = ''; $('siDevGo').textContent = 'Signing in…';
+    if (code.length !== 8) { $('siErr').textContent = T('dash.err.devCode'); return; }
+    busy = true; $('siErr').textContent = ''; $('siDevGo').textContent = T('dash.signin.signingIn');
     apiPublic('/api/auth/device/redeem', { code: code }).then(done).catch(fail)
-      .then(function () { busy = false; if ($('siDevGo')) $('siDevGo').textContent = 'Sign in with device code'; });
+      .then(function () { busy = false; if ($('siDevGo')) $('siDevGo').textContent = T('dash.signin.devGo'); });
   };
   $('siGo').onclick = function () {
     var v = $('siTok').value.trim();
     var m = v.match(/social-login=([A-Za-z0-9_-]{20,80})/);
     var t = m ? m[1] : v;
-    if (!/^[A-Za-z0-9_-]{20,80}$/.test(t)) { $('siErr').textContent = 'That doesn’t look like a login link.'; return; }
+    if (!/^[A-Za-z0-9_-]{20,80}$/.test(t)) { $('siErr').textContent = T('dash.err.link'); return; }
     state.token = t; setToken(t); $('siErr').textContent = '';
     bootFromToken();
   };
@@ -371,48 +410,48 @@ function hero(j) {
   var streak = (prof.week && prof.week.streak_weeks) || (prof.stats && prof.stats.streak_weeks) || 0;
   var workouts = (prof.stats && prof.stats.workouts) || daysOf(prof).length;
   var lv = n(prof.lv), xp = Math.max(0, Math.min(1, n(prof.xp))), pct = (xp * 100).toFixed(1);
+  var toLv = T('dash.toLv', { pct: Math.round(xp * 100), lv: lv + 1 });
   return '<div class="hero">' +
-    '<div class="hero-id"><div class="ring" style="--p:' + pct + '%" title="' + Math.round(xp * 100) + '% to LV ' + (lv + 1) + '">' +
+    '<div class="hero-id"><div class="ring" style="--p:' + pct + '%" title="' + esc(toLv) + '">' +
       avatarImg(u, 'avatar') + '<span class="ringlv">' + lv + '</span></div>' +
       '<div><h1>' + esc(u.name) + '</h1><div class="facts">' +
-        '<span>Since <b>' + esc(since) + '</b></span>' +
-        '<span><b>' + fmt(workouts) + '</b> workouts</span>' +
-        '<span><b>' + fmt(streak) + '</b>-week streak</span>' +
-        (j.updated ? '<span>Updated <b>' + esc(niceDate(dstr(new Date(j.updated)))) + '</b></span>' : '') +
+        '<span>' + T('dash.since') + ' <b>' + esc(since) + '</b></span>' +
+        '<span>' + TH('dash.workoutsFact', { n: fmt(workouts) }) + '</span>' +
+        '<span>' + TH('dash.streakFact', { n: fmt(streak) }) + '</span>' +
+        (j.updated ? '<span>' + TH('dash.updatedFact', { date: niceDate(dstr(new Date(j.updated))) }) + '</span>' : '') +
       '</div></div></div>' +
-    '<div class="level"><div class="lvtop"><span class="lvl">LV ' + lv + '</span><span class="tier">' + esc(prof.tier || 'Untrained') + '</span></div>' +
+    '<div class="level"><div class="lvtop"><span class="lvl">LV ' + lv + '</span><span class="tier">' + esc(tierName(prof.tier)) + '</span></div>' +
       '<div class="ruler"><i class="fill" style="width:' + pct + '%"></i><i class="mark" style="left:' + pct + '%"></i></div>' +
-      '<div class="lvfoot"><span>' + Math.round(xp * 100) + '% to LV ' + (lv + 1) + '</span><span>50</span></div>' +
+      '<div class="lvfoot"><span>' + esc(toLv) + '</span><span>50</span></div>' +
     '</div></div>';
 }
 function dashboardView(j) {
   var prof = j.profile, head = hero(j);
   if (!prof) {
-    return head + '<div class="notice">' + esc(j.user.name) +
-      ' hasn’t shared their stats yet. When they turn on <b>Share my stats</b> in the app, their progress appears here.</div>';
+    return head + '<div class="notice">' + TH('dash.notShared', { name: j.user.name }) + '</div>';
   }
   if (prof.shared === false) {
-    return head + '<div class="notice"><b>' + esc(j.user.name) +
-      '</b> shares only their name and level. The detailed progress stays private.</div>';
+    return head + '<div class="notice">' + TH('dash.onlyName', { name: j.user.name }) + '</div>';
   }
+  var msub = state.mweek ? T('dash.sec.musclesLast') : T('dash.sec.musclesThis');
   return head + '<div class="sheet">' +
-    section('Body', 'Current weight and the main lifts relative to it', bodyCard(prof)) +
-    section('Consistency', 'Last 26 weeks. Brighter means more sets.', consistencyCard(prof)) +
-    section('Muscles', state.mweek ? 'Working sets last week' : 'Working sets this week', muscleMapCard(prof), weekSwitch()) +
-    section('Workouts', 'The most recent shared sessions', recentCard(prof)) +
-    section('Records', 'Latest personal bests', prCard(prof)) +
-    section('Exercises', 'Best set, estimated 1RM and sessions', exerciseCard(prof)) +
+    section(T('dash.sec.body'), T('dash.sec.bodySub'), bodyCard(prof)) +
+    section(T('dash.sec.consistency'), T('dash.sec.consistencySub'), consistencyCard(prof)) +
+    section(T('dash.sec.muscles'), msub, muscleMapCard(prof), weekSwitch()) +
+    section(T('dash.sec.workouts'), T('dash.sec.workoutsSub'), recentCard(prof)) +
+    section(T('dash.sec.records'), T('dash.sec.recordsSub'), prCard(prof)) +
+    section(T('dash.sec.exercises'), T('dash.sec.exercisesSub'), exerciseCard(prof)) +
   '</div>';
 }
 /** Current bodyweight big, then the main lifts as multiples of it (estimated 1RM ÷ bodyweight). */
 function bodyCard(prof) {
   var b = prof.body || {};
-  if (!b.bw && !b.ht && !b.fav) return '<div class="empty">Bodyweight isn’t shared.</div>';
-  var facts = (b.ht ? '<span>Height <b>' + Math.round(n(b.ht)) + ' cm</b></span>' : '') +
-    (b.bw && b.ht ? '<span>BMI <b>' + (n(b.bw) / Math.pow(n(b.ht) / 100, 2)).toFixed(1) + '</b></span>' : '') +
-    (b.fav ? '<span>Favourite <b>' + esc(shortLift(b.fav)) + '</b></span>' : '');
-  var main = '<div class="spec-main"><div class="k">Current</div>' +
-    (b.bw ? '<div class="huge">' + cw(b.bw).toFixed(1) + '<span>' + unit + '</span></div>' : '<div class="huge">—</div>') +
+  if (!b.bw && !b.ht && !b.fav) return '<div class="empty">' + T('dash.empty.bw') + '</div>';
+  var facts = (b.ht ? '<span>' + TH('dash.height', { v: Math.round(n(b.ht)) }) + '</span>' : '') +
+    (b.bw && b.ht ? '<span>' + TH('dash.bmi', { v: fnum(n(b.bw) / Math.pow(n(b.ht) / 100, 2), 1) }) + '</span>' : '') +
+    (b.fav ? '<span>' + TH('dash.favourite', { name: shortLift(b.fav) }) + '</span>' : '');
+  var main = '<div class="spec-main"><div class="k">' + T('dash.current') + '</div>' +
+    (b.bw ? '<div class="huge">' + fnum(cw(b.bw), 1) + '<span>' + unit + '</span></div>' : '<div class="huge">—</div>') +
     (facts ? '<div class="facts2">' + facts + '</div>' : '') + '</div>';
   // one lift per movement: the plain version if logged, else the closest variant
   var lifts = b.bw ? findLifts(prof, [[/^bench press/i, /bench press/i], [/^squat/i, /squat/i], [/^deadlift/i, /deadlift/i],
@@ -420,8 +459,8 @@ function bodyCard(prof) {
   var ratios = lifts.length ? '<div class="spec-grid">' + lifts.map(function (e) {
     var r = n(e.best_e1rm) / n(b.bw);
     return '<div class="spec-cell"><div class="n">' + esc(shortLift(e.name)) + '</div>' +
-      '<div class="v">' + r.toFixed(2) + '<span>× bw</span></div>' +
-      '<div class="s">e1RM ' + Math.round(cw(e.best_e1rm)) + ' ' + unit + '</div>' +
+      '<div class="v">' + fnum(r, 2) + '<span>' + T('dash.bwUnit') + '</span></div>' +
+      '<div class="s">' + T('dash.e1rmLine', { w: String(Math.round(cw(e.best_e1rm))), unit: unit }) + '</div>' +
       '<div class="bar"><i style="width:' + Math.min(100, r / 2.5 * 100).toFixed(0) + '%"></i></div></div>';
   }).join('') + '</div>' : '';
   return '<div class="spec">' + main + ratios + '</div>';
@@ -430,15 +469,15 @@ function consistencyCard(prof) {
   var map = {};
   daysOf(prof).forEach(function (d) { if (d.d) map[d.d] = (map[d.d] || 0) + n(d.s); });
   var wk = prof.week || {}, st = prof.stats || {};
-  var stat = function (v, l) { return '<div><b>' + v + '</b><small>' + l + '</small></div>'; };
+  var stat = function (v, l) { return '<div><b>' + v + '</b><small>' + esc(l) + '</small></div>'; };
   return '<div class="statline">' +
-    stat(fmt(wk.workouts || 0), 'this week') + stat(fmt(wk.streak_weeks || st.streak_weeks || 0), 'week streak') +
-    stat(fmt(wk.best_week || 0), 'best week') + stat(n(wk.avg_workouts_12w || st.avg_week).toFixed(1), 'a week (12w)') +
+    stat(fmt(wk.workouts || 0), T('dash.stat.thisWeek')) + stat(fmt(wk.streak_weeks || st.streak_weeks || 0), T('dash.stat.weekStreak')) +
+    stat(fmt(wk.best_week || 0), T('dash.stat.bestWeek')) + stat(fnum(n(wk.avg_workouts_12w || st.avg_week), 1), T('dash.stat.perWeek12')) +
   '</div>' + heatmap(map, '');
 }
 function weekSwitch() {
-  return '<div class="mini">' + [[0, 'This week'], [1, 'Last week']].map(function (o) {
-    return '<button data-wk="' + o[0] + '" class="' + (o[0] === state.mweek ? 'on' : '') + '">' + o[1] + '</button>';
+  return '<div class="mini">' + [[0, T('dash.week.this')], [1, T('dash.week.last')]].map(function (o) {
+    return '<button data-wk="' + o[0] + '" class="' + (o[0] === state.mweek ? 'on' : '') + '">' + esc(o[1]) + '</button>';
   }).join('') + '</div>';
 }
 /** Front/back body map (the app's BodyMap) shaded by working sets per muscle for the chosen week. */
@@ -459,9 +498,9 @@ function muscleMapCard(prof) {
   }
   var list = keys.length ? keys.map(function (k) {
     var v = n(sets[k]), pct = Math.max(2, Math.min(100, 100 * v / max));
-    return '<div class="mrow"><span class="n">' + esc(prettyMuscle(k)) + '</span><b>' + (Math.round(v * 2) / 2) + '</b>' +
+    return '<div class="mrow"><span class="n">' + esc(prettyMuscle(k)) + '</span><b>' + esc(ntxt(Math.round(v * 2) / 2)) + '</b>' +
       '<span class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></span></div>';
-  }).join('') : '<div class="empty">No sets logged ' + (state.mweek ? 'last week' : 'this week yet') + '.</div>';
+  }).join('') : '<div class="empty">' + (state.mweek ? T('dash.noSetsLast') : T('dash.noSetsThis')) + '</div>';
   return '<div class="mmap">' + fig + '<div class="mlist">' + list + '</div></div>';
 }
 /** groups: [[preferred regex, fallback regex, ...], ...] -> the first exercise matching each group (in order of preference). */
@@ -476,23 +515,23 @@ function findLifts(prof, groups) {
   return out;
 }
 function shortLift(name) { return String(name).replace(/\s*\(.*?\)\s*/g, ' ').trim(); }
-function kgTxt(w) { return String(Math.round(cw(w) * 10) / 10); }
+function kgTxt(w) { return ntxt(Math.round(cw(w) * 10) / 10); }
 /** Latest workouts as a ledger: date, session, volume, time, sets and the main lifts. */
 function recentCard(prof) {
   var ws = (prof.workouts || []).filter(function (w) { return w && w.date; })
     .sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 8);
-  if (!ws.length) return '<div class="empty">No workouts shared yet.</div>';
+  if (!ws.length) return '<div class="empty">' + T('dash.empty.recent') + '</div>';
   return '<div class="wtable">' +
-    '<div class="wrow whead"><span>Date</span><span>Workout</span><span class="r">Volume</span><span class="r">Time</span><span class="r">Sets</span></div>' +
+    '<div class="wrow whead"><span>' + T('dash.col.date') + '</span><span>' + T('dash.col.workout') + '</span><span class="r">' + T('dash.col.volume') + '</span><span class="r">' + T('dash.col.time') + '</span><span class="r">' + T('dash.col.sets') + '</span></div>' +
     ws.map(function (w) {
-      var day = parseD(w.date).toLocaleDateString('en-GB', { weekday: 'short' });
+      var day = parseD(w.date).toLocaleDateString(loc(), { weekday: 'short' });
       var lifts = (w.lifts || []).slice(0, 3).map(function (l) {
-        return esc(shortLift(l.name)) + ' ' + (n(l.w) ? kgTxt(l.w) + '×' + n(l.r) : n(l.r) + ' reps');
+        return esc(shortLift(l.name)) + ' ' + (n(l.w) ? kgTxt(l.w) + '×' + n(l.r) : T('dash.repsN', { n: String(n(l.r)) }));
       }).join(' · ');
       return '<div class="wrow">' +
         '<div class="wd">' + esc(day) + '<b>' + esc(niceDate(w.date, true)) + '</b></div>' +
-        '<div class="wt"><b>' + esc(w.title || 'Workout') + '</b>' +
-          (w.prs && w.prs.length ? '<span class="prflag">★ ' + w.prs.length + ' PR</span>' : '') +
+        '<div class="wt"><b>' + esc(w.title || T('dash.workout')) + '</b>' +
+          (w.prs && w.prs.length ? '<span class="prflag">' + esc(T('dash.prFlag', { n: w.prs.length })) + '</span>' : '') +
           (lifts ? '<div class="wl">' + lifts + '</div>' : '') + '</div>' +
         '<div class="wv">' + (n(w.volume) ? fmt(cw(w.volume)) + '<small>' + unit + '</small>' : '—') + '</div>' +
         '<div class="wm">' + (n(w.minutes) ? Math.round(n(w.minutes)) + ' min' : '—') + '</div>' +
@@ -513,13 +552,13 @@ function prCard(prof) {
   });
   list.sort(function (a, b) { return b.date.localeCompare(a.date); });
   list = list.slice(0, 10);
-  if (!list.length) return '<div class="empty">No PRs yet — keep pushing.</div>';
+  if (!list.length) return '<div class="empty">' + T('dash.pr.empty') + '</div>';
   return '<div class="prtable">' + list.map(function (p) {
-    var tag = p.kinds.weight && p.kinds.e1rm ? 'Heaviest + best 1RM' : p.kinds.weight ? 'Heaviest' : 'Best 1RM';
+    var tag = p.kinds.weight && p.kinds.e1rm ? T('dash.pr.both') : p.kinds.weight ? T('dash.pr.heaviest') : T('dash.pr.best');
     return '<div class="prrow">' +
       '<span class="dt">' + esc(niceDate(p.date, true)) + '</span>' +
       '<span class="ex">' + esc(shortLift(p.ex)) + '</span>' +
-      '<span class="tag">' + tag + '</span>' +
+      '<span class="tag">' + esc(tag) + '</span>' +
       '<span class="set">' + kgTxt(p.w) + '<small>' + unit + '</small> × ' + n(p.r) + '</span>' +
       '<span class="e1">1RM <b>' + Math.round(cw(p.e1rm)) + '</b> ' + unit + '</span>' +
     '</div>';
@@ -529,8 +568,8 @@ function prCard(prof) {
 function exerciseCard(prof) {
   var ex = ((prof.progress && prof.progress.stats && prof.progress.stats.exercises) || []).filter(function (e) { return n(e.best_e1rm) > 0; })
     .sort(function (a, b) { return n(b.best_e1rm) - n(a.best_e1rm); }).slice(0, 14);
-  if (!ex.length) return '<div class="empty">No exercise data shared.</div>';
-  return '<div class="tscroll"><table><thead><tr><th>Exercise</th><th class="r">Best e1RM</th><th class="r">Heaviest</th><th class="r col-sessions">Sessions</th><th class="r col-last">Last</th></tr></thead><tbody>' +
+  if (!ex.length) return '<div class="empty">' + T('dash.empty.ex') + '</div>';
+  return '<div class="tscroll"><table><thead><tr><th>' + T('dash.ex.exercise') + '</th><th class="r">' + T('dash.ex.best') + '</th><th class="r">' + T('dash.ex.heaviest') + '</th><th class="r col-sessions">' + T('dash.ex.sessions') + '</th><th class="r col-last">' + T('dash.ex.last') + '</th></tr></thead><tbody>' +
     ex.map(function (e) {
       return '<tr><td>' + esc(e.name) + '</td><td class="r">' + Math.round(cw(e.best_e1rm)) + ' ' + unit + '</td>' +
         '<td class="r">' + (n(e.heaviest) ? Math.round(cw(e.heaviest)) + ' ' + unit : '—') + '</td>' +
@@ -559,5 +598,10 @@ function wire() {
 }
 
 /* ---------------------------------------------------------------- go */
+document.addEventListener('click', function (e) {
+  var b = e.target && e.target.closest ? e.target.closest('[data-setlang]') : null;
+  if (!b) return;
+  pickLang(b.getAttribute('data-setlang'));
+});
 boot();
 })();
