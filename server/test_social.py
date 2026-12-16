@@ -398,6 +398,22 @@ def main():
         pv = call(base, "GET", "/api/users/%s" % b_me["id"], token=A)[1]["profile"]
         check(pv.get("shared") is False and "achievements" not in pv and "bg" not in pv,
               "Share my stats off keeps achievements and the scene private")
+        # phase 2: shared routines (their own switch): whitelisted, cleaned, kept even when Share my stats is off
+        rlist = [{"name": "Push A", "exercises": ["Bench Press (Barbell)", {"name": "Lateral Raise (Dumbbell)", "ss": "a"}, {"name": "Bad", "ss": "AB"}, {"name": ""}, 5]},
+                 {"name": "", "exercises": ["X"]}, {"name": "Empty", "exercises": []}, "junk",
+                 {"name": "Big", "exercises": ["E%d" % i for i in range(30)], "secret": "x"}]
+        call(base, "PUT", "/api/me/profile", dict(prof, routines=rlist, routineSecret="LEAK"), token=B)
+        pv = call(base, "GET", "/api/users/%s" % b_me["id"], token=A)[1]["profile"]
+        check(pv.get("routines") == [{"name": "Push A", "exercises": ["Bench Press (Barbell)", {"name": "Lateral Raise (Dumbbell)", "ss": "A"}, "Bad"]},
+                                     {"name": "Big", "exercises": ["E%d" % i for i in range(20)]}],
+              "routines whitelisted: cleaned exercises, one-letter superset, 20-item cap")
+        check("LEAK" not in json.dumps(pv) and "routineSecret" not in json.dumps(pv) and "secret" not in json.dumps(pv.get("routines")),
+              "routines: nothing outside the whitelist survives")
+        call(base, "PUT", "/api/me/profile", dict(prof, shared=False, routines=[{"name": "Legs", "exercises": [{"name": "Squat (Barbell)", "ss": "a"}]}]), token=B)
+        pv = call(base, "GET", "/api/users/%s" % b_me["id"], token=A)[1]["profile"]
+        check(pv.get("shared") is False and pv.get("routines") == [{"name": "Legs", "exercises": [{"name": "Squat (Barbell)", "ss": "A"}]}],
+              "Share my routines is independent: still shared with Share my stats off")
+        call(base, "PUT", "/api/me/profile", prof, token=B)
         call(base, "PUT", "/api/me/profile", prof, token=B)
         check(call(base, "GET", "/api/users/%s" % b_me["id"], token=C)[0] == 404, "non-friend cannot view a profile")
         # older-app snapshot (no `days`): calendar falls back to its recent workouts

@@ -319,6 +319,25 @@ def main():
         A.check("#meShareStats"); A.wait_for_function("!document.getElementById('meShareStats').disabled", timeout=8000)
         B.evaluate("Social.profile(%r)" % a_id); B.wait_for_selector("#pvCal .gcd", timeout=8000)
         check(True, "Share my stats back on: calendar is back")
+
+        # --- Share my routines (off by default): Bob sees Alice's routines on her profile and adds one to his own
+        A.evaluate("GymProfile.open()"); A.wait_for_selector("#meShareRout", timeout=8000)
+        check(not A.is_checked("#meShareRout"), "Share my routines is off by default")
+        B.evaluate("Social.profile(%r)" % a_id); B.wait_for_selector("#pvCal .gcd", timeout=8000)
+        check(B.locator("#pvRoutines").count() == 0, "no routines shared by default")
+        A.check("#meShareRout"); A.wait_for_function("!document.getElementById('meShareRout').disabled", timeout=8000)
+        B.evaluate("Social.profile(%r)" % a_id); B.wait_for_selector("#pvRoutines .pgrout", timeout=8000)
+        ar = A.evaluate("RoutineShare.myRoutines().then(function (l) { return l.length; })")
+        check(ar > 0 and B.locator("#pvRoutines .pgrout").count() == ar, "Bob sees Alice's shared routines")
+        before = B.evaluate("Store.get('routines').then(function (c) { return Object.keys((c && c.templates) || {}).length; })")
+        B.locator("#pvRoutines .pgrout").first.click(); B.wait_for_selector("#riAdd", timeout=5000)
+        B.click("#riAdd"); B.wait_for_function("!document.getElementById('sheet').classList.contains('on')", timeout=8000)
+        after = B.evaluate("Store.get('routines').then(function (c) { return Object.keys((c && c.templates) || {}).length; })")
+        check(after == before + 1, "Bob added Alice's shared routine to his own")
+        B.screenshot(path=SHOTS / "social-10b-bob-added-routine.png")
+        A.uncheck("#meShareRout"); A.wait_for_function("!document.getElementById('meShareRout').disabled", timeout=8000)
+        B.evaluate("Social.profile(%r)" % a_id); B.wait_for_selector("#pvCal .gcd", timeout=8000)
+        check(B.locator("#pvRoutines").count() == 0, "turning Share my routines off hides them for Bob")
         B.evaluate("closeSheet()"); A.evaluate("GymBack()")
 
         # --- owner path: Alice is the owner; the app links to her private server; calendar back-dating syncs there

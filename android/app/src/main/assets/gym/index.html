@@ -643,6 +643,7 @@ textarea.txt{min-height:96px;resize:none}
 <script src="cloud.js"></script>
 <script src="pwa.js"></script>
 <script src="social.js"></script>
+<script src="shareRoutine.js"></script>
 <script src="challenges.js"></script>
 <script src="charts.js"></script>
 <script src="bodymeas.js"></script>
@@ -1123,11 +1124,11 @@ function favSelect(id, current) {
     FAV_LIFTS.map(function (n) { return '<option value="' + esc(n) + '"' + (n === current ? ' selected' : '') + '>' + esc(exn(n)) + '</option>'; }).join('') + '</select>';
 }
 /* ---------- Help: how to use the app (plain topics; the first one is open) */
-/* Help topics: lang/*.json help.<topic>.title and one key per bullet (HTML). i18n-keys: help.achieve.1 help.achieve.2 help.achieve.3 help.achieve.4 help.achieve.5 help.achieve.title help.backup.1 help.backup.5 help.backup.6 help.backup.7 help.backup.title help.body.1 help.body.2 help.body.title help.calendar.1 help.calendar.2 help.calendar.3 help.calendar.4 help.calendar.5 help.calendar.title help.friends.1 help.friends.2 help.friends.3 help.friends.4 help.friends.5 help.friends.6 help.friends.title help.import help.notes help.photos.1 help.photos.2 help.photos.3 help.photos.4 help.photos.title help.privacy.1 help.privacy.2 help.privacy.3 help.privacy.title help.progress.1 help.progress.2 help.progress.3 help.progress.4 help.progress.5 help.progress.6 help.progress.7 help.progress.8 help.progress.9 help.progress.title help.routines.1 help.routines.2 help.routines.3 help.routines.title help.settings.1 help.settings.2 help.settings.3 help.settings.4 help.settings.5 help.settings.6 help.settings.7 help.settings.title help.start.1 help.start.2 help.start.3 help.start.4 help.start.5 help.start.6 help.start.title help.swap help.watch.1 help.watch.2 help.watch.3 help.watch.4 help.watch.title help.webAndroid.1 help.webAndroid.2 help.webAndroid.3 help.webAndroid.4 help.webAndroid.title help.workout.1 help.workout.2 help.workout.3 help.workout.4 help.workout.5 help.workout.6 help.workout.7 help.workout.8 help.workout.title */
+/* Help topics: lang/*.json help.<topic>.title and one key per bullet (HTML). i18n-keys: help.achieve.1 help.achieve.2 help.achieve.3 help.achieve.4 help.achieve.5 help.achieve.title help.backup.1 help.backup.5 help.backup.6 help.backup.7 help.backup.title help.body.1 help.body.2 help.body.title help.calendar.1 help.calendar.2 help.calendar.3 help.calendar.4 help.calendar.5 help.calendar.title help.friends.1 help.friends.2 help.friends.3 help.friends.4 help.friends.5 help.friends.6 help.friends.title help.import help.notes help.photos.1 help.photos.2 help.photos.3 help.photos.4 help.photos.title help.privacy.1 help.privacy.2 help.privacy.3 help.privacy.title help.progress.1 help.progress.2 help.progress.3 help.progress.4 help.progress.5 help.progress.6 help.progress.7 help.progress.8 help.progress.9 help.progress.title help.routines.1 help.routines.2 help.routines.3 help.routines.4 help.routines.title help.settings.1 help.settings.2 help.settings.3 help.settings.4 help.settings.5 help.settings.6 help.settings.7 help.settings.title help.start.1 help.start.2 help.start.3 help.start.4 help.start.5 help.start.6 help.start.title help.swap help.watch.1 help.watch.2 help.watch.3 help.watch.4 help.watch.title help.webAndroid.1 help.webAndroid.2 help.webAndroid.3 help.webAndroid.4 help.webAndroid.title help.workout.1 help.workout.2 help.workout.3 help.workout.4 help.workout.5 help.workout.6 help.workout.7 help.workout.8 help.workout.title */
 var HELP_TOPICS = [
   ['start', ['help.start.1', 'help.start.2', 'help.start.3', 'help.start.4', 'help.start.5', 'help.start.6']],
   ['workout', ['help.workout.1', 'help.workout.2', 'help.workout.3', 'help.workout.4', 'help.workout.5', 'help.workout.6', 'help.workout.7', 'help.workout.8']],
-  ['routines', ['help.routines.1', 'help.routines.2', 'help.routines.3']],
+  ['routines', ['help.routines.1', 'help.routines.2', 'help.routines.3', 'help.routines.4']],
   ['progress', ['help.progress.1', 'help.progress.2', 'help.progress.3', 'help.progress.4', 'help.progress.5', 'help.progress.6', 'help.progress.7', 'help.progress.8', 'help.progress.9']],
   ['calendar', ['help.calendar.1', 'help.calendar.2', 'help.calendar.3', 'help.calendar.4', 'help.calendar.5']],
   ['achieve', ['help.achieve.1', 'help.achieve.2', 'help.achieve.3', 'help.achieve.4', 'help.achieve.5']],
@@ -1588,6 +1589,7 @@ function loadPlan() {
   Store.plan().then(function (p) {
     plan = p; MN = p.muscle_names || MN; renderHome(); loadProgress();
     if (live && !live.finished) { todaySig = ''; render(); }
+    if (window.RoutineShare) RoutineShare.settle();       // a routine link (#r=…) waits for the plan
   }).catch(function () { $('hellosub').textContent = tr(IS_PUBLIC ? 'home.localErr' : 'home.serverErr'); });
 }
 /* ---------- header: "Hi <your name>" + live date/time (no time-of-day greeting) */
@@ -1735,9 +1737,12 @@ function preview(r) {
     r.exercises.map(function (e) {
       return '<div class="prow"><div>' + esc(exn(e.name)) + (e.warmup && e.warmup.length ? '<br><small style="color:var(--dim)">' + trh('preview.warmups', {n: e.warmup.length}) + '</small>' : '') +
         '</div><span class="num">' + setsTxt(e.target) + '<br>' + esc(coachTx(e.why)) + '</span></div>';
-    }).join('') + '<button class="log" id="pStart" style="margin-top:18px">' + trh('preview.start') + '</button><button class="finish" id="pEdit" style="margin-top:10px">' + trh('preview.edit') + '</button>');
+    }).join('') + '<button class="log" id="pStart" style="margin-top:18px">' + trh('preview.start') + '</button>' +
+    '<button class="finish" id="pShare" style="margin-top:10px">' + trh('shr.share') + '</button>' +
+    '<button class="finish" id="pEdit" style="margin-top:10px">' + trh('preview.edit') + '</button>');
   drawMap($('pMap'), exFills(r.exercises));
   $('pStart').onclick = function () { buzz(15); closeSheet(); start(r.name); };
+  $('pShare').onclick = function () { buzz(); if (window.RoutineShare) RoutineShare.share(r); };
   $('pEdit').onclick = function () { buzz(); editor(r); };
 }
 /* Quick cardio: start a cardio workout on a machine, or add it to the workout that's running */

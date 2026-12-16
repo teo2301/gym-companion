@@ -503,12 +503,14 @@ def clean_profile(b):
     and (v1.19) the dated workout list for the calendar + the numbers behind every Progress card. Everything is
     re-built field by field from known keys with clamped numbers and short cleaned strings; nothing else survives.
     {shared: false} (the "Share my stats" switch is off) keeps only the name (on the account) and the level.
-    The optional "body" block (weight / height / favourite lift) is accepted only when shared is on."""
+    The optional "body" block (weight / height / favourite lift) is accepted only when shared is on. The optional
+    "routines" list (the "Share my routines" switch) is independent and kept either way."""
     b = b if isinstance(b, dict) else {}
     base = {"lv": _num(b.get("lv"), 0, 50), "tier": clean_text(b.get("tier"), 20),
             "score": _num(b.get("score"), -1, 5, 3), "xp": _num(b.get("xp"), 0, 1, 3)}
+    routines = clean_routines(b.get("routines"))
     if b.get("shared") is False:
-        return dict(base, shared=False)
+        return dict(base, shared=False, **({"routines": routines} if routines else {}))
     muscles = []
     for m in (b.get("muscles") or [])[:30]:
         if isinstance(m, dict) and m.get("name"):
@@ -546,6 +548,35 @@ def clean_profile(b):
     scene = str(b.get("bg") or "").strip().lower()
     if scene in SCENE_IDS:
         out["bg"] = scene
+    if routines:
+        out["routines"] = routines
+    return out
+
+
+def clean_routines(list_):
+    """Shared routines (optional; the "Share my routines" switch, independent of "Share my stats"):
+    at most 20 routines of 40-char names, each 1-20 exercises; an exercise is a name or {name, ss} with a
+    one-letter superset group. Anything else is dropped."""
+    out = []
+    for r in (list_ if isinstance(list_, list) else [])[:20]:
+        if not isinstance(r, dict):
+            continue
+        name = clean_text(r.get("name"), 40)
+        exs = []
+        for x in (r.get("exercises") if isinstance(r.get("exercises"), list) else [])[:20]:
+            ss = ""
+            if isinstance(x, str):
+                nm = clean_text(x, 80)
+            elif isinstance(x, dict):
+                nm = clean_text(x.get("name"), 80)
+                g = str(x.get("ss") or "").strip().upper()
+                ss = g if len(g) == 1 and "A" <= g <= "Z" else ""
+            else:
+                continue
+            if nm:
+                exs.append({"name": nm, "ss": ss} if ss else nm)
+        if name and exs:
+            out.append({"name": name, "exercises": exs[:20]})
     return out
 
 

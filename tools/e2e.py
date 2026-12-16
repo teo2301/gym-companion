@@ -2318,6 +2318,85 @@ def run_i18n(pw, engine: str, device: str, url: str) -> list[str]:
     return problems
 
 
+def run_routine_share(pw, engine: str, device: str, url: str) -> list[str]:
+    """Routine sharing (phase 2): a routine from the Home preview gives #r=<compressed routine>; a second phone
+    opens the link, sees the routine, adds it to its own routines; importing again makes "Name (2)"."""
+    problems: list[str] = []
+    browser = getattr(pw, engine).launch()
+    init = "Object.defineProperty(navigator, 'share', {value: undefined, configurable: true});" \
+           "Object.defineProperty(navigator, 'clipboard', {value: {writeText: function (t) { window.__copied = t; return Promise.resolve(); }}, configurable: true});"
+    ctx = browser.new_context(**pw.devices[device], service_workers="allow", locale="en-GB")
+    ctx.add_init_script(init)
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(f"share pageerror: {e}"))
+    page.goto(url)
+    page.wait_for_selector("#onSave", state="visible", timeout=15000)
+    page.fill('.cxw[data-ex="Bench Press (Barbell)"]', "60")
+    tap(page, "#onSave")
+    page.wait_for_function("document.getElementById('lvNum').textContent.trim() !== '–'", timeout=10000)
+    page.wait_for_timeout(1500); tap(page, "#lvup")
+    page.wait_for_timeout(300)
+    # make a routine to share, with a superset pair and two exercises
+    page.wait_for_timeout(300)
+    if page.get_attribute("#fRoutines", "aria-expanded") != "true":
+        page.locator("#fRoutines").scroll_into_view_if_needed(); page.click("#fRoutines"); page.wait_for_timeout(450)
+    tap(page, "#newRoutine"); page.wait_for_selector("#eName", state="visible", timeout=5000)
+    page.fill("#eName", "Share Me")
+    for q in ("Lateral Raise", "Triceps"):
+        page.fill("#eSearch", q); page.wait_for_selector("#ePick .it", timeout=5000); page.locator("#ePick .it").first.click(); page.wait_for_timeout(200)
+    page.locator("#eList .sslink").first.click(); page.wait_for_timeout(150)   # pair them as Superset A
+    page.click("#eSave"); page.wait_for_function("!document.getElementById('sheet').classList.contains('on')", timeout=8000)
+    page.wait_for_function("Array.from(document.querySelectorAll('#routines .rcard')).some(function (b) { return b.textContent.indexOf('Share Me') >= 0; })", timeout=8000)
+    page.locator("#routines .rcard", has_text="Share Me").first.click()
+    page.wait_for_selector("#pShare", state="visible", timeout=5000)
+    page.click("#pShare")
+    page.wait_for_function("typeof window.__copied === 'string' && window.__copied.indexOf('#r=') > 0", timeout=8000)
+    link = page.evaluate("window.__copied")
+    if not link.startswith("https://teo2301.github.io/gym-companion/#r="):
+        problems.append(f"share link should be the public app with #r=: {link[:80]!r}")
+    tok = link.split("#r=", 1)[1] if "#r=" in link else ""
+    dec = page.evaluate("RoutineShare.decode(%r).then(function (r) { return r.ok ? {name: r.routine.name, ex: r.routine.exercises.length, ss: r.routine.exercises[1].ss} : null; })" % tok)
+    if dec != {"name": "Share Me", "ex": 2, "ss": "A"}:
+        problems.append(f"the link should carry the routine name, its 2 exercises and the superset letter: {dec!r}")
+    page.screenshot(path=SHOTS / f"{engine}-routine-share.png")
+    ctx.close()
+
+    # the receiver: an onboarded phone opens the link
+    ctx = browser.new_context(**pw.devices[device], service_workers="allow", locale="en-GB")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(f"share recv pageerror: {e}"))
+    page.goto(url)
+    page.wait_for_selector("#onSave", state="visible", timeout=15000)
+    page.fill('.cxw[data-ex="Bench Press (Barbell)"]', "50")
+    tap(page, "#onSave")
+    page.wait_for_function("document.getElementById('lvNum').textContent.trim() !== '–'", timeout=10000)
+    page.wait_for_timeout(1500); tap(page, "#lvup"); page.wait_for_timeout(500)
+    page.goto(url + "#r=" + tok)
+    page.wait_for_selector("#riAdd", state="visible", timeout=10000)
+    sheet = page.inner_text("#sheet")
+    if "Routine received" not in sheet or "Share Me" not in sheet or "Lateral Raise (Cable)" not in sheet:
+        problems.append(f"the received-routine sheet should show the routine and exercise names: {sheet[:160]!r}")
+    if "#r=" in page.url:
+        problems.append("the routine token should be taken out of the address once shown")
+    page.screenshot(path=SHOTS / f"{engine}-routine-received.png")
+    page.click("#riAdd")
+    page.wait_for_function("!document.getElementById('sheet').classList.contains('on')", timeout=8000)
+    got = page.evaluate("Store.get('routines').then(function (c) { return {n: Object.keys((c && c.templates) || {}), ex: ((c && c.templates) || {})['Share Me']}; })")
+    if "Share Me" not in got["n"] or not got["ex"] or len(got["ex"]) != 2:
+        problems.append(f"the routine should be added to my routines: {got!r}")
+    # a second time: the name is taken, so it becomes "Share Me (2)"
+    page.goto(url + "#r=" + tok)
+    page.wait_for_selector("#riAdd", state="visible", timeout=10000)
+    page.click("#riAdd")
+    page.wait_for_function("!document.getElementById('sheet').classList.contains('on')", timeout=8000)
+    names = page.evaluate("Store.get('routines').then(function (c) { return Object.keys((c && c.templates) || {}); })")
+    if "Share Me (2)" not in names:
+        problems.append(f"a name already in use should become 'Share Me (2)': {names!r}")
+    browser.close()
+    print(f"  {engine}: routine share ok" if not problems else f"  {engine}: routine share problems {len(problems)}")
+    return problems
+
+
 def main() -> int:
     SHOTS.mkdir(exist_ok=True)
     body_photo()
@@ -2337,6 +2416,7 @@ def main() -> int:
                 problems += run_swap(pw, engine, device, url)
                 problems += run_import(pw, engine, device, url)
                 problems += run_i18n(pw, engine, device, url)
+                problems += run_routine_share(pw, engine, device, url)
             except Exception as e:  # a timeout means a step never happened
                 where = next((f"line {fr.lineno}: " for fr in reversed(traceback.extract_tb(e.__traceback__)) if fr.filename == __file__), "")
                 problems = [where + f"{type(e).__name__}: " + " | ".join(l.strip() for l in str(e).splitlines()[:12])]

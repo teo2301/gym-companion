@@ -312,6 +312,14 @@ function drawShare() {
     Social.setSharing(cb.checked).then(function () { cb.disabled = false; say(); toastOk(T(cb.checked ? 'pro.sharingOn' : 'pro.sharingOff')); })
       .catch(function (err) { cb.disabled = false; cb.checked = !cb.checked; say(); toast(err.message); });
   };
+  var labR = el('label', 'mesw', null, box), cbR = el('input', null, null, labR); cbR.type = 'checkbox'; cbR.id = 'meShareRout';
+  el('span', null, T('pro.shareRoutines'), labR);
+  cbR.checked = Social.shareRoutines();
+  cbR.onchange = function () {
+    cbR.disabled = true;
+    Social.setShareRoutines(cbR.checked).then(function () { cbR.disabled = false; toastOk(T(cbR.checked ? 'pro.sharingOn' : 'pro.sharingOff')); })
+      .catch(function (err) { cbR.disabled = false; cbR.checked = !cbR.checked; toast(err.message); });
+  };
   el('p', 'mehint', T('pro.photosOneByOne'), box);
 }
 

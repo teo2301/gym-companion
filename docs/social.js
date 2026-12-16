@@ -8,7 +8,7 @@
 var BASE = String(window.GYM_SOCIAL_API || '').replace(/\/+$/, '');
 var ORIGIN = BASE.replace(/^(https?:\/\/[^\/]+).*$/, '$1');
 var INVITE_URL = 'https://teo2301.github.io/gym-companion/#friend=';
-var token = null, me = null, pendingInvite = null, feedCache = [], shareOn = true, lastSync = 0, lastSig = '', owner = null, lastOwnSig = '', lastOwnAt = 0, lastPhotoAt = 0;
+var token = null, me = null, pendingInvite = null, feedCache = [], shareOn = true, shareRoutines = false, lastSync = 0, lastSig = '', owner = null, lastOwnSig = '', lastOwnAt = 0, lastPhotoAt = 0;
 var received = [], receivedAt = 0, myCards = null;   // friends' reactions to my workouts; my recent cards (k + exercise names)
 var SNAP_MAX = 900 * 1024;            // the server takes up to 1 MB; trim history before that
 
@@ -292,6 +292,7 @@ function profileSheet() {
     '<input class="txt" id="sName2" maxlength="30" value="' + e(me.name) + '">' +
     (owner && window.GYM_PUBLIC ? '<label class="stog"><input type="checkbox" id="sUseSrv"' + (Store.remote ? ' checked' : '') + '><span>' + TH('soc.useServer') + '</span></label>' : '') +
     '<label class="stog"><input type="checkbox" id="sShareProf"' + (shareOn ? ' checked' : '') + '><span>' + TH('soc.shareStats') + '</span></label>' +
+    '<label class="stog"><input type="checkbox" id="sShareRout"' + (shareRoutines ? ' checked' : '') + '><span>' + TH('soc.shareRoutines') + '</span></label>' +
     '<p class="sub" style="font-size:12.5px;margin:-4px 2px 10px">' + TH('soc.photosOne') + '</p>' +
     '<button class="log" id="sSaveP">' + TH('soc.save') + '</button>' +
     '<button class="finish" id="sUserBtn">' + TH('soc.username') + (me.username ? ': ' + e(me.username) : TH('soc.usernameHint')) + '</button>' +
@@ -309,6 +310,7 @@ function profileSheet() {
     if (srvChange) { try { if (srv.checked) localStorage.removeItem('gymRemoteOff'); else localStorage.setItem('gymRemoteOff', '1'); localStorage.setItem('gymRemoteTok', token); } catch (err) {} }
     var want = $('sShareProf').checked;
     if (want !== shareOn) jobs.push(setSharing(want));
+    if ($('sShareRout').checked !== shareRoutines) jobs.push(setShareRoutines($('sShareRout').checked));
     if (name && name !== me.name) jobs.push(api('POST', '/api/me', {name: name}).then(function (j) { remember(null, j.me); }));
     if (blob) jobs.push(api('PUT', '/api/me/avatar', undefined, blob).then(function (j) { remember(null, j.me); }));
     Promise.all(jobs).then(function () { if (srvChange) { location.reload(); return; } closeSheet(); toastOk(T('soc.profileSaved')); renderHome(); }).catch(function (err) { toast(err.message); });
@@ -592,10 +594,12 @@ function aboutLine(b) {
 function buildSnapshot() {
   var o = (window.prog && prog.overall) || null; if (!o || !Store.workouts) return Promise.resolve(null);
   var base = {lv: o.lv, tier: o.tier, score: o.score, xp: ((o.score * 10) % 1)};
-  if (!shareOn) { base.shared = false; return Promise.resolve(base); }     // "Share my stats" off: name + level only
+  // "Share my routines" (off by default) is its own switch: the shared list travels with or without stats
+  var rp = shareRoutines && window.RoutineShare ? RoutineShare.myRoutines() : Promise.resolve(null);
+  if (!shareOn) { base.shared = false; return rp.then(function (rs) { if (rs && rs.length) base.routines = rs; return base; }); }   // "Share my stats" off: name + level only
   return Promise.all([Store.workouts(), Store.stats ? Store.stats().catch(function () { return null; }) : null,
     Store.get('shareBody'), Store.get('height'), Store.get('favLift'), Store.get('bodyweight'),
-    window.Achieve && Achieve.summary ? Achieve.summary() : null]).then(function (v) {
+    window.Achieve && Achieve.summary ? Achieve.summary() : null, rp]).then(function (v) {
     // server-linked (owner) mode: a weight typed in Settings wins over the server's figure, since that is what the person chose to show
     var list = v[0], st = v[1], P = window.prog || {}, body = bodyShare(v[2], (Store.remote && v[5] > 0) ? v[5] : P.bodyweight, v[3], v[4]);
     var total = list.reduce(function (t, w) { return t + (w.total_volume_kg || 0); }, 0);
@@ -625,6 +629,7 @@ function buildSnapshot() {
               muscles: P.muscles || {}}} : null};
         // achievements: the count and the three hardest-earned only, and only while sharing is on (phase D)
         if (v[6]) snap.achievements = {count: v[6].count, top: v[6].top};
+        if (v[7] && v[7].length) snap.routines = v[7];
         // phase Q: the scene behind the character is a cosmetic choice, shared with stats only
         if (window.GymBg && GymBg.current() !== 'none') snap.bg = GymBg.current();
         return fit(snap);
@@ -653,6 +658,11 @@ function pushProfile() {
 function setSharing(on) {
   shareOn = !!on;
   return Store.set('socialShare', shareOn).then(function () { return token ? pushProfile() : null; });
+}
+/* "Share my routines" (off by default): friends can see my routines and add them to their own. */
+function setShareRoutines(on) {
+  shareRoutines = !!on;
+  return Store.set('socialShareRoutines', shareRoutines).then(function () { return token ? pushProfile() : null; });
 }
 /* push my snapshot (throttled; skipped if nothing changed) */
 function sync(force) {
@@ -741,6 +751,23 @@ function achievementsLine(a) {
 }
 function asArrayOf(v) { return Array.isArray(v) ? v : []; }
 var friendCache = {};
+/* Routines shared on a friend's profile (their "Share my routines" switch): preview + add to mine. */
+function routinesHtml(p) {
+  var list = p && window.RoutineShare ? RoutineShare.normalizeList(p.routines) : [];
+  if (!list.length) return '';
+  return '<div class="label" style="margin:16px 2px 6px">' + TH('soc.routinesTitle') + '</div><div id="pvRoutines">' +
+    list.map(function (r, i) {
+      return '<button class="pgopen pgrout" type="button" data-ri="' + i + '">' + e(r.name) + ' · ' +
+        TH('preview.exercises', {n: r.exercises.length}) + ' <span>›</span></button>';
+    }).join('') + '</div>';
+}
+function wireRoutines(p) {
+  var list = p && window.RoutineShare ? RoutineShare.normalizeList(p.routines) : [];
+  if (!list.length || !$('pvRoutines')) return;
+  Array.prototype.forEach.call($('pvRoutines').querySelectorAll('[data-ri]'), function (b) {
+    b.onclick = function () { buzz(); RoutineShare.openFriendRoutine(list[+b.getAttribute('data-ri')]); };
+  });
+}
 function profileView(id) {
   openSheet('<div id="pv"><p class="sub">' + TH('soc.loading') + '</p></div>');
   api('GET', '/api/users/' + encodeURIComponent(id)).then(function (j) {
@@ -764,7 +791,8 @@ function profileView(id) {
       '<b class="pvnum">' + p.lv + '</b><span style="color:' + col + ';font-weight:800">' + e(LV(p.tier)) + '</span>' +
       '<div class="pvbar"><i style="width:' + Math.round(p.xp * 100) + '%;background:' + col + '"></i></div></div></div>';
     if (p.shared === false) {
-      $('pv').innerHTML = h + '<p class="sub" style="margin-top:14px" id="pvHidden">' + (j.mine ? TH('pv.offMine') : TH('pv.private', {name: u.name})) + '</p>' + photosHtml;
+      $('pv').innerHTML = h + '<p class="sub" style="margin-top:14px" id="pvHidden">' + (j.mine ? TH('pv.offMine') : TH('pv.private', {name: u.name})) + '</p>' + routinesHtml(p) + photosHtml;
+      wireRoutines(p);
       drawPhotos(); return;
     }
     var s = p.stats;
@@ -779,6 +807,7 @@ function profileView(id) {
     }).join('');
     if (p.achievements && p.achievements.count) h += '<div class="label" style="margin:14px 2px 6px">' + TH('pv.achievements') + '</div>' + achievementsLine(p.achievements);
     if (window.Focus) h += '<div class="label" style="margin:14px 2px 6px">' + TH('pv.focus') + '</div><div id="pvFocus"></div>';
+    h += routinesHtml(p);
     h += photosHtml;
     h += '<div class="label" style="margin:14px 2px 6px">' + TH('pv.recent') + '</div>' + (p.workouts.length ? p.workouts.map(function (w, i) {
       return '<div class="pvwd">' + e(w.date) + '</div>' + (w.ex && w.ex.length
@@ -786,6 +815,7 @@ function profileView(id) {
         : workoutCard(w));
     }).join('') : '<p class="sub">' + TH('wl.none') + '</p>');
     $('pv').innerHTML = h;
+    wireRoutines(p);
     // phase Q: the scene behind the character (my own choice; a friend's only when the snapshot carries it)
     var pvFig = $('pv').querySelector ? $('pv').querySelector('.pvfig') : null;
     if (pvFig && window.GymBg) GymBg.apply(pvFig, j.mine ? null : (p.bg || 'none'));
@@ -1026,6 +1056,7 @@ function init() {
     token = v[0] || null; me = v[1] || null;
     renderHome();
     Store.get('socialShare').then(function (x) { shareOn = x !== false; }, function () {});
+    Store.get('socialShareRoutines').then(function (x) { shareRoutines = x === true; }, function () {});
     if (window.GymProfile) GymProfile.refreshPhotos();
     if (token) api('GET', '/api/me').then(function (j) { remember(null, j.me); if (j.owner) { owner = {dashboard_url: j.dashboard_url || ''}; renderHome(); linkOwner(); } if (pendingInvite) acceptInvite(); if (j.me && j.me.hasBackup) maybeOfferCloud(); setTimeout(sync, 1500); }).catch(function () {});
     else if (pendingInvite) whenQuiet(joinSheet);
@@ -1033,6 +1064,6 @@ function init() {
 }
 window.Social = {sync: sync, init: init, renderHome: renderHome, share: shareSheet, feed: feedSheet, friends: friendsSheet,
   joined: function () { return !!token; }, enabled: enabled, profile: profileView,
-  sharing: function () { return shareOn; }, setSharing: setSharing, setPhotoPublic: setPhotoPublic, syncPhotos: syncPhotos,
+  sharing: function () { return shareOn; }, setSharing: setSharing, shareRoutines: function () { return shareRoutines; }, setShareRoutines: setShareRoutines, setPhotoPublic: setPhotoPublic, syncPhotos: syncPhotos,
   api: api, nudge: nudgeFor, receivedFor: receivedFor, loadReceived: loadReceived};
 })();
