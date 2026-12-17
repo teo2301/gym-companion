@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
+            cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE   // bundled assets must refresh with each app update
             // Everything is served via WebViewAssetLoader, so no file:// or content:// access is needed.
             allowFileAccess = false
             allowContentAccess = false
