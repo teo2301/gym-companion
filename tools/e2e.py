@@ -622,6 +622,18 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     if "round 1" not in ph.lower() or "work" not in ph.lower():
         problems.append(f"preset tap should start round 1 of work, got {ph!r}")
     page.click("#spEnd"); page.wait_for_selector("#sprintPanel #spStart", state="visible", timeout=5000)
+    # the rest phase keeps a visible countdown in the panel (a stray .rest class once hid it behind the overlay)
+    n_done = page.evaluate("(curEx().done || []).length")
+    page.evaluate("Intervals.force(curEx(), live.current, [1, 4]); window.render()")
+    page.wait_for_function("/rest/i.test(document.getElementById('spPhase').textContent)", timeout=5000)
+    r1 = page.evaluate("[document.getElementById('spClock').offsetParent !== null, document.getElementById('spClock').textContent]")
+    page.wait_for_timeout(1300)
+    r2 = page.evaluate("document.getElementById('spClock').textContent")
+    if not r1[0] or not (r1[1].isdigit() and r2.isdigit() and int(r2) < int(r1[1])):
+        problems.append(f"interval rest countdown should be visible and ticking, got {r1!r} -> {r2!r}")
+    page.click("#spEnd"); page.wait_for_selector("#sprintPanel #spStart", state="visible", timeout=5000)
+    page.evaluate("""(async function (n) { while ((curEx().done || []).length > n) await op({op: 'undo', ex: live.current}); })(%d)""" % n_done)
+    page.wait_for_timeout(300)
     page.click("#spTimer"); page.wait_for_selector("#cardioPanel #cdGo", state="visible", timeout=5000)
     page.click('#cdMode [data-m="run"]')
     page.click("#cdGo"); page.wait_for_timeout(2300); page.click("#cdGo"); page.wait_for_timeout(500)

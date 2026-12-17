@@ -63,7 +63,7 @@ function releaseLock() { if (P.lock) { try { P.lock.release().catch(function () 
     '.spmode button.on{background:var(--line);color:var(--text);box-shadow:inset 0 0 0 1.5px var(--volt)}',
     '.sptimer{width:100%;height:40px;border-radius:12px;background:var(--card2);color:var(--dim);font-weight:700;font-size:13px;margin-bottom:10px}',
     '.spclock{font:800 58px/1 ui-monospace,monospace;text-align:center;letter-spacing:.01em;margin:10px 0 4px}',
-    '.spclock.work{color:var(--volt)}.spclock.rest{color:var(--dim)}',
+    '.spclock.ivclock-work{color:var(--volt)}.spclock.ivclock-rest{color:var(--text)}',
     '.spphase{text-align:center;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:12px;color:var(--dim);margin-bottom:10px}',
     '.spworkbg{background:var(--volt)!important;color:#0c0e12!important}.sprestbg{background:var(--card2)!important;color:var(--text)!important}',
     '.spworkbg .spclock,.sprestbg .spclock,.spworkbg .spphase,.sprestbg .spphase{color:inherit}',
@@ -356,13 +356,13 @@ function updateClock() {
   if (P.mode === 'iv') {
     if (P.phase === 'work' || P.phase === 'rest' || (P.paused && (P.phase === 'work' || P.phase === 'rest'))) {
       var rem = P.paused ? P.remain / 1000 : Math.max(0, (P.phaseEnd - now()) / 1000);
-      c.textContent = secLabel(Math.ceil(rem)); c.className = 'spclock ' + (P.phase === 'work' ? 'work' : 'rest');
+      c.textContent = secLabel(Math.ceil(rem)); c.className = 'spclock ' + (P.phase === 'work' ? 'ivclock-work' : 'ivclock-rest');   // not .rest: that is the full-screen rest overlay
       if (ph) ph.textContent = (P.rounds > 0 ? T('spr.roundOf', {n: P.round, total: P.rounds}) : T('spr.round', {n: P.round})) + ' · ' + T('spr.phase.' + P.phase);
     } else { c.className = 'spclock'; if (ph) ph.textContent = T('spr.ready'); }
   } else if (P.mode === 'dl' || P.mode === 'tt') {
     if (P.distStart) c.textContent = N((now() - P.distStart) / 1000, 1);
     else if (P.restEnd) c.textContent = secLabel(Math.ceil((P.restEnd - now()) / 1000));
-    c.className = 'spclock' + (P.restEnd && !P.distStart && P.mode === 'dl' ? ' rest' : '');
+    c.className = 'spclock' + (P.restEnd && !P.distStart && P.mode === 'dl' ? ' ivclock-rest' : '');
     if (ph) {
       if (P.restEnd && !P.distStart && P.mode === 'dl') ph.textContent = T('spr.resting');
       else if (P.mode === 'dl') ph.textContent = P.distStart ? T('spr.running') : T('spr.repOf', {n: Math.min(P.reps, repCount(curEx() || {}) + 1), total: P.reps});
@@ -372,7 +372,7 @@ function updateClock() {
   } else {
     var t = P.distElapsed + (P.distStart ? (now() - P.distStart) / 1000 : 0);
     c.textContent = Cardio ? Cardio.mmss(t) : secLabel(t);
-    c.className = 'spclock' + (P.distStart ? ' work' : '');
+    c.className = 'spclock' + (P.distStart ? ' ivclock-work' : '');
     if (ph) ph.textContent = P.distStart ? T('spr.running') : (t > 0 ? T('spr.paused') : T('spr.ready'));
   }
 }
