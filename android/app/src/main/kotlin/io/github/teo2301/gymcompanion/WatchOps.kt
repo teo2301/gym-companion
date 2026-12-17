@@ -64,7 +64,7 @@ object WatchOps {
                 out.put("ex", ex).put("mode", mode).put("sk", sk).put("sec", sec).put("km", km).put("kmh", kmh).put("inc", inc).put("kcal", kcal)
                 if (sk == "iv") {
                     out.put("on", int("on", 1, 3600) ?: return null).put("off", int("off", 0, 3600) ?: return null)
-                    out.put("rounds", int("rounds", 1, 100) ?: return null).put("rd", int("rd", 0, 100) ?: return null)
+                    out.put("rounds", int("rounds", 0, 100) ?: return null).put("rd", int("rd", 0, 100) ?: return null)   // rounds 0 = until stopped
                 }
                 if (sk == "dl" || sk == "tt") out.put("m", int("m", 10, 100000) ?: return null)
             }

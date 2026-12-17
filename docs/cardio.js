@@ -72,6 +72,9 @@ function setText(d, name) {
     '.cdbtns button.go{background:var(--volt);color:#0c0e12}',
     '.cdmode{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin-bottom:12px}.cdmode button{height:42px;border-radius:12px;background:var(--card2);color:var(--dim);font-weight:800}',
     '.cdmode button.on{background:var(--line);color:var(--text);box-shadow:inset 0 0 0 1.5px var(--volt)}',
+    '.cdpre p{margin:0 2px 6px;color:var(--dim);font-size:12.5px}.cdpre>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}',
+    '.cdpre button{height:44px;border-radius:12px;background:var(--volt);color:#0c0e12;font-weight:800;font-size:14px}',
+    '.cdint{width:100%;height:44px;border-radius:12px;background:var(--card2);color:var(--text);font-weight:800;font-size:14px;margin-bottom:10px;box-shadow:inset 0 0 0 1.5px var(--line)}',
     '.cdin{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.cdin label{display:block;font-size:12px;color:var(--dim);font-weight:700}',
     '.cdin label.cdwide{grid-column:1/-1}',
     '.cdin input{width:100%;margin:4px 0 0;height:46px;text-align:center;font-size:18px}',
@@ -110,6 +113,9 @@ function build(panel, ex, idx, key) {
   panel.innerHTML = '<div class="cdclock num" id="cdClock">0:00</div>' +
     '<div class="cdbtns"><button class="go" id="cdGo">' + e(T('crd.start')) + '</button><button id="cdReset">' + e(T('crd.reset')) + '</button></div>' +
     '<div class="cdmode" id="cdMode">' + Object.keys(L).map(function (m) { return '<button data-m="' + m + '">' + e(L[m]) + '</button>'; }).join('') + '</div>' +
+    '<div class="cdpre" id="cdPre"><p>' + e(T('crd.presetHint')) + '</p><div>' + [[30, 15], [40, 20], [20, 10], [180, 60]].map(function (p) {
+      return '<button type="button" data-on="' + p[0] + '" data-off="' + p[1] + '">' + (p[0] >= 60 ? p[0] / 60 + ':00' : p[0]) + '/' + (p[1] >= 60 ? p[1] / 60 + ':00' : p[1]) + '</button>'; }).join('') + '</div></div>' +
+    '<button type="button" class="cdint" id="cdIntervals">' + e(T('crd.intervals')) + '</button>' +
     '<div class="cdin">' +
     '<label>' + e(T('crd.speed')) + '<input class="txt num" id="cdKmh" type="number" inputmode="decimal" step="0.1" min="0" max="60" placeholder="' + (tread ? DEFAULT_KMH[P.mode] : '–') + '"></label>' +
     (tread ? '<label>' + e(T('crd.incline')) + '<input class="txt num" id="cdInc" type="number" inputmode="decimal" step="0.5" min="0" max="30" placeholder="' + (defaultInc(ex.name) || 0) + '"></label>' : '') +
@@ -119,6 +125,16 @@ function build(panel, ex, idx, key) {
   if (tread && last && last.inc) q('cdInc').value = last.inc;
   else if (tread && defaultInc(ex.name)) q('cdInc').value = defaultInc(ex.name);
   var lb = q('logBtn'); lb.style.display = '';
+  q('cdPre').onclick = function (ev) {           // Sprint presets: straight into a repeating interval timer
+    var t = ev.target; if (!t.getAttribute || !t.getAttribute('data-on') || !window.Intervals) return;
+    Intervals.force(ex, idx, [+t.getAttribute('data-on'), +t.getAttribute('data-off')]);
+    if (window.render) window.render();
+  };
+  q('cdIntervals').onclick = function () {
+    if (!window.Intervals) return;
+    buzz(8); Intervals.force(ex, idx);
+    if (window.render) window.render();
+  };
   q('cdMode').onclick = function (ev) {
     var m = ev.target.getAttribute && ev.target.getAttribute('data-m'); if (!m) return;
     P.mode = m; buzz(8); markMode(); if (tread && !q('cdKmh').value) q('cdKmh').placeholder = DEFAULT_KMH[m];
@@ -139,7 +155,10 @@ function build(panel, ex, idx, key) {
   P.tick = setInterval(function () { var x = currentEx(); if (x && x.cardio) { clock(x); suggest(x); } }, 500);
 }
 function currentEx() { return typeof window.curEx === 'function' ? window.curEx() : null; }
-function markMode() { Array.prototype.forEach.call(q('cdMode').children, function (b) { b.classList.toggle('on', b.getAttribute('data-m') === P.mode); }); }
+function markMode() {
+  Array.prototype.forEach.call(q('cdMode').children, function (b) { b.classList.toggle('on', b.getAttribute('data-m') === P.mode); });
+  var pre = q('cdPre'); if (pre) pre.style.display = P.mode === 'sprint' ? '' : 'none';
+}
 function seconds(ex) { var m = parseFloat(q('cdMin').value); return m > 0 ? Math.round(m * 60) : Math.round(elapsed(ex) / 1000); }
 /* fill the empty fields from the others: distance = speed x time, speed = distance / time, kcal from MET */
 function values(ex) {

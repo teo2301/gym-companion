@@ -1863,7 +1863,7 @@ function render() {
     (ex.session_note ? '<div class="note today">' + trh('note.todayLine', {text: ex.session_note}) + '</div>'
       : ex.last_note && !ex.done.length ? '<div class="note last">' + trh('note.lastLine', {text: ex.last_note}) + '</div>' : '') +
     (window.Social && Social.nudge ? Social.nudge(ex.name) : '');     // a friend's "add more weight!" on my last one
-  if (ex.cardio && window.Intervals && Intervals.isSprint(ex.name)) {   // sprints: interval/distance/trial/free panel
+  if (ex.cardio && window.Intervals && (Intervals.isSprint(ex.name) || Intervals.isForced(ex, idx))) {   // sprints: interval/distance/trial/free panel
     stepRow.style.display = 'none'; Intervals.render(ex, idx);
   } else if (ex.cardio && window.Cardio) {          // cardio: timer panel instead of kg/reps steppers
     if (window.Intervals) Intervals.hide();

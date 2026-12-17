@@ -134,10 +134,11 @@
     <string name="sprint_title">SCATTI</string>
     <string name="sprint_work">LAVORO</string>
     <string name="sprint_rest">RECUPERO</string>
-    <string name="sprint_round">ROUND %1$d/%2$d</string>
-    <string name="sprint_hint">Tocca ✓ per iniziare</string>
+    <string name="sprint_hint">Tocca un preset per iniziare</string>
     <string name="sprint_paused">In pausa</string>
-    <string name="sprint_end_hint">Tieni premuto ✓ per finire</string>
-    <string name="sprint_done">%1$d fatti</string>
+    <string name="sprint_end_hint">tieni II o ■ per fermare</string>
+    <string name="sprint_done">%1$d round salvati</string>
     <string name="sprint_start_pause">Avvia o metti in pausa gli scatti</string>
+    <string name="sprint_round_n">ROUND %1$d</string>
+    <string name="sprint_stop">Ferma e salva</string>
 </resources>

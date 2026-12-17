@@ -610,6 +610,20 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.click("#nsCardio")
     page.wait_for_selector("#cdPick .it", timeout=5000); page.locator("#cdPick .it", has=page.locator("b", has_text=re.compile(r"^Treadmill$"))).first.click()
     page.wait_for_selector("#cardioPanel #cdGo", state="visible", timeout=10000)
+    # Treadmill -> Intervals: the sprint tabs open on a normal machine, and come back to the cardio timer
+    page.click("#cdIntervals"); page.wait_for_selector("#sprintPanel #spMode", state="visible", timeout=5000)
+    if page.locator("#spMode button").count() != 4:
+        problems.append("treadmill intervals: expected 4 sprint mode tabs")
+    page.click("#spTimer"); page.wait_for_selector("#cardioPanel #cdGo", state="visible", timeout=5000)
+    # Sprint on a machine: preset chips appear, one tap starts a repeating work/rest timer
+    page.click('#cdMode [data-m="sprint"]'); page.wait_for_selector("#cdPre button", state="visible", timeout=5000)
+    page.click('#cdPre button[data-on="20"]'); page.wait_for_selector("#sprintPanel #spEnd", state="visible", timeout=5000)
+    ph = page.inner_text("#spPhase")
+    if "round 1" not in ph.lower() or "work" not in ph.lower():
+        problems.append(f"preset tap should start round 1 of work, got {ph!r}")
+    page.click("#spEnd"); page.wait_for_selector("#sprintPanel #spStart", state="visible", timeout=5000)
+    page.click("#spTimer"); page.wait_for_selector("#cardioPanel #cdGo", state="visible", timeout=5000)
+    page.click('#cdMode [data-m="run"]')
     page.click("#cdGo"); page.wait_for_timeout(2300); page.click("#cdGo"); page.wait_for_timeout(500)
     clock = page.inner_text("#cdClock")
     if clock in ("0:00", "0:01"):

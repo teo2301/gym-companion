@@ -2412,6 +2412,7 @@ function sprintRecords(sessions) {
     var start = num(s.started != null ? s.started : (s.start != null ? s.start : s.start_time), 0);
     var date = s.date_str || (start ? dateStr(new Date(start)) : '');
     var exs = Array.isArray(s.exercises) ? s.exercises : Object.keys(s.exercises || {}).map(function (n) { return {name: n, done: s.exercises[n]}; });
+    var sess = {};
     exs.forEach(function (e) {
       if (!e) return;
       asArray(e.done).forEach(function (d) {
@@ -2420,10 +2421,14 @@ function sprintRecords(sessions) {
           var m = Math.round(num(d.m)), k = String(m), c = {m: m, sec: Math.round(num(d.sec) * 10) / 10, date: date, ex: e.name || ''};
           if (!dist[k] || c.sec < dist[k].sec) dist[k] = c;
         } else if (d.sk === 'iv' && num(d.on) > 0 && num(d.rd) > 0) {
-          var pk = Math.round(num(d.on)) + '/' + Math.round(num(d.off)), p = {on: Math.round(num(d.on)), off: Math.round(num(d.off)), rounds: Math.round(num(d.rounds) || num(d.rd)), rd: Math.round(num(d.rd)), date: date, ex: e.name || ''};
-          if (!prot[pk] || p.rd > prot[pk].rd) prot[pk] = p;
+          // rounds add up within one exercise of one session (a repeating timer saves each round on its own)
+          var pk = Math.round(num(d.on)) + '/' + Math.round(num(d.off));
+          var sp = sess[pk] || (sess[pk] = {on: Math.round(num(d.on)), off: Math.round(num(d.off)), rd: 0, date: date, ex: e.name || ''});
+          sp.rd += Math.round(num(d.rd));
         }
       });
+      Object.keys(sess).forEach(function (pk) { if (!prot[pk] || sess[pk].rd > prot[pk].rd) prot[pk] = sess[pk]; });
+      sess = {};
     });
   });
   return {

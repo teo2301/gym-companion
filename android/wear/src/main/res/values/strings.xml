@@ -134,10 +134,11 @@
     <string name="sprint_title">SPRINT</string>
     <string name="sprint_work">WORK</string>
     <string name="sprint_rest">REST</string>
-    <string name="sprint_round">ROUND %1$d/%2$d</string>
-    <string name="sprint_hint">Tap ✓ to start</string>
+    <string name="sprint_hint">Tap a preset to start</string>
     <string name="sprint_paused">Paused</string>
-    <string name="sprint_end_hint">Hold ✓ to end</string>
-    <string name="sprint_done">%1$d done</string>
+    <string name="sprint_end_hint">hold II or ■ to stop</string>
+    <string name="sprint_done">%1$d rounds saved</string>
     <string name="sprint_start_pause">Start or pause sprint</string>
+    <string name="sprint_round_n">ROUND %1$d</string>
+    <string name="sprint_stop">Stop and save</string>
 </resources>

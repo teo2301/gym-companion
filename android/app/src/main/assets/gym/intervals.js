@@ -6,14 +6,16 @@
 'use strict';
 var MODES = ['iv', 'dl', 'tt', 'fr'];
 var PRESETS = [[30, 15], [40, 20], [20, 10], [180, 60]];
-var P = {key: null, mode: 'iv', on: 30, off: 15, rounds: 8, m: 100, reps: 6, rest: 60,
+var forcedKey = '';
+var P = {key: null, mode: 'iv', on: 30, off: 15, rounds: 0, m: 100, reps: 6, rest: 60,
   phase: 'idle', phaseEnd: 0, remain: 0, paused: false, round: 1, workDone: 0, phaseLen: 0,
   tick: null, lock: null, distStart: 0, distElapsed: 0, repSec: '', restEnd: 0, km: ''};
 try {   // remember the last protocol/inputs across sessions
   var saved = JSON.parse(localStorage.getItem('gymSprintPrefs') || 'null');
   if (saved) ['mode', 'on', 'off', 'rounds', 'm', 'reps', 'rest'].forEach(function (k) {
     if (k === 'mode' && MODES.indexOf(saved.mode) >= 0) P.mode = saved.mode;
-    else if (k !== 'mode' && isFinite(+saved[k]) && +saved[k] > 0) P[k] = +saved[k];
+    else if (k === 'rounds' && isFinite(+saved[k]) && +saved[k] >= 0) P.rounds = Math.round(+saved[k]);
+    else if (k !== 'mode' && k !== 'rounds' && isFinite(+saved[k]) && +saved[k] > 0) P[k] = +saved[k];
   });
 } catch (err) {}
 function savePrefs() {
@@ -59,11 +61,13 @@ function releaseLock() { if (P.lock) { try { P.lock.release().catch(function () 
     '.spmode{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}',
     '.spmode button{height:44px;border-radius:12px;background:var(--card2);color:var(--dim);font-weight:800;font-size:13px;padding:0 4px}',
     '.spmode button.on{background:var(--line);color:var(--text);box-shadow:inset 0 0 0 1.5px var(--volt)}',
+    '.sptimer{width:100%;height:40px;border-radius:12px;background:var(--card2);color:var(--dim);font-weight:700;font-size:13px;margin-bottom:10px}',
     '.spclock{font:800 58px/1 ui-monospace,monospace;text-align:center;letter-spacing:.01em;margin:10px 0 4px}',
     '.spclock.work{color:var(--volt)}.spclock.rest{color:var(--dim)}',
     '.spphase{text-align:center;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:12px;color:var(--dim);margin-bottom:10px}',
     '.spworkbg{background:var(--volt)!important;color:#0c0e12!important}.sprestbg{background:var(--card2)!important;color:var(--text)!important}',
     '.spworkbg .spclock,.sprestbg .spclock,.spworkbg .spphase,.sprestbg .spphase{color:inherit}',
+    '.sphint{color:var(--dim);font-size:12.5px;margin:-4px 2px 8px}',
     '.spchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.spchips button{height:38px;padding:0 12px;border-radius:12px;background:var(--card2);color:var(--dim);font-weight:700;font-size:13px}',
     '.spchips button.on{color:var(--text);box-shadow:inset 0 0 0 1.5px var(--volt)}',
     '.spgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.spgrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}',
@@ -75,7 +79,11 @@ function releaseLock() { if (P.lock) { try { P.lock.release().catch(function () 
 })();
 
 function curEx() { return typeof window.curEx === 'function' ? window.curEx() : null; }
-function isSprint(ex) { return !!(ex && window.GymCore && GymCore.isSprint && GymCore.isSprint(ex.name)); }
+function isSprint(ex) {     // a sprint exercise, or any cardio machine switched to intervals (Treadmill → ⏱ Intervals)
+  if (!ex) return false;
+  if (window.GymCore && GymCore.isSprint && GymCore.isSprint(ex.name)) return true;
+  return !!forcedKey && forcedKey === ((window.live && live.current) || 0) + ':' + ex.name;
+}
 
 function render(ex, idx) {
   var card = q('exCard'); if (!card || !isSprint(ex)) return;
@@ -84,10 +92,19 @@ function render(ex, idx) {
   panel.style.display = '';
   if (window.Cardio) Cardio.hide();
   var key = idx + ':' + ex.name;
-  if (P.key !== key) { resetTimer(); P.key = key; panel.innerHTML = buildHtml(); wire(panel, ex, idx); }
+  if (P.key !== key) {
+    resetTimer(); P.key = key;
+    var spr = !!(window.GymCore && GymCore.isSprint && GymCore.isSprint(ex.name));
+    panel.innerHTML = buildHtml(ex, spr); wire(panel, ex, idx, spr);
+  }
   sync(ex, idx);
   if (P.tick) clearInterval(P.tick);
   P.tick = setInterval(function () { var x = curEx(); if (x && isSprint(x)) tick(x); }, 100);
+  if (P.autostart) {                       // a preset tapped on the cardio panel: go straight into it
+    var a = P.autostart; P.autostart = null;
+    if (P.mode !== 'iv') { P.mode = 'iv'; draw(ex, idx); }
+    startPreset(a[0], a[1]);
+  }
 }
 function hide() {
   var p = q('sprintPanel'); if (p) p.style.display = 'none';
@@ -98,12 +115,17 @@ function resetTimer() {
   P.phase = 'idle'; P.paused = false; P.remain = 0; P.phaseEnd = 0; P.round = 1; P.workDone = 0;
   P.distStart = 0; P.distElapsed = 0; P.repSec = ''; P.restEnd = 0; releaseLock();
 }
-function buildHtml() {
+function buildHtml(ex, spr) {
   return '<div class="spmode" id="spMode">' + MODES.map(function (m) {
       return '<button type="button" data-m="' + m + '">' + e(T('spr.mode.' + m)) + '</button>'; }).join('') + '</div>' +
+    (spr ? '' : '<button type="button" class="sptimer" id="spTimer">' + e(T('spr.timer')) + '</button>') +
     '<div id="spBody"></div><div id="spDone"></div>';
 }
-function wire(panel, ex, idx) {
+function wire(panel, ex, idx, spr) {
+  if (!spr && q('spTimer')) q('spTimer').onclick = function () {
+    buzz(8); forcedKey = ''; resetTimer(); P.key = null;
+    if (window.render) window.render();
+  };
   q('spMode').onclick = function (ev) {
     var m = ev.target.getAttribute && ev.target.getAttribute('data-m'); if (!m) return;
     buzz(8); resetTimer(); P.mode = m; savePrefs(); draw(ex, idx);
@@ -119,19 +141,20 @@ function draw(ex, idx) {
         return '<button type="button" data-on="' + p[0] + '" data-off="' + p[1] + '"' + (P.on === p[0] && P.off === p[1] ? ' class="on"' : '') + '>' + p[0] + '/' + p[1] + '</button>'; }).join('') + '</div>' +
       '<div class="spgrid"><label>' + e(T('spr.on')) + '<input id="spOn" class="num" type="number" inputmode="numeric" min="1" max="3600" value="' + P.on + '"></label>' +
       '<label>' + e(T('spr.off')) + '<input id="spOff" class="num" type="number" inputmode="numeric" min="0" max="3600" value="' + P.off + '"></label>' +
-      '<label>' + e(T('spr.rounds')) + '<input id="spRounds" class="num" type="number" inputmode="numeric" min="1" max="100" value="' + P.rounds + '"></label></div>' +
+      '<label>' + e(T('spr.rounds')) + '<input id="spRounds" class="num" type="number" inputmode="numeric" min="0" max="100" value="' + (P.rounds || '') + '" placeholder="∞"></label></div>' +
+      '<p class="sphint">' + e(T('spr.presetHint')) + '</p>' +
       '<div class="spclock" id="spClock">' + secLabel(P.on) + '</div><div class="spphase" id="spPhase">' + e(T('spr.ready')) + '</div>' +
       '<div class="spbtns" id="spBtns"></div></div>';
     q('spPresets').onclick = function (ev) {
       var t = ev.target; if (!t.getAttribute || !t.getAttribute('data-on')) return;
-      buzz(8); P.on = +t.getAttribute('data-on'); P.off = +t.getAttribute('data-off'); savePrefs(); resetTimer(); draw(ex, idx); sync(ex, idx);
+      startPreset(+t.getAttribute('data-on'), +t.getAttribute('data-off'));
     };
     ['spOn', 'spOff', 'spRounds'].forEach(function (id) {
       q(id).addEventListener('input', function () {
         if (P.phase !== 'idle') return;
         P.on = Math.max(1, Math.round(num(q('spOn').value, 30)));
         P.off = Math.max(0, Math.round(num(q('spOff').value, 15)));
-        P.rounds = Math.max(1, Math.round(num(q('spRounds').value, 8)));
+        P.rounds = Math.max(0, Math.round(num(q('spRounds').value, 0)));
         Array.prototype.forEach.call(q('spPresets').children, function (x) { x.classList.toggle('on', +x.getAttribute('data-on') === P.on && +x.getAttribute('data-off') === P.off); });
         q('spClock').textContent = secLabel(P.on); savePrefs();
       });
@@ -169,15 +192,15 @@ function draw(ex, idx) {
 }
 function btn(id, label, cls, fn) { var el = q(id); if (!el) return; el.textContent = label; el.className = cls || ''; el.onclick = fn; }
 
-/* ---------- interval mode */
+/* ---------- interval mode: work/rest on repeat until Stop (or the optional round cap). Every finished work
+ * round is logged straight away as its own entry (rd 1), so nothing is lost if the app is closed mid-session. */
 function drawIvBtns() {
   var box = q('spBtns'); if (!box) return;
   if (P.phase === 'idle' || P.phase === 'done') {
-    box.innerHTML = '<button type="button" class="go" id="spStart">' + e(T('spr.start')) + '</button><button type="button" id="spReset">' + e(T('crd.reset')) + '</button><span></span>';
-    q('spStart').onclick = function () { audio(); beep(660, 60); startIv(); };
-    q('spReset').onclick = function () { buzz(); resetTimer(); drawIvBtns(); updatePanel(); };
+    box.innerHTML = '<button type="button" class="go" id="spStart">' + e(T('spr.start')) + '</button><span></span><span></span>';
+    q('spStart').onclick = function () { startIv(); };
   } else {
-    box.innerHTML = '<button type="button" class="go" id="spPause">' + e(P.paused ? T('crd.resume') : T('spr.pause')) + '</button><button type="button" id="spSkip">' + e(T('spr.skip')) + '</button><button type="button" id="spEnd">' + e(T('spr.end')) + '</button>';
+    box.innerHTML = '<button type="button" class="go" id="spPause">' + e(P.paused ? T('crd.resume') : T('spr.pause')) + '</button><button type="button" id="spSkip">' + e(T('spr.skip')) + '</button><button type="button" id="spEnd">' + e(T('spr.stop')) + '</button>';
     q('spPause').onclick = function () {
       buzz(); if (P.paused) { P.phaseEnd = now() + P.remain; P.paused = false; }
       else { P.remain = Math.max(0, P.phaseEnd - now()); P.paused = true; }
@@ -187,41 +210,57 @@ function drawIvBtns() {
     q('spEnd').onclick = function () { buzz([12, 40, 12]); finishIv(); };
   }
 }
-function startIv() {
-  P.on = Math.max(1, Math.round(num(q('spOn').value, 30)));
-  P.off = Math.max(0, Math.round(num(q('spOff').value, 15)));
-  P.rounds = Math.max(1, Math.round(num(q('spRounds').value, 8)));
-  P.round = 1; P.workDone = 0; P.phase = 'work'; P.phaseLen = P.on; P.phaseEnd = now() + P.on * 1000; P.paused = false;
-  acquireLock(); drawIvBtns(); updatePanel();
+function startPreset(on, off) {
+  buzz(8);
+  P.on = Math.max(1, Math.round(on)); P.off = Math.max(0, Math.round(off)); savePrefs();
+  if (q('spOn')) q('spOn').value = P.on;
+  if (q('spOff')) q('spOff').value = P.off;
+  if (q('spPresets')) Array.prototype.forEach.call(q('spPresets').children, function (x) {
+    x.classList.toggle('on', +x.getAttribute('data-on') === P.on && +x.getAttribute('data-off') === P.off); });
+  if (P.phase === 'work' || P.phase === 'rest') logPartial();   // switching preset mid-session keeps what was done
+  startIv(true);
 }
+function startIv(keep) {
+  audio(); beep(660, 60);
+  if (!keep) {
+    P.on = Math.max(1, Math.round(num(q('spOn') && q('spOn').value, P.on)));
+    P.off = Math.max(0, Math.round(num(q('spOff') && q('spOff').value, P.off)));
+  }
+  P.rounds = Math.max(0, Math.round(num(q('spRounds') && q('spRounds').value, 0)));
+  P.round = 1; P.workDone = 0; P.phase = 'work'; P.phaseLen = P.on; P.phaseEnd = now() + P.on * 1000; P.paused = false;
+  acquireLock(); drawIvBtns(); updatePanel(); updateClock();
+}
+function workSpent(t) {
+  if (P.phase !== 'work') return 0;
+  var ms = P.paused ? (P.phaseLen * 1000 - P.remain) : Math.min(P.phaseLen * 1000, Math.max(0, P.phaseLen * 1000 - (P.phaseEnd - t)));
+  return Math.max(0, ms / 1000);
+}
+/* one work round -> one saved entry */
+function logRound(sec) {
+  var ex = curEx(); if (!ex) return;
+  sec = Math.round(sec); if (sec < 1) return;
+  var kcal = window.Cardio ? Cardio.kcal(ex.name, 'sprint', 0, sec) : 0;
+  op({op: 'clog', ex: (window.live && live.current) || 0, sec: sec, km: 0, kmh: 0, kcal: kcal, mode: 'sprint', sk: 'iv',
+    on: P.on, off: P.off, rounds: P.rounds, rd: 1}).catch(function () { toast(T('spr.notSaved')); });
+}
+function logPartial() { var sp = workSpent(now()); if (sp >= 1) logRound(sp); }
 function completePhase(skipped) {
   var ex = curEx(); if (!ex) return;
   var t = now();
   if (P.phase === 'work') {
-    var spent = P.paused ? (P.phaseLen * 1000 - P.remain) : Math.min(P.phaseLen * 1000, Math.max(0, P.phaseLen * 1000 - (P.phaseEnd - t)));
-    P.workDone += Math.max(0, spent / 1000);
-    if (P.round >= P.rounds) { P.phase = 'done'; finishIv(); return; }
+    logRound(skipped ? workSpent(t) : P.on);
+    if (P.rounds > 0 && P.round >= P.rounds) { P.phase = 'done'; beep(1320, 300); buzz([30, 60, 30]); resetTimer(); drawIvBtns(); updatePanel(); updateClock(); return; }
     if (P.off > 0) { P.phase = 'rest'; P.phaseLen = P.off; P.phaseEnd = t + P.off * 1000; P.paused = false; beep(520, 160); buzz(30); drawIvBtns(); updatePanel(); return; }
     P.round++; P.phase = 'work'; P.phaseLen = P.on; P.phaseEnd = t + P.on * 1000; P.paused = false; beep(1040, 120); buzz(20);
   } else {
-    P.round = Math.min(P.rounds, P.round + 1); P.phase = 'work'; P.phaseLen = P.on; P.phaseEnd = t + P.on * 1000; P.paused = false;
+    P.round++; P.phase = 'work'; P.phaseLen = P.on; P.phaseEnd = t + P.on * 1000; P.paused = false;
     beep(1040, 130); buzz(20);
   }
   drawIvBtns(); updatePanel();
 }
 function finishIv() {
-  var ex = curEx(); if (!ex) return;
-  if (P.phase === 'work') {                          // ending mid-work: count the partial work round
-    var spent = P.paused ? (P.phaseLen * 1000 - P.remain) : Math.min(P.phaseLen * 1000, Math.max(0, P.phaseLen * 1000 - (P.phaseEnd - now())));
-    P.workDone += Math.max(0, spent / 1000);
-  }
-  var work = Math.round(P.workDone), done = P.round;
-  if (work <= 0) { resetTimer(); drawIvBtns(); return; }
-  var kcal = window.Cardio ? Cardio.kcal(ex.name, 'sprint', 0, work) : 0;
-  var payload = {op: 'clog', ex: (window.live && live.current) || 0, sec: work, km: 0, kmh: 0, kcal: kcal, mode: 'sprint', sk: 'iv', on: P.on, off: P.off, rounds: P.rounds, rd: done};
-  var idx = payload.ex;
-  P.phase = 'done'; releaseLock();
-  op(payload).then(function () { resetTimer(); var ne = curEx(); if (ne && isSprint(ne)) draw(ne, (window.live && live.current) || idx); }).catch(function () { toast(T('spr.notSaved')); });
+  if (P.phase === 'work') logPartial();        // stopping mid-work keeps the seconds already done
+  resetTimer(); drawIvBtns(); updatePanel(); updateClock();
 }
 
 /* ---------- distance mode */
@@ -318,7 +357,7 @@ function updateClock() {
     if (P.phase === 'work' || P.phase === 'rest' || (P.paused && (P.phase === 'work' || P.phase === 'rest'))) {
       var rem = P.paused ? P.remain / 1000 : Math.max(0, (P.phaseEnd - now()) / 1000);
       c.textContent = secLabel(Math.ceil(rem)); c.className = 'spclock ' + (P.phase === 'work' ? 'work' : 'rest');
-      if (ph) ph.textContent = T('spr.roundOf', {n: P.round, total: P.rounds}) + ' · ' + T('spr.phase.' + P.phase);
+      if (ph) ph.textContent = (P.rounds > 0 ? T('spr.roundOf', {n: P.round, total: P.rounds}) : T('spr.round', {n: P.round})) + ' · ' + T('spr.phase.' + P.phase);
     } else { c.className = 'spclock'; if (ph) ph.textContent = T('spr.ready'); }
   } else if (P.mode === 'dl' || P.mode === 'tt') {
     if (P.distStart) c.textContent = N((now() - P.distStart) / 1000, 1);
@@ -361,20 +400,25 @@ function sync(ex, idx) {
   if (!ex) return;
   var lb = q('logBtn');
   if (lb) {
-    lb.textContent = P.mode === 'iv' ? T('spr.endLog') : P.mode === 'dl' ? T('spr.logRep') : P.mode === 'tt' ? T('spr.logTime') : T('spr.log');
+    lb.textContent = P.mode === 'iv' ? T('spr.stop') : P.mode === 'dl' ? T('spr.logRep') : P.mode === 'tt' ? T('spr.logTime') : T('spr.log');
   }
   updateClock(); updatePanel();
-  var sets = (ex.done || []).filter(function (d) { return d.sk; });
+  var sets = (ex.done || []).filter(function (d) { return d.sk; }), rows = [];
+  sets.forEach(function (d) {          // consecutive interval rounds of one protocol read as one line
+    var last = rows[rows.length - 1];
+    if (d.sk === 'iv' && last && last.sk === 'iv' && last.on === d.on && last.off === d.off) { last.rd += (d.rd || 0); last.sec += (d.sec || 0); }
+    else rows.push(d.sk === 'iv' ? {sk: 'iv', on: d.on || 0, off: d.off || 0, rd: d.rd || 0, sec: d.sec || 0} : d);
+  });
   var el = q('spDone'); if (!el) return;
-  el.innerHTML = sets.length ? sets.map(function (d, i) {
+  el.innerHTML = rows.length ? rows.map(function (d, i) {
     var txt;
-    if (d.sk === 'iv') txt = (d.on || 0) + '/' + (d.off || 0) + ' · ' + (d.rd || 0) + '/' + (d.rounds || 0) + ' · ' + (Cardio ? Cardio.mmss(d.sec) : d.sec + ' s');
+    if (d.sk === 'iv') txt = d.on + '/' + d.off + ' · ' + T('spr.nRounds', {n: d.rd}) + ' · ' + (Cardio ? Cardio.mmss(d.sec) : d.sec + ' s');
     else if (d.sk === 'dl' || d.sk === 'tt') txt = (d.m || 0) + ' m · ' + N(d.sec, 1) + ' s' + (d.sk === 'dl' ? '' : ' · ' + T('spr.timeTrial')) + (d.kmh ? ' · ' + N(d.kmh, 1) + ' km/h' : '');
     else txt = (Cardio ? Cardio.mmss(d.sec) : d.sec + ' s') + (d.km ? ' · ' + d.km + ' km' : '');
-    return '<div class="spdone"><b>' + e(txt) + '</b>' + (i === sets.length - 1 ? '<button type="button" class="x" data-cundo="1" aria-label="' + e(T('common.undo')) + '">↺</button>' : '') + '</div>';
+    return '<div class="spdone"><b>' + e(txt) + '</b>' + (i === rows.length - 1 ? '<button type="button" class="x" data-cundo="1" aria-label="' + e(T('common.undo')) + '">↺</button>' : '') + '</div>';
   }).join('') : '';
   var u = el.querySelector('[data-cundo]');
-  if (u) u.onclick = function () { buzz(); if (P.tick) clearInterval(P.tick); P.tick = null; P.key = null; op({op: 'undo', ex: idx}); };
+  if (u) u.onclick = function () { buzz(); op({op: 'undo', ex: idx}); };
 }
 function logIfHandled() {
   var ex = curEx(); if (!isSprint(ex)) return false;
@@ -394,5 +438,11 @@ document.addEventListener('visibilitychange', function () {
     acquireLock();
   }
 });
-window.Intervals = {render: render, hide: hide, logIfHandled: logIfHandled, isSprint: function (name) { return !!(window.GymCore && GymCore.isSprint && GymCore.isSprint(name)); }};
+window.Intervals = {render: render, hide: hide, logIfHandled: logIfHandled,
+  isSprint: function (name) { return !!(window.GymCore && GymCore.isSprint && GymCore.isSprint(name)); },
+  force: function (ex, idx, preset) { forcedKey = idx + ':' + (ex && ex.name); resetTimer(); P.key = null; if (preset) { P.mode = 'iv'; P.autostart = preset; } },
+  PRESETS: PRESETS,
+  isForced: function (ex, idx) { return forcedKey === idx + ':' + (ex && ex.name); },
+  clearForce: function () { forcedKey = ''; }
+};
 })();

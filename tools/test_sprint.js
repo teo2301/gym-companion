@@ -51,6 +51,11 @@ const rec = G.sprintRecords([
 ]);
 eq(rec.dist.map(x => [x.m, x.sec, x.date]), [[100, 11.8, '2026-12-05']], 'fastest distance record');
 eq(rec.protocols.map(x => [x.on, x.off, x.rd]), [[30, 15, 9]], 'interval protocol rounds record');
+const one = () => G.cardioEntry({mode: 'sprint', sk: 'iv', on: 20, off: 10, rounds: 0, rd: 1, sec: 20}, 3);
+const rec2 = G.sprintRecords([{date_str: '2026-12-10', started: 3, exercises: [{name: 'Treadmill', done: [one(), one(), one(), one(), one(), one(), one(), one(), one(), one(), one(), one()]}]},
+  {date_str: '2026-12-11', started: 4, exercises: [{name: 'Treadmill', done: [one(), one()]}]}]);
+eq(rec2.protocols.map(x => [x.on, x.off, x.rd, x.date]), [[20, 10, 12, '2026-12-10']], 'per-round entries add up within a session');
+eq(G.cardioEntry({mode: 'sprint', sk: 'iv', on: 30, off: 15, rounds: 0, rd: 1, sec: 30}, 1).rounds, 0, 'no round cap is stored as 0');
 
 if (fails) { console.log('SPRINT TESTS FAILED (' + fails + ')'); process.exit(1); }
 console.log('SPRINT TESTS OK');
