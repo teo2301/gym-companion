@@ -131,4 +131,13 @@
         <item quantity="one">Striscia di %1$d settimana</item>
         <item quantity="other">Striscia di %1$d settimane</item>
     </plurals>
+    <string name="sprint_title">SCATTI</string>
+    <string name="sprint_work">LAVORO</string>
+    <string name="sprint_rest">RECUPERO</string>
+    <string name="sprint_round">ROUND %1$d/%2$d</string>
+    <string name="sprint_hint">Tocca ✓ per iniziare</string>
+    <string name="sprint_paused">In pausa</string>
+    <string name="sprint_end_hint">Tieni premuto ✓ per finire</string>
+    <string name="sprint_done">%1$d fatti</string>
+    <string name="sprint_start_pause">Avvia o metti in pausa gli scatti</string>
 </resources>

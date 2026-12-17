@@ -238,6 +238,7 @@ h1{font-size:30px;letter-spacing:-.02em;margin:8px 0 2px;font-weight:750}
 .list .it .ring{width:34px;height:34px;margin-right:12px;flex:none}
 .list .it b{font-size:15px;font-weight:650}.list .it small{display:block;color:var(--dim);font-size:12.5px}
 .list .it.curx{box-shadow:0 0 0 1.5px rgba(var(--volt-rgb),.45) inset}
+.exrow{display:flex;gap:6px;align-items:stretch;margin-bottom:8px}.exrow .it{margin-bottom:0;flex:1}.exmenu{width:44px;flex:none;border-radius:16px;background:var(--card);color:var(--dim);font-size:20px;line-height:1}.exmenu:active{transform:scale(.96)}
 .list .it.fin b{color:var(--dim)}
 .ghost{width:100%;height:52px;border-radius:16px;border:1.5px dashed var(--line);color:var(--dim);font-weight:650;margin-top:6px}
 .finish{width:100%;height:54px;border-radius:18px;background:var(--card2);color:var(--text);font-weight:750;margin-top:16px}
@@ -550,6 +551,7 @@ textarea.txt{min-height:96px;resize:none}
   <div class="label" data-i18n="work.exercises">Exercises</div>
   <div class="list" id="exList"></div>
   <button class="ghost" id="addEx" data-i18n="work.addExercise">+ Add exercise</button>
+  <button class="ghost" id="addCardio" data-i18n="work.addCardio">+ Add cardio</button>
   <button class="finish" id="finishBtn" data-i18n="work.finish">Finish workout</button>
   <button class="danger" id="discardBtn" data-i18n="work.discard">Discard workout</button>
 </div></section>
@@ -659,6 +661,7 @@ textarea.txt{min-height:96px;resize:none}
 <script src="calendar.js"></script>
 <script src="profile.js"></script>
 <script src="cardio.js"></script>
+<script src="intervals.js"></script>
 <script src="watchlink.js"></script>
 <script src="restalarm.js"></script>
 <script src="push.js"></script>
@@ -1700,8 +1703,10 @@ function renderHome() {
   if (sug) {
     $('heroBox').innerHTML = '<div class="hero"><div class="tagrow"><span class="tag">' + trh('hero.upNext') + '</span><button class="hedit" id="editSug">' + trh('hero.edit') + '</button></div><h2>' + esc(sug.name) + '</h2>' +
       '<p>' + esc(tr('preview.exercises', {n: sug.exercises.length})) + ' · ' + (sug.last_date ? trh('hero.lastDone', {when: daysAgo(sug.last_date)}) : trh('hero.notDone')) + (sug.last_volume ? ' · ' + trh('hero.moved', {v: volT(sug.last_volume)}) : '') + '</p>' +
-      '<button class="go" id="goSug">' + trh('hero.start', {name: sug.name}) + '</button></div>';
+      '<button class="go" id="goSug">' + trh('hero.start', {name: sug.name}) + '</button>' +
+      '<button class="finish" id="goCardio" style="margin-top:10px">' + trh('hero.cardio') + '</button></div>';
     $('goSug').onclick = function () { buzz(15); start(sug.name); };
+    $('goCardio').onclick = function () { buzz(); cardioSheet(); };
     $('editSug').onclick = function () { buzz(); editor(sug); };
   }
   var box = $('routines'); box.innerHTML = '';
@@ -1768,19 +1773,53 @@ function preview(r) {
 function cardioSheet() {
   var machines = (plan && plan.exercises || []).filter(function (x) { return x.cardio; });
   if (!machines.length) { toast(tr('common.loadingRetry')); return; }
+  var active = live && !live.finished;
   openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + trh('cardio.title') + '</h2><p class="sub" style="margin-bottom:12px">' +
-    (live && !live.finished ? trh('cardio.addsToCurrent') : trh('cardio.startsNew')) + '</p><div class="list" id="cdPick"></div>');
+    (active ? trh('cardio.addsToCurrent') : trh('cardio.startsNew')) + '</p><div class="list" id="cdPick"></div>');
   machines.forEach(function (x) {
     var b = document.createElement('button'); b.className = 'it';
-    b.innerHTML = '<div><b>' + esc(exn(x.name)) + '</b><small>' + trh('cardio.machineHint') + '</small></div>';
+    b.innerHTML = '<div><b>' + esc(exn(x.name)) + '</b><small>' + trh(GymCore.isSprint && GymCore.isSprint(x.name) ? 'cardio.sprintHint' : 'cardio.machineHint') + '</small></div>';
     b.onclick = function () {
       buzz(); closeSheet();
       var info = JSON.parse(JSON.stringify(x)); info.done = [];
-      (live && !live.finished ? op({op: 'add_ex', name: x.name}) : op({op: 'start', routine: 'Cardio', exercises: [info]}))
+      (active ? op({op: 'add_ex', name: x.name}) : op({op: 'start', routine: 'Cardio', exercises: [info]}))
         .then(function () { show('work'); if (window.render) render(); }).catch(function () { toast(tr('common.offlineRetry')); });
     };
+    if (active) {
+      var pos = document.createElement('div'); pos.style.cssText = 'display:flex;gap:6px;margin-top:-4px;margin-bottom:8px';
+      [['start', 'cardio.before'], ['end', 'cardio.after']].forEach(function (pair) {
+        var pb = document.createElement('button'); pb.className = 'mini'; pb.textContent = tr(pair[1]); pb.style.flex = '1';
+        pb.onclick = function (ev) {
+          ev.stopPropagation(); buzz(); closeSheet();
+          op({op: 'add_ex', name: x.name, at: pair[0]})
+            .then(function () { show('work'); if (window.render) render(); }).catch(function () { toast(tr('common.offlineRetry')); });
+        };
+        pos.appendChild(pb);
+      });
+      $('cdPick').appendChild(pos);
+    }
     $('cdPick').appendChild(b);
   });
+  if (live && !live.finished) {
+    var addC = document.getElementById('addCardio');
+    if (addC) addC.onclick = function () { buzz(); cardioSheet(); };
+  }
+}
+function exEditSheet(j) {
+  var x = live && live.exercises && live.exercises[j]; if (!x) return;
+  var only = live.exercises.length <= 1;
+  openSheet('<h2 style="margin:0 0 4px;font-size:24px">' + esc(exn(x.name)) + '</h2><p class="sub" style="margin-bottom:12px">' + esc(tr('work.editExSub')) + '</p>' +
+    '<div style="display:grid;gap:8px">' +
+    '<button class="finish" id="emUp"' + (j <= 0 ? ' disabled' : '') + '>' + trh('work.moveUp') + '</button>' +
+    '<button class="finish" id="emDown"' + (j >= live.exercises.length - 1 ? ' disabled' : '') + '>' + trh('work.moveDown') + '</button>' +
+    '<button class="finish" id="emSwap">' + trh('work.swap') + '</button>' +
+    '<button class="finish" id="emDel" style="color:#ff7a7a"' + (only ? ' disabled' : '') + '>' + trh('we.removeEx') + '</button>' +
+    (!only ? '' : '<p class="sub">' + esc(tr('work.onlyOneEx')) + '</p>') + '</div>');
+  function run(o) { buzz(); closeSheet(); op(o).catch(function () { toast(tr('common.offlineRetry')); }); }
+  $('emUp').onclick = function () { if (j > 0) run({op: 'move_ex', ex: j, dir: -1}); };
+  $('emDown').onclick = function () { if (j < live.exercises.length - 1) run({op: 'move_ex', ex: j, dir: 1}); };
+  $('emSwap').onclick = function () { closeSheet(); setTimeout(function () { swapSheet(j, x.name); }, 30); };
+  $('emDel').onclick = function () { if (!only) run({op: 'del_ex', ex: j}); };
 }
 function start(name) { op({op: 'start', routine: name}).then(function () { show('work'); if (window.render) render(); }).catch(function () { toast(tr('common.offlineRetry')); }); }
 
@@ -1820,12 +1859,17 @@ function render() {
   var soreBtn = $('exChips').querySelector('[data-sore]');
   if (soreBtn) soreBtn.onclick = function () { buzz(8); swapSheet(idx, ex.name); };
   $('exNote').innerHTML = (ex.note ? '<div class="note">' + esc(ex.note) + '</div>' : '') +
+    (ex.tip ? '<div class="note tip">' + esc(window.I18n ? I18n.tOr('tip.' + ex.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''), ex.tip) : ex.tip) + '</div>' : '') +
     (ex.session_note ? '<div class="note today">' + trh('note.todayLine', {text: ex.session_note}) + '</div>'
       : ex.last_note && !ex.done.length ? '<div class="note last">' + trh('note.lastLine', {text: ex.last_note}) + '</div>' : '') +
     (window.Social && Social.nudge ? Social.nudge(ex.name) : '');     // a friend's "add more weight!" on my last one
-  if (ex.cardio && window.Cardio) {                 // cardio: timer panel instead of kg/reps steppers
+  if (ex.cardio && window.Intervals && Intervals.isSprint(ex.name)) {   // sprints: interval/distance/trial/free panel
+    stepRow.style.display = 'none'; Intervals.render(ex, idx);
+  } else if (ex.cardio && window.Cardio) {          // cardio: timer panel instead of kg/reps steppers
+    if (window.Intervals) Intervals.hide();
     stepRow.style.display = 'none'; Cardio.render(ex, idx);
   } else {
+  if (window.Intervals) Intervals.hide();
   if (window.Cardio) Cardio.hide();
   stepRow.style.display = ''; $('logBtn').textContent = tr('work.logSet');
   var stps = stepRow.querySelectorAll('.stp');
@@ -1894,6 +1938,7 @@ function render() {
   live.exercises.forEach(function (e, j) {
     var tl = Math.max((e.target || []).length, 1); doneSets += Math.min(e.done.length, tl); allSets += tl;
     var f = Math.min(e.done.length / tl, 1);
+    var row = document.createElement('div'); row.className = 'exrow';
     var b = document.createElement('button');
     b.className = 'it' + (j === idx ? ' curx' : '') + (f >= 1 ? ' fin' : '');
     b.innerHTML = '<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" style="stroke:var(--line)" stroke-width="3.5"/>' +
@@ -1903,7 +1948,10 @@ function render() {
         (e.done.length ? ' · ' + Cardio.mmss(e.done.reduce(function (a, d) { return a + (d.sec || 0); }, 0)) : '') :
         esc(tr('work.setsDone', {d: e.done.length, n: tl})) + ' · ' + setsTxt(e.target || [])) + '</small></div>';
     b.onclick = function () { buzz(); op({op: 'select', ex: j}); window.scrollTo(0, 0); $('work').scrollTo({top: 0, behavior: 'smooth'}); };
-    list.appendChild(b);
+    var menu = document.createElement('button'); menu.type = 'button'; menu.className = 'exmenu';
+    menu.setAttribute('aria-label', tr('work.exMenu', {name: exn(e.name)})); menu.textContent = '⋯';
+    menu.onclick = function (ev) { ev.stopPropagation(); buzz(); exEditSheet(j); };
+    row.appendChild(b); row.appendChild(menu); list.appendChild(row);
   });
   $('progBar').style.width = (allSets ? 100 * doneSets / allSets : 0) + '%';
   renderToday();
@@ -1977,6 +2025,7 @@ typeIn('wVal', true);
 typeIn('rVal', false);
 
 $('logBtn').addEventListener('click', function (e) {
+  if (window.Intervals && Intervals.logIfHandled()) return;  // sprint exercise: logs a round/rep/trial
   if (window.Cardio && Cardio.logInterval()) return;        // cardio exercise: logs an interval instead
   var b = $('logBtn'), r = document.createElement('span'), rect = b.getBoundingClientRect(), s = Math.max(rect.width, rect.height);
   r.className = 'rip'; r.style.width = r.style.height = s + 'px';
@@ -1987,6 +2036,7 @@ $('logBtn').addEventListener('click', function (e) {
   op(timed ? {op: 'log', ex: live.current, w: 0, r: 0, sec: draft.r}
            : {op: 'log', ex: live.current, w: draft.w, r: draft.r}).catch(function () { toast(tr('work.setNotSaved')); });
 });
+$('addCardio').onclick = function () { buzz(); cardioSheet(); };
 $('addEx').onclick = function () {
   if (!plan) return;
   openSheet('<h2 style="margin:0 0 12px;font-size:24px">' + trh('addex.title') + '</h2><input class="search" id="exSearch" placeholder="' + trh('addex.search') + '" autocomplete="off"><div class="list" id="exPick"></div>' +

@@ -43,4 +43,16 @@ class WatchOpsTest {
         val list = listOf(op("id" to "b", "t" to 5), op("id" to "a", "t" to 5), op("id" to "z", "t" to 1)).sortedWith(WatchOps.order)
         assertEquals(listOf("z", "a", "b"), list.map { it.getString("id") })
     }
+
+    @Test fun acceptsIntervalClogAndRebuildsKnownFields() {
+        val raw = JSONObject().put("id", "a1").put("op", "clog").put("t", 1000).put("ex", 2)
+            .put("mode", "sprint").put("sk", "iv").put("sec", 240).put("km", 0).put("kmh", 0).put("inc", 0).put("kcal", 80)
+            .put("on", 30).put("off", 15).put("rounds", 8).put("rd", 8).put("evil", "drop")
+        val out = WatchOps.clean(raw, 5000)!!
+        org.junit.Assert.assertEquals("clog", out.getString("op"))
+        org.junit.Assert.assertEquals(8, out.getInt("rd"))
+        org.junit.Assert.assertFalse(out.has("evil"))
+        org.junit.Assert.assertNull(WatchOps.clean(JSONObject().put("id", "a2").put("op", "clog").put("t", 1000)
+            .put("ex", 0).put("mode", "sprint").put("sk", "iv").put("sec", 30).put("on", 30).put("off", 15), 5000))
+    }
 }

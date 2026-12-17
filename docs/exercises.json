@@ -518,7 +518,9 @@
     "upper_back",
     "traps"
    ],
-   "yt": "cable face pull technique"
+   "yt": "cable face pull technique",
+   "boxing": true,
+   "tip": "Strengthens your rear delts and rotator cuff to balance out hours spent hunched in a high guard and throwing high-volume punches."
   },
   {
    "name": "Upright Row (Barbell)",
@@ -1962,7 +1964,9 @@
    "secondary": [
     "obliques"
    ],
-   "yt": "hanging knee raise technique"
+   "yt": "hanging knee raise technique",
+   "boxing": true,
+   "tip": "Builds tight core bracing to handle body shots while throwing in some extra grip endurance."
   },
   {
    "name": "Lying Leg Raise",
@@ -2005,7 +2009,8 @@
    "secondary": [
     "abs"
    ],
-   "yt": "russian twist technique"
+   "yt": "russian twist technique",
+   "tip": "Builds the obliques for twisting power."
   },
   {
    "name": "Cable Woodchopper",
@@ -2027,7 +2032,8 @@
    "secondary": [
     "abs"
    ],
-   "yt": "cable pallof press technique"
+   "yt": "cable pallof press technique",
+   "tip": "Anti-rotation bracing so your trunk stays solid when you punch."
   },
   {
    "name": "Dead Bug",
@@ -2146,7 +2152,8 @@
     "triceps",
     "abs"
    ],
-   "yt": "burpee technique"
+   "yt": "burpee technique",
+   "tip": "Conditioning that keeps the heart rate up between rounds."
   },
   {
    "name": "Kettlebell Goblet Squat",
@@ -2256,6 +2263,274 @@
    ],
    "cardio": true,
    "yt": "elliptical trainer technique"
+  },
+  {
+   "name": "Sprints",
+   "equipment": "bodyweight",
+   "primary": [
+    "quads",
+    "hamstrings",
+    "glutes",
+    "calves"
+   ],
+   "secondary": [],
+   "yt": "sprints technique",
+   "cardio": true,
+   "sprint": true
+  },
+  {
+   "name": "Bike Sprint Intervals",
+   "equipment": "cardio machine",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [],
+   "yt": "bike sprint intervals technique",
+   "cardio": true,
+   "sprint": true
+  },
+  {
+   "name": "Rower Sprint Intervals",
+   "equipment": "cardio machine",
+   "primary": [
+    "upper_back",
+    "quads",
+    "glutes"
+   ],
+   "secondary": [],
+   "yt": "rower sprint intervals technique",
+   "cardio": true,
+   "sprint": true
+  },
+  {
+   "name": "Heavy Bag Rounds",
+   "equipment": "other",
+   "primary": [
+    "front_delts",
+    "triceps",
+    "obliques",
+    "calves"
+   ],
+   "secondary": [],
+   "yt": "heavy bag rounds technique",
+   "cardio": true,
+   "sprint": true
+  },
+  {
+   "name": "Shadow Boxing",
+   "equipment": "bodyweight",
+   "primary": [
+    "front_delts",
+    "triceps",
+    "obliques",
+    "calves"
+   ],
+   "secondary": [],
+   "yt": "shadow boxing technique",
+   "cardio": true,
+   "sprint": true
+  },
+  {
+   "name": "Jump Rope",
+   "equipment": "other",
+   "primary": [
+    "calves",
+    "forearms"
+   ],
+   "secondary": [],
+   "yt": "jump rope technique",
+   "cardio": true,
+   "sprint": true
+  },
+  {
+   "name": "Battle Ropes",
+   "equipment": "other",
+   "primary": [
+    "front_delts",
+    "obliques",
+    "forearms"
+   ],
+   "secondary": [],
+   "yt": "battle ropes technique",
+   "cardio": true,
+   "sprint": true
+  },
+  {
+   "name": "Med Ball Rotational Scoop Toss",
+   "equipment": "med ball",
+   "primary": [
+    "obliques",
+    "abs"
+   ],
+   "secondary": [
+    "front_delts",
+    "glutes",
+    "quads"
+   ],
+   "yt": "med ball rotational scoop toss technique",
+   "boxing": true,
+   "tip": "Builds explosive hip-to-hand rotation so your punches carry real speed and power from the ground up."
+  },
+  {
+   "name": "Single-Arm Landmine Press",
+   "equipment": "barbell",
+   "primary": [
+    "front_delts",
+    "triceps",
+    "abs"
+   ],
+   "secondary": [
+    "chest",
+    "obliques"
+   ],
+   "yt": "single-arm landmine press technique",
+   "boxing": true,
+   "tip": "Mimics the diagonal angle of a punch and targets the serratus anterior while staying easier on your shoulders than overhead pressing."
+  },
+  {
+   "name": "4-Way Isometric Neck Holds",
+   "equipment": "bodyweight",
+   "primary": [
+    "traps"
+   ],
+   "secondary": [
+    "upper_back"
+   ],
+   "yt": "4-way isometric neck holds technique",
+   "timed": true,
+   "boxing": true,
+   "tip": "Strengthens your neck in every direction to help keep your chin tucked and absorb shots better."
+  },
+  {
+   "name": "Med Ball Slam",
+   "equipment": "med ball",
+   "primary": [
+    "abs",
+    "lats"
+   ],
+   "secondary": [
+    "front_delts",
+    "glutes"
+   ],
+   "yt": "med ball slam technique",
+   "boxing": true,
+   "tip": "Full-body power: drive the ball down hard with the abs and lats."
+  },
+  {
+   "name": "Med Ball Chest Pass",
+   "equipment": "med ball",
+   "primary": [
+    "chest",
+    "triceps"
+   ],
+   "secondary": [
+    "front_delts",
+    "abs"
+   ],
+   "yt": "med ball chest pass technique",
+   "boxing": true,
+   "tip": "Explosive pushing power that mirrors a straight punch."
+  },
+  {
+   "name": "Landmine Rotation",
+   "equipment": "barbell",
+   "primary": [
+    "obliques",
+    "abs"
+   ],
+   "secondary": [
+    "front_delts",
+    "glutes"
+   ],
+   "yt": "landmine rotation technique",
+   "boxing": true,
+   "tip": "Rotational core strength for hooks and crosses."
+  },
+  {
+   "name": "Plate Neck Curl",
+   "equipment": "plate",
+   "primary": [
+    "traps"
+   ],
+   "secondary": [
+    "upper_back"
+   ],
+   "yt": "plate neck curl technique",
+   "boxing": true,
+   "tip": "Strengthens the front of the neck to protect the chin."
+  },
+  {
+   "name": "Plate Neck Extension",
+   "equipment": "plate",
+   "primary": [
+    "traps"
+   ],
+   "secondary": [
+    "upper_back"
+   ],
+   "yt": "plate neck extension technique",
+   "boxing": true,
+   "tip": "Strengthens the back of the neck to absorb impact."
+  },
+  {
+   "name": "Band Punches",
+   "equipment": "other",
+   "primary": [
+    "front_delts",
+    "triceps"
+   ],
+   "secondary": [
+    "obliques"
+   ],
+   "yt": "resistance band punches boxing technique",
+   "boxing": true,
+   "cardio": true,
+   "sprint": true,
+   "tip": "High-rep punch endurance with light resistance."
+  },
+  {
+   "name": "Box Jump",
+   "equipment": "bodyweight",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "calves"
+   ],
+   "yt": "box jump technique",
+   "boxing": true,
+   "tip": "Explosive leg power for footwork and driving punches."
+  },
+  {
+   "name": "Trap Bar Jump",
+   "equipment": "trap bar",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "calves"
+   ],
+   "yt": "trap bar jump technique",
+   "boxing": true,
+   "tip": "Loaded jumping power for heavy hip drive."
+  },
+  {
+   "name": "Farmer's Carry",
+   "equipment": "dumbbell",
+   "primary": [
+    "forearms",
+    "traps"
+   ],
+   "secondary": [
+    "abs",
+    "quads"
+   ],
+   "yt": "farmer's carry technique",
+   "boxing": true,
+   "tip": "Grip, traps and core stability for staying strong late in a round."
   }
  ]
 }

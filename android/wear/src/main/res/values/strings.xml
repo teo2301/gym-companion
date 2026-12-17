@@ -131,4 +131,13 @@
         <item quantity="one">%1$d-week streak</item>
         <item quantity="other">%1$d-week streak</item>
     </plurals>
+    <string name="sprint_title">SPRINT</string>
+    <string name="sprint_work">WORK</string>
+    <string name="sprint_rest">REST</string>
+    <string name="sprint_round">ROUND %1$d/%2$d</string>
+    <string name="sprint_hint">Tap ✓ to start</string>
+    <string name="sprint_paused">Paused</string>
+    <string name="sprint_end_hint">Hold ✓ to end</string>
+    <string name="sprint_done">%1$d done</string>
+    <string name="sprint_start_pause">Start or pause sprint</string>
 </resources>

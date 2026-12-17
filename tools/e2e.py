@@ -608,7 +608,7 @@ def run(pw, engine: str, device: str, url: str) -> list[str]:
     page.click("#tabStart")
     page.wait_for_selector("#nsCardio", state="visible", timeout=5000)
     page.click("#nsCardio")
-    page.wait_for_selector("#cdPick .it", timeout=5000); page.locator("#cdPick .it").first.click()
+    page.wait_for_selector("#cdPick .it", timeout=5000); page.locator("#cdPick .it", has=page.locator("b", has_text=re.compile(r"^Treadmill$"))).first.click()
     page.wait_for_selector("#cardioPanel #cdGo", state="visible", timeout=10000)
     page.click("#cdGo"); page.wait_for_timeout(2300); page.click("#cdGo"); page.wait_for_timeout(500)
     clock = page.inner_text("#cdClock")

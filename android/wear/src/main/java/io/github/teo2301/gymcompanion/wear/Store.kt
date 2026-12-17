@@ -189,6 +189,8 @@ object Store {
     fun rate(ex: Int, i: Int, rpe: Double) = act(JSONObject().put("op", "rate").put("ex", ex).put("i", i).put("rpe", rpe))
     fun warm(ex: Int, i: Int) = act(JSONObject().put("op", "warm").put("ex", ex).put("i", i))
     fun heartRate(bpm: Int) = act(JSONObject().put("op", "hr").put("bpm", bpm))
+    /** Log a sprint/cardio interval from the watch: [fields] carries sec, mode, sk and the sk-specific fields. */
+    fun clog(ex: Int, fields: JSONObject) = act(JSONObject(fields.toString()).put("op", "clog").put("ex", ex))
 
     // ------------------------------------------------------------------ local copy of the server rules
     private fun e1rm(w: Double, r: Int) = if (w <= 0 || r <= 0) 0.0 else w * (1 + r / 30.0)
@@ -318,6 +320,16 @@ object Store {
             }
             "rest_skip" -> s.put("rest_until", JSONObject.NULL)
             "hr" -> { s.put("hr", JSONObject().put("bpm", op.getInt("bpm")).put("t", t)); s.getJSONArray("hr_log").put(op.getInt("bpm")) }
+            "clog" -> if (ex != null) {                     // a sprint / cardio entry, as gymcore.cardioEntry
+                val e = JSONObject().put("w", 0).put("r", 0).put("t", t).put("pr", JSONObject.NULL)
+                    .put("sec", op.optDouble("sec", 0.0)).put("km", op.optDouble("km", 0.0))
+                    .put("kmh", op.optDouble("kmh", 0.0)).put("inc", op.optDouble("inc", 0.0))
+                    .put("kcal", Math.round(op.optDouble("kcal", 0.0))).put("mode", op.optString("mode", "sprint"))
+                if (op.has("sk")) e.put("sk", op.getString("sk"))
+                for (k in listOf("on", "off", "rounds", "rd", "m")) if (op.has(k)) e.put(k, op.getInt(k))
+                ex.getJSONArray("done").put(e)
+                s.put("current", i).put("rest_until", JSONObject.NULL)
+            }
             "finish" -> { s.put("ended", t).put("finished", true).put("rest_until", JSONObject.NULL); s.put("summary", summary(s)) }
             "discard" -> session = null
         }

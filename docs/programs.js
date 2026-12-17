@@ -5,9 +5,9 @@
 'use strict';
 
 /* keys used through a computed prefix (rule labels, built-in names and descriptions) */
-/* i18n-keys: prg.lib.b_foundation.name prg.lib.b_foundation.desc prg.lib.b_double.name prg.lib.b_double.desc prg.lib.b_strength.name prg.lib.b_strength.desc prg.rule.linear prg.rule.double prg.rule.pct prg.rule.deload */
+/* i18n-keys: prg.lib.b_foundation.name prg.lib.b_foundation.desc prg.lib.b_double.name prg.lib.b_double.desc prg.lib.b_strength.name prg.lib.b_strength.desc prg.lib.b_boxing.name prg.lib.b_boxing.desc prg.rule.linear prg.rule.double prg.rule.pct prg.rule.deload */
 
-var BUILTIN = ['b_foundation', 'b_double', 'b_strength'];
+var BUILTIN = ['b_foundation', 'b_double', 'b_strength', 'b_boxing'];
 var DEFAULTS = {weeks: 8, deloadEvery: 4, deloadPct: 60};
 var editorCat = [];
 
@@ -198,6 +198,28 @@ function builtins() {
         E("Overhead Press (Barbell)", 3, 8, 'pct', 25, 0, null, 65, 2.5),
         E("Seated Cable Row - Bar Grip", 3, 8, 'double', 35, 2.5, 12),
         E("Lying Leg Curl (Machine)", 3, 10, 'double', 20, 2.5, 15)
+      ]}
+    ]},
+    {id: 'b_boxing', name: T('prg.lib.b_boxing.name'), weeks: 8, deloadEvery: 4, deloadPct: 60, days: [
+      {name: dayName(0), exercises: [
+        E("Single-Arm Landmine Press", 3, 8, 'linear', 10, 2.5),
+        E("Med Ball Rotational Scoop Toss", 3, 8, 'linear', 4, 1),
+        E("Face Pull", 3, 12, 'double', 15, 2.5, 18),
+        E("Hanging Knee Raise", 3, 10, 'linear', 0, 0)
+      ]},
+      {name: dayName(1), exercises: [
+        E("Med Ball Slam", 3, 10, 'linear', 6, 1),
+        E("Med Ball Chest Pass", 3, 10, 'linear', 6, 1),
+        E("Pallof Press", 3, 12, 'double', 10, 2.5, 18),
+        E("Russian Twist", 3, 16, 'linear', 4, 1),
+        E("Burpee", 3, 10, 'linear', 0, 0)
+      ]},
+      {name: dayName(2), exercises: [
+        E("Box Jump", 3, 5, 'linear', 0, 0),
+        E("Trap Bar Jump", 3, 5, 'linear', 20, 2.5),
+        E("Plate Neck Curl", 3, 12, 'double', 2.5, 1, 18),
+        E("Plate Neck Extension", 3, 12, 'double', 2.5, 1, 18),
+        E("Farmer's Carry", 3, 20, 'linear', 20, 2)
       ]}
     ]}
   ];

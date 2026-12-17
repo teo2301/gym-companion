@@ -107,13 +107,13 @@ const UNDER = dates.map(d => session(d, {
 
 /* ---------- 4. Focus card never tells a flagged muscle to do more work ---------- */
 const plain = Focus.compute(UNDER, DB, NOW);
-eq(plain.under.map(x => x.muscle), ['calves', 'forearms'], 'focus: baseline under-trained muscles');
+eq(plain.under.map(x => x.muscle), ['abs', 'calves'], 'focus: baseline under-trained muscles');
 const soreCalves = Focus.compute(UNDER, DB, NOW, [{muscle: 'calves', level: 'sore', since: NOW - DAY}]);
 ok(soreCalves.under.every(x => x.muscle !== 'calves'), 'focus: a sore muscle is not suggested for more sets');
 eq(soreCalves.under.length, 2, 'focus: the card still fills its two rows');
-eq(soreCalves.under[0].muscle, 'forearms', 'focus: the next muscle moves up');
+eq(soreCalves.under[0].muscle, 'abs', 'focus: the next muscle moves up');
 const expiredCalves = Focus.compute(UNDER, DB, NOW, [{muscle: 'calves', level: 'sore', since: NOW - 5 * DAY}]);
-eq(expiredCalves.under.map(x => x.muscle), ['calves', 'forearms'], 'focus: an expired sore flag stops counting');
+eq(expiredCalves.under.map(x => x.muscle), ['abs', 'calves'], 'focus: an expired sore flag stops counting');
 
 /* over-trained: a heavy chest is skipped once chest is flagged */
 const HEAVY = [];

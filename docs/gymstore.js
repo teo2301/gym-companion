@@ -101,17 +101,36 @@ function mem() {
   return _mem;
 }
 function memSave() { lsSet('gymLocalKV', mem().kv); lsSet('gymLocalSessions', mem().sessions); }
+/* Safety mirror for the keys that matter mid-workout. If IndexedDB suddenly fails (iOS storage pressure, a
+ * private tab, an interrupted upgrade), the memory fallback seeds itself from here instead of starting empty. */
+var SAFE_KEYS = {live: 1, appliedOps: 1, routines: 1, notes: 1, custom: 1, programs: 1, programRun: 1};
+function safeSet(k, v) {
+  if (!SAFE_KEYS[k]) return;
+  try { if (v == null) localStorage.removeItem('gymSafe_' + k); else localStorage.setItem('gymSafe_' + k, JSON.stringify(v)); } catch (e) {}
+}
+function safeGet(k) {
+  if (!SAFE_KEYS[k]) return null;
+  try { var s = localStorage.getItem('gymSafe_' + k); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+}
+function seedMemFromSafety() {
+  var m = mem(), keys = Object.keys(SAFE_KEYS);
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (m.kv[k] == null) { var v = safeGet(k); if (v != null) m.kv[k] = v; }
+  }
+}
 function kvGet(k) {
   if (_noIdb) return Promise.resolve(clone(mem().kv[k]));
   return idb('kv', 'readonly', function (s) { return s.get(k); }).then(function (row) {
     return row ? clone(row.v) : null;
-  }).catch(function () { _noIdb = true; return clone(mem().kv[k]); });
+  }).catch(function () { _noIdb = true; seedMemFromSafety(); return clone(mem().kv[k]); });
 }
 function kvSet(k, v) {
+  safeSet(k, v);
   if (_noIdb) { mem().kv[k] = clone(v); memSave(); return Promise.resolve(v); }
   return idb('kv', 'readwrite', function (s) { return s.put({k: k, v: clone(v)}); })
     .then(function () { return v; })
-    .catch(function () { _noIdb = true; mem().kv[k] = clone(v); memSave(); return v; });
+    .catch(function () { _noIdb = true; seedMemFromSafety(); mem().kv[k] = clone(v); memSave(); return v; });
 }
 function sessionsAll() {
   if (_noIdb) return Promise.resolve(clone(mem().sessions));

@@ -336,6 +336,18 @@ function render() {
   if (!FRIEND) html += '<button class="pgopen" id="openWrap"><svg class="pgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v11H4z"/><path d="M3 5.5h18V9H3z"/><path d="M12 5.5V20"/><path d="M12 5.5c-1.2-2.6-5-2.6-5 0 0 1 .8 1.5 2 1.5z"/><path d="M12 5.5c1.2-2.6 5-2.6 5 0 0 1-.8 1.5-2 1.5z"/></svg><span id="wrapTileLab">' + TH('wrap.title') + '</span><i class="wrnew" id="wrapNew" hidden>' + TH('prog.new') + '</i></button>';
   if (window.Trophy) html += '<button class="pgopen" id="pgTrophy"><svg class="pgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H4.5v1.5A3.5 3.5 0 0 0 8 10"/><path d="M16 5h3.5v1.5A3.5 3.5 0 0 1 16 10"/><path d="M12 13v4"/><path d="M8.5 20h7"/><path d="M10 17h4l1 3H9z"/></svg><span>' + TH('prog.trophyWall') + '</span></button>';
 
+  if (!FRIEND && window.GymCore && GymCore.sprintRecords) {
+    var sr = GymCore.sprintRecords(D.sessions || []);
+    if (sr.dist.length || sr.protocols.length) {
+      html += '<div class="pgcard"><div class="pgch"><h3>' + TH('prog.card.sprint') + '</h3></div><p class="pgsub">' + TH('prog.card.sprintSub') + '</p>' +
+        sr.dist.map(function (r) {
+          return '<div class="pgrow"><div><b>' + r.m + ' m</b><small>' + e(EX(r.ex)) + '</small></div><span class="v">' + n1(r.sec) + '<small>s</small></span></div>';
+        }).join('') +
+        sr.protocols.map(function (r) {
+          return '<div class="pgrow"><div><b>' + r.on + '/' + r.off + '</b><small>' + e(EX(r.ex)) + '</small></div><span class="v">' + r.rd + '<small>' + T('prog.sprint.rounds') + '</small></span></div>';
+        }).join('') + '</div>';
+    }
+  }
   html += card('train', TH('prog.card.train'), null, '<div class="pgseg" id="pgMetric">' +
     ['volume', 'sets', 'workouts', 'minutes'].map(function (m) {
       return '<button data-m="' + m + '" class="' + (m === metric ? 'on' : '') + '">' + TH('prog.m.' + m) + '</button>'; }).join('') + '</div>');

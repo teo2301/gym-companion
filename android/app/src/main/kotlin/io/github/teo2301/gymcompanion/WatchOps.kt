@@ -45,6 +45,29 @@ object WatchOps {
             "warm" -> out.put("ex", int("ex", 0, 99) ?: return null).put("i", int("i", 0, 50) ?: return null)
             "rest_add" -> out.put("secs", int("secs", -600, 600) ?: return null)
             "hr" -> out.put("bpm", int("bpm", 30, 250) ?: return null)
+            "clog" -> {
+                val ex = int("ex", 0, 99) ?: return null
+                val mode = raw.optString("mode", "sprint")
+                if (mode !in setOf("sprint", "jog", "run", "walk")) return null
+                val sk = raw.optString("sk", "")
+                if (sk !in setOf("iv", "dl", "tt", "fr")) return null
+                fun dbl(key: String, lo: Double, hi: Double, def: Double = 0.0): Double {
+                    if (!raw.has(key) || raw.isNull(key)) return def
+                    val v = raw.optDouble(key, Double.NaN)
+                    if (v.isNaN() || v.isInfinite() || v < lo || v > hi) return Double.NaN
+                    return v
+                }
+                val sec = dbl("sec", 0.0, 36000.0)
+                val km = dbl("km", 0.0, 200.0); val kmh = dbl("kmh", 0.0, 60.0); val inc = dbl("inc", 0.0, 30.0)
+                val kcal = dbl("kcal", 0.0, 5000.0)
+                if (sec.isNaN() || km.isNaN() || kmh.isNaN() || inc.isNaN() || kcal.isNaN()) return null
+                out.put("ex", ex).put("mode", mode).put("sk", sk).put("sec", sec).put("km", km).put("kmh", kmh).put("inc", inc).put("kcal", kcal)
+                if (sk == "iv") {
+                    out.put("on", int("on", 1, 3600) ?: return null).put("off", int("off", 0, 3600) ?: return null)
+                    out.put("rounds", int("rounds", 1, 100) ?: return null).put("rd", int("rd", 0, 100) ?: return null)
+                }
+                if (sk == "dl" || sk == "tt") out.put("m", int("m", 10, 100000) ?: return null)
+            }
             "rest_skip", "finish", "close", "discard" -> {}
             "start" -> {
                 val name = raw.optString("routine", "").trim().take(60)

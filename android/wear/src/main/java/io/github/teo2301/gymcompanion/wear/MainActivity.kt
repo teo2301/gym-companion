@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
         shownKey = ""; render()
     }
 
-    override fun onPause() { super.onPause(); Store.unlisten(onStore); Store.stopLoop(); ui.removeCallbacks(clockTick) }
+    override fun onPause() { super.onPause(); Store.unlisten(onStore); Store.stopLoop(); ui.removeCallbacks(clockTick); ui.removeCallbacks(spTick) }
 
     // ---- workout clock: time since the workout started, at the top of the set / rest / edit screens
     private var clockView: TextView? = null
@@ -442,10 +442,155 @@ class MainActivity : ComponentActivity() {
         return (0 until wu.length()).firstOrNull { it !in ticked } ?: -1
     }
 
+    // ---- sprint interval screen: 30 s work / 15 s rest × 8 rounds, timestamp-driven like the phone
+    private val SP_ON = 30; private val SP_OFF = 15; private val SP_ROUNDS = 8
+    private var spKey = ""; private var spPhase = ""; private var spRound = 1
+    private var spEnd = 0L; private var spPaused = false; private var spRemain = 0L; private var spWork = 0.0
+    private var spClockView: TextView? = null; private var spLabelView: TextView? = null
+    private val spPrefs by lazy { getSharedPreferences("sprint", MODE_PRIVATE) }
+    private fun spSave() {
+        spPrefs.edit().putString("key", spKey).putString("phase", spPhase).putInt("round", spRound)
+            .putLong("end", spEnd).putBoolean("paused", spPaused).putLong("remain", spRemain).putFloat("work", spWork.toFloat()).apply()
+    }
+    private fun spReset() { spPhase = ""; spRound = 1; spEnd = 0L; spPaused = false; spRemain = 0L; spWork = 0.0; spSave() }
+    private fun spLoad(key: String) {
+        if (spKey == key) return
+        spKey = key
+        val savedKey = spPrefs.getString("key", "")
+        if (savedKey == key) {
+            spPhase = spPrefs.getString("phase", "") ?: ""
+            spRound = spPrefs.getInt("round", 1); spEnd = spPrefs.getLong("end", 0L)
+            spPaused = spPrefs.getBoolean("paused", false); spRemain = spPrefs.getLong("remain", 0L)
+            spWork = spPrefs.getFloat("work", 0f).toDouble()
+            if (spPhase.isNotEmpty() && !spPaused && spEnd == 0L) spReset()
+        } else spReset()
+    }
+    private fun spRemaining(): Long = if (spPhase.isEmpty()) SP_ON * 1000L else if (spPaused) spRemain else maxOf(0L, spEnd - Store.now())
+    private fun spClockText(): String {
+        val secs = ((spRemaining() + 999) / 1000).toInt()
+        return "%d:%02d".format(secs / 60, secs % 60)
+    }
+    private fun buildSprint(s: JSONObject, idx: Int, ex: JSONObject) {
+        content.removeAllViews()
+        spLoad(s.optString("id") + ":" + idx)
+        addClock(.05f)
+        val title = tv(ex.getString("name"), 14f, Color.WHITE, true, 2)
+        place(title, .5f, .14f, .72f)
+        val lbl = tv("", 10f, C.VOLT, true)
+        place(lbl, .5f, .30f, .86f)
+        spLabelView = lbl
+        val clk = tv("", 40f, Color.WHITE, true)
+        place(clk, .5f, .47f, .8f)
+        spClockView = clk
+        val hint = tv("", 9f, C.DIM)
+        place(hint, .5f, .61f, .8f)
+        if (ambient) { lbl.text = getString(R.string.sprint_title); clk.text = spClockText(); hint.text = ""; return }
+        syncDot()
+        fun paint() {
+            val working = spPhase == "work"
+            lbl.text = when {
+                spPhase.isEmpty() -> getString(R.string.sprint_title) + "  $SP_ON/$SP_OFF"
+                spPhase == "work" -> getString(R.string.sprint_round, spRound, SP_ROUNDS) + " · " + getString(R.string.sprint_work)
+                else -> getString(R.string.sprint_round, spRound, SP_ROUNDS) + " · " + getString(R.string.sprint_rest)
+            }
+            lbl.setTextColor(if (working) C.VOLT else C.DIM)
+            clk.text = spClockText(); clk.setTextColor(if (working) C.VOLT else Color.WHITE)
+            hint.text = if (spPhase.isEmpty()) {
+                val n = ex.getJSONArray("done").length()
+                if (n > 0) getString(R.string.sprint_done, n) else getString(R.string.sprint_hint)
+            } else if (spPaused) getString(R.string.sprint_paused) else getString(R.string.sprint_end_hint)
+        }
+        val center = circleBtn(if (spPhase.isNotEmpty() && !spPaused) "II" else "✓", C.VOLT, C.ON_ACCENT, 22f) {
+            buzz(30)
+            if (spPhase.isEmpty()) {
+                spPhase = "work"; spRound = 1; spWork = 0.0; spPaused = false; spEnd = Store.now() + SP_ON * 1000L
+            } else if (spPaused) {
+                spEnd = Store.now() + spRemain; spPaused = false
+            } else {
+                spRemain = maxOf(0L, spEnd - Store.now()); spPaused = true
+            }
+            spSave(); shownKey = ""; render()
+        }
+        center.contentDescription = getString(R.string.sprint_start_pause)
+        center.setOnLongClickListener { if (spPhase.isNotEmpty()) { buzz(200); sprintFinish(ex, idx); true } else false }
+        place(center, .5f, .77f, .25f, .25f)
+        val reset = circleBtn("↺", C.CARD, if (spPhase.isNotEmpty()) Color.WHITE else C.DIM2, 15f) {
+            if (spPhase.isNotEmpty()) { buzz(30); spReset(); shownKey = ""; render() }
+        }
+        place(reset, .22f, .70f, .15f, .15f)
+        val skip = circleBtn("⏭", C.CARD, Color.WHITE, 14f) {
+            if (spPhase.isNotEmpty()) { buzz(30); sprintSkip(idx, ex); shownKey = ""; render() }
+        }
+        skip.contentDescription = getString(R.string.skip)
+        place(skip, .78f, .70f, .15f, .15f)
+        val list = circleBtn("≡", C.CARD, Color.WHITE, 17f) { go(Screen.LIST) }
+        place(list, .5f, .25f, .12f, .12f)
+        paint()
+        ui.removeCallbacks(spTick); ui.postDelayed(spTick, 250)
+    }
+    private fun sprintSkip(idx: Int, ex: JSONObject) {
+        if (spPhase == "work") {
+            val rem = if (spPaused) spRemain else maxOf(0L, spEnd - Store.now())
+            val spent = maxOf(0L, SP_ON * 1000L - rem) / 1000.0
+            // skipping a work phase ends it early but still counts the time done
+            spWork += spent
+            if (spRound >= SP_ROUNDS) { sprintFinish(ex, idx, roundDoneOverride = spRound); return }
+            spPhase = "rest"; spEnd = Store.now() + SP_OFF * 1000L; spPaused = false; spRemain = 0L
+        } else if (spPhase == "rest") {
+            spRound = minOf(SP_ROUNDS, spRound + 1); spPhase = "work"; spEnd = Store.now() + SP_ON * 1000L; spPaused = false; spRemain = 0L
+        }
+        spSave()
+    }
+    private fun sprintFinish(ex: JSONObject, idx: Int, roundDoneOverride: Int = -1) {
+        var work = spWork
+        var rd = roundDoneOverride
+        if (rd < 0) {
+            if (spPhase == "work") {
+                val rem = if (spPaused) spRemain else maxOf(0L, spEnd - Store.now())
+                work += maxOf(0L, SP_ON * 1000L - rem) / 1000.0
+                rd = spRound
+            } else rd = spRound
+        }
+        val sec = Math.round(work).toInt()
+        if (sec > 0) {
+            val kcal = Math.round(sec / 60.0 * 12)
+            Store.clog(idx, JSONObject().put("mode", "sprint").put("sk", "iv").put("sec", sec)
+                .put("km", 0).put("kmh", 0).put("inc", 0).put("kcal", kcal)
+                .put("on", SP_ON).put("off", SP_OFF).put("rounds", SP_ROUNDS).put("rd", minOf(SP_ROUNDS, rd)))
+            buzz(300)
+        }
+        spReset()
+        ui.removeCallbacks(spTick); shownKey = ""; render()
+    }
+    private val spTick: Runnable = object : Runnable {
+        override fun run() {
+            val ex = curEx() ?: return
+            if (!ex.optBoolean("sprint")) return
+            if (spPhase.isNotEmpty() && !spPaused) {
+                val now = Store.now()
+                if (now >= spEnd) {
+                    if (spPhase == "work") {
+                        spWork += SP_ON
+                        if (spRound >= SP_ROUNDS) { sprintFinish(ex, session()?.optInt("current") ?: 0); return }
+                        spPhase = "rest"; spEnd = now + SP_OFF * 1000L; buzz(220)
+                    } else { spRound = minOf(SP_ROUNDS, spRound + 1); spPhase = "work"; spEnd = now + SP_ON * 1000L; buzz(120) }
+                    spSave(); shownKey = ""; render(); return
+                }
+            }
+            if (!ambient) {
+                spClockView?.text = spClockText()
+                val working = spPhase == "work"
+                spClockView?.setTextColor(if (working) C.VOLT else if (spPhase.isEmpty()) Color.WHITE else Color.WHITE)
+            }
+            ui.removeCallbacks(spTick); ui.postDelayed(spTick, 250)
+        }
+    }
+
     private fun buildExercise() {
         content.removeAllViews()
         val s = session()!!; val exs = s.getJSONArray("exercises"); val idx = s.optInt("current")
         val ex = exs.getJSONObject(idx); val done = ex.getJSONArray("done")
+        if (ex.optBoolean("sprint")) { buildSprint(s, idx, ex); return }
         val nTarget = maxOf(ex.optJSONArray("target")?.length() ?: 0, 1)
         val warmK = nextWarm(s, idx, ex)
         val key = if (warmK >= 0) "w$idx:$warmK" else "$idx:${done.length()}"

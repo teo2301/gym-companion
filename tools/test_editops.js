@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+/* Moving and removing exercises during a live workout (op move_ex / del_ex). */
+'use strict';
+const fs = require('fs'), path = require('path');
+const SRC = process.env.GYM_SRC || path.join(process.env.HOME, 'projects/services/serverchat/static/gym');
+const win = {};
+win.document = global.document = {getElementById: function () { return null; }, createElement: function () { return {style: {}}; }, head: {appendChild: function () {}}};
+win.navigator = {languages: ['en-GB']};
+for (const f of ['i18n.js', 'lang.js', 'gymcore.js']) new Function('window', 'I18n', fs.readFileSync(path.join(SRC, f), 'utf8'))(win, win.I18n);
+const G = win.GymCore;
+let fails = 0;
+const eq = (g, w, m) => { if (JSON.stringify(g) !== JSON.stringify(w)) { fails++; console.log('FAIL ' + m + '\n  got  ' + JSON.stringify(g) + '\n  want ' + JSON.stringify(w)); } };
+const mk = () => ({session: {id: 'x', routine: 'R', exercises: ['A', 'B', 'C', 'D'].map(n => ({name: n, done: [], target: [], rest: 90})), current: 1, rest_until: 999}});
+let st = G.applyOp(mk(), {op: 'move_ex', ex: 1, dir: 1, t: 1});
+eq(st.session.exercises.map(e => e.name), ['A', 'C', 'B', 'D'], 'move up swaps neighbours');
+eq(st.session.current, 2, 'current follows moved exercise');
+eq(st.session.rest_until, null, 'move clears rest');
+st = G.applyOp(mk(), {op: 'move_ex', ex: 0, dir: -1, t: 1});
+eq(st.session.exercises.map(e => e.name), ['A', 'B', 'C', 'D'], 'move past end is a no-op');
+eq(st.session.current, 1, 'no-op keeps current');
+st = G.applyOp(mk(), {op: 'del_ex', ex: 1, t: 1});
+eq(st.session.exercises.map(e => e.name), ['A', 'C', 'D'], 'delete removes exercise');
+eq(st.session.current, 1, 'current lands on next exercise');
+st = G.applyOp(mk(), {op: 'del_ex', ex: 0, t: 1});
+eq(st.session.current, 0, 'deleting before current shifts current');
+st = G.applyOp(mk(), {op: 'del_ex', ex: 3, t: 1});
+eq(st.session.exercises.length, 3, 'deleting last works');
+st = G.applyOp({session: {exercises: [{name: 'A', done: []}], current: 0}}, {op: 'del_ex', ex: 0, t: 1});
+eq(st.session.exercises.length, 1, 'last exercise cannot be deleted');
+console.log(fails ? 'EDITOPS FAILED (' + fails + ')' : 'EDITOPS OK');
+process.exit(fails ? 1 : 0);

@@ -61,9 +61,9 @@ const u = Focus.compute(UNDER, DB, NOW);
 eq(u.empty, false, 'under: not empty (5 workouts)');
 eq(u.workouts, 5, 'under: 5 workouts in the window');
 eq(u.under.length, 2, 'under: capped at 2');
-eq(names(u.under), ['Calves', 'Forearms'], 'under: lowest muscles ranked first');
-eq(u.under[0].exercise, 'Standing Calf Raise (Barbell)', 'under: calves pick uses barbell (used in the window)');
-eq(u.under[1].exercise, 'Reverse Curl (Barbell)', 'under: forearms pick uses barbell');
+eq(names(u.under), ['Abs', 'Calves'], 'under: lowest muscles ranked first (new boxing library adds a barbell abs pick)');
+eq(u.under[0].exercise, 'Landmine Rotation', 'under: abs pick uses barbell (used in the window)');
+eq(u.under[1].exercise, 'Standing Calf Raise (Barbell)', 'under: calves pick uses barbell');
 ok(u.under.every(x => x.setsPerWeek < 10), 'under: every row is under 10 sets a week');
 ok(u.under[0].setsPerWeek <= u.under[1].setsPerWeek, 'under: ranked lowest first');
 

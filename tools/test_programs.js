@@ -155,13 +155,13 @@ async function main() {
 
   /* ---------- 6. built-in library validity ---------- */
   const lib = P.library();
-  eq(lib.map(p => p.id), ['b_foundation', 'b_double', 'b_strength'], 'three built-ins with stable ids');
+  eq(lib.map(p => p.id), ['b_foundation', 'b_double', 'b_strength', 'b_boxing'], 'built-ins with stable ids');
   eq([lib[0].name, lib[2].name], ['Foundation Linear', 'Percent Strength'], 'built-in names translated via keys');
   ok(P.descOf(lib[0]).length > 10 && P.descOf(lib[1]).length > 10 && P.descOf(lib[2]).length > 10, 'built-in descriptions translated via keys');
-  eq(lib.map(p => p.weeks), [8, 8, 8], 'built-ins are 8 weeks');
-  eq(lib.map(p => p.days.length), [3, 3, 4], 'built-ins have 3/3/4 days');
-  eq(lib.map(p => p.deloadEvery), [4, 4, 4], 'built-ins deload every 4th week');
-  eq(lib.map(p => p.deloadPct), [60, 60, 60], 'built-ins deload at 60%');
+  eq(lib.map(p => p.weeks), [8, 8, 8, 8], 'built-ins are 8 weeks');
+  eq(lib.map(p => p.days.length), [3, 3, 4, 3], 'built-ins have 3/3/4/3 days');
+  eq(lib.map(p => p.deloadEvery), [4, 4, 4, 4], 'built-ins deload every 4th week');
+  eq(lib.map(p => p.deloadPct), [60, 60, 60, 60], 'built-ins deload at 60%');
   ok(lib[0].days.every(d => d.exercises.some(e => e.rule === 'linear') && d.exercises.some(e => e.rule === 'double')), 'foundation: linear compounds + double accessories');
   ok(lib[1].days.every(d => d.exercises.every(e => e.rule === 'double')), 'double: every exercise is double progression');
   ok(lib[2].days.some(d => d.exercises.some(e => e.rule === 'pct')), 'strength: percent main lifts');

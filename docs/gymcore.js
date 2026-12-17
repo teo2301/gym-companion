@@ -773,10 +773,12 @@ function customMap(custom) {
   } else if (custom && typeof custom === 'object') out = custom;
   return out;
 }
+/* i18n-keys: tip.face_pull tip.hanging_knee_raise tip.russian_twist tip.pallof_press tip.burpee tip.med_ball_rotational_scoop_toss tip.single_arm_landmine_press tip.4_way_isometric_neck_holds tip.med_ball_slam tip.med_ball_chest_pass tip.landmine_rotation tip.plate_neck_curl tip.plate_neck_extension tip.band_punches tip.box_jump tip.trap_bar_jump tip.farmer_s_carry */
 // Preset exercise library (exercises.json), loaded by the store. Checked after EXACT and before the
 // keyword RULES, same order as gym_muscles.muscles_for.
-var PRESETS = {}, PRESET_NAMES = [], CARDIO = {}, TIMED = {};
+var PRESETS = {}, PRESET_NAMES = [], CARDIO = {}, TIMED = {}, SPRINT = {};
 function isCardio(name) { return has(CARDIO, name); }
+function isSprint(name) { return has(SPRINT, String(name || '')); }
 /* Dumbbell lifts are logged per dumbbell (one hand), and their standards are per dumbbell too: display only. */
 function perDumbbell(name) {
   var n = String(name || '');
@@ -786,11 +788,12 @@ function perDumbbell(name) {
 var TIMED_RE = /\bplank\b|wall ?sit|dead ?hang|hollow ?hold|isometric/i;
 function isTimed(name) { return has(TIMED, String(name || '')) || TIMED_RE.test(String(name || '')); }
 function setPresets(list) {
-  PRESETS = {}; PRESET_NAMES = []; CARDIO = {}; TIMED = {};
+  PRESETS = {}; PRESET_NAMES = []; CARDIO = {}; TIMED = {}; SPRINT = {};
   asArray(list).forEach(function (x) {
     if (!x || !x.name || !asArray(x.primary).length) return;
-    PRESETS[x.name] = {primary: asArray(x.primary).slice(), secondary: asArray(x.secondary).slice(), equipment: x.equipment || '', yt: x.yt || ''};
+    PRESETS[x.name] = {primary: asArray(x.primary).slice(), secondary: asArray(x.secondary).slice(), equipment: x.equipment || '', yt: x.yt || '', tip: x.tip || ''};
     if (x.cardio) CARDIO[x.name] = 1;
+    if (x.sprint) SPRINT[x.name] = 1;
     if (x.timed) TIMED[x.name] = 1;
     PRESET_NAMES.push(x.name);
   });
@@ -2323,7 +2326,7 @@ function buildPlan(opts) {
       rest: COMPOUND.test(n) ? REST_COMPOUND : REST_ACCESSORY,
       best: bestBy[n] || {e1rm: 0, w: 0, r: 0, max_w: 0, reps: {}},
       recent: recentBy[n] || {e1rm: 0, top: 0},
-      group: classify(n), muscles: musclesFor(n, custom), note: notes[n] || '',
+      group: classify(n), muscles: musclesFor(n, custom), note: notes[n] || '', tip: has(PRESETS, n) ? (PRESETS[n].tip || '') : '',
       last_note: last.note || ''};                                   // phase W: last session's "just today" note
   }
   var byTitle = {}, titles = [], k;
@@ -2388,12 +2391,46 @@ var CARDIO_MODES = ['sprint', 'jog', 'run', 'walk'];
 function clampN(v, lo, hi) { v = parseFloat(v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : lo; }
 function cardioEntry(o, t) {
   o = o || {};
-  return {w: 0, r: 0, t: t, pr: null, sec: pyRound(clampN(o.sec, 0, 36000)),
+  var e = {w: 0, r: 0, t: t, pr: null, sec: pyRound(clampN(o.sec, 0, 36000)),
     km: pyRound(clampN(o.km, 0, 200) * 100) / 100, kmh: pyRound(clampN(o.kmh, 0, 60) * 10) / 10,
     inc: pyRound(clampN(o.inc, 0, 30) * 10) / 10,
     kcal: pyRound(clampN(o.kcal, 0, 5000)), mode: CARDIO_MODES.indexOf(o.mode) >= 0 ? o.mode : 'run'};
+  if (o.sk && ['iv', 'dl', 'tt', 'fr'].indexOf(o.sk) >= 0) {   // sprint-style entry (interval / distance / time trial / free)
+    e.sk = o.sk;
+    if (o.sk !== 'iv') e.sec = Math.round(clampN(o.sec, 0, 36000) * 10) / 10;
+    if (o.sk === 'iv') { e.on = pyRound(clampN(o.on, 0, 3600)); e.off = pyRound(clampN(o.off, 0, 3600)); e.rounds = pyRound(clampN(o.rounds, 0, 100)); e.rd = pyRound(clampN(o.rd, 0, 100)); }
+    if (o.sk === 'dl' || o.sk === 'tt') e.m = pyRound(clampN(o.m, 0, 100000));
+  }
+  return e;
 }
 function isCardioSet(d) { return !!d && CARDIO_MODES.indexOf(d.mode) >= 0; }
+/* Sprint personal records from saved sessions: fastest distance rep/time trial per distance, and the most
+ * completed rounds per work/rest protocol. Pure; skips malformed rows. */
+function sprintRecords(sessions) {
+  var dist = {}, prot = {};
+  asArray(sessions).forEach(function (s) {
+    var start = num(s.started != null ? s.started : (s.start != null ? s.start : s.start_time), 0);
+    var date = s.date_str || (start ? dateStr(new Date(start)) : '');
+    var exs = Array.isArray(s.exercises) ? s.exercises : Object.keys(s.exercises || {}).map(function (n) { return {name: n, done: s.exercises[n]}; });
+    exs.forEach(function (e) {
+      if (!e) return;
+      asArray(e.done).forEach(function (d) {
+        if (!d || d.sk == null || d.mode !== 'sprint') return;
+        if ((d.sk === 'dl' || d.sk === 'tt') && num(d.m) >= 10 && num(d.sec) > 0) {
+          var m = Math.round(num(d.m)), k = String(m), c = {m: m, sec: Math.round(num(d.sec) * 10) / 10, date: date, ex: e.name || ''};
+          if (!dist[k] || c.sec < dist[k].sec) dist[k] = c;
+        } else if (d.sk === 'iv' && num(d.on) > 0 && num(d.rd) > 0) {
+          var pk = Math.round(num(d.on)) + '/' + Math.round(num(d.off)), p = {on: Math.round(num(d.on)), off: Math.round(num(d.off)), rounds: Math.round(num(d.rounds) || num(d.rd)), rd: Math.round(num(d.rd)), date: date, ex: e.name || ''};
+          if (!prot[pk] || p.rd > prot[pk].rd) prot[pk] = p;
+        }
+      });
+    });
+  });
+  return {
+    dist: Object.keys(dist).map(function (k) { return dist[k]; }).sort(function (a, b) { return a.m - b.m; }),
+    protocols: Object.keys(prot).map(function (k) { return prot[k]; }).sort(function (a, b) { return b.rd - a.rd || (a.on - b.on); })
+  };
+}
 function cardioSummary(exs) {
   var ints = [], names = [], modes = {};
   asArray(exs).forEach(function (e) {
@@ -2409,6 +2446,7 @@ function fmtG(x) { return String(Math.round(num(x) * 1e6) / 1e6); }      // like
 function cardioNotes(d) { return 'mode=' + d.mode + '; speed=' + fmtG(d.kmh) + ' km/h; kcal=' + d.kcal + (d.inc > 0 ? '; incline=' + fmtG(d.inc) + '%' : ''); }
 function cardioInfo(info) {
   var c = clone(info); c.cardio = true; c.target = []; c.warmup = []; c.why = 'cardio'; c.step = 0; c.last = [];
+  if (has(SPRINT, info.name)) c.sprint = true;
   return c;
 }
 
@@ -2479,7 +2517,7 @@ function newExercise(name, ctx) {
   }
   var out = {name: name, timed: timed, last: [], target: tg, why: !timed && ref.w > 0 ? 'reference max' : 'new exercise',
     warmup: timed ? [] : warmup(name, tg), step: step(name), rest: COMPOUND.test(name) ? REST_COMPOUND : REST_ACCESSORY,
-    best: best, group: classify(name), muscles: musclesFor(name, custom), note: notes[name] || ''};
+    best: best, group: classify(name), muscles: musclesFor(name, custom), note: notes[name] || '', tip: has(PRESETS, name) ? (PRESETS[name].tip || '') : ''};
   return isCardio(name) ? cardioInfo(out) : out;
 }
 
@@ -2669,6 +2707,18 @@ function applyOp(state, op, ctx) {
     for (k = 0; k < exs.length; k++) if (exs[k].name === op.name) exs[k].note = op.text || '';
   } else if (kind === 'snote' && ex && !ex.cardio) {            // phase W: a note for today only (as gym_api)
     ex.session_note = cleanNote(op.text);
+  } else if (kind === 'move_ex' && ex) {
+    var mj = i + (op.dir < 0 ? -1 : 1);
+    if (mj >= 0 && mj < exs.length) {
+      var mt = exs[i]; exs[i] = exs[mj]; exs[mj] = mt;
+      if (s.current === i) s.current = mj; else if (s.current === mj) s.current = i;
+      s.rest_until = null;
+    }
+  } else if (kind === 'del_ex' && ex && exs.length > 1) {
+    exs.splice(i, 1);
+    if (s.current === i) s.current = Math.min(i, exs.length - 1);
+    else if (s.current > i) s.current = s.current - 1;
+    s.rest_until = null;
   } else if (kind === 'select' && ex) {
     s.current = i;
   } else if (kind === 'rest') {
@@ -2681,7 +2731,9 @@ function applyOp(state, op, ctx) {
     plan = getPlan();
     info = plan && asArray(plan.exercises).filter(function (e) { return e.name === op.name; })[0];
     info = info || (typeof ctx.newExercise === 'function' ? ctx.newExercise(op.name) : newExercise(op.name, ctx));
-    info.done = []; exs.push(clone(info)); s.current = exs.length - 1;
+    info.done = [];
+    if (op.at === 'start') { exs.unshift(clone(info)); s.current = 0; }
+    else { exs.push(clone(info)); s.current = exs.length - 1; }
   } else if (kind === 'hr') {
     bpm = num(op.bpm);
     if (bpm > 30 && bpm < 230) { s.hr = {bpm: bpm, t: t}; s.hr_log = asArray(s.hr_log); s.hr_log.push(bpm); }
@@ -2781,10 +2833,10 @@ global.GymCore = {
   bwRatio: bwRatio, weighInNear: weighInNear, latestWeighIn: latestWeighIn, perBodyweight: perBodyweight, bwStrength: bwStrength,
   bodyWeek: bodyWeek, weekStats: weekStats, history: exerciseHistory, buildPlan: buildPlan,
   effortSets: effortSets, effortTrend: effortTrend,
-  summary: summary, staleLive: staleLive, cleanNote: cleanNote, STALE_MS: STALE_MS, newExercise: newExercise, markPr: markPr, applyOp: applyOp, stats: stats, wrap: wrap,
+  summary: summary, staleLive: staleLive, cleanNote: cleanNote, STALE_MS: STALE_MS, newExercise: newExercise, markPr: markPr, applyOp: applyOp, isSprint: isSprint, stats: stats, wrap: wrap,
   insights: insights, weekStart: weekStart,
   isCardio: isCardio, isTimed: isTimed, isTimedSet: isTimedSet, setSec: setSec,
-  cardioEntry: cardioEntry, cardioSummary: cardioSummary, cardioNotes: cardioNotes,
+  cardioEntry: cardioEntry, cardioSummary: cardioSummary, cardioNotes: cardioNotes, sprintRecords: sprintRecords,
   routineItem: routineItem, routineItems: routineItems, supersetLetter: supersetLetter,
   ssOf: ssOf, supersetGroup: supersetGroup, supersetInfo: supersetInfo, supersetIds: supersetIds,
   SET_TYPES: SET_TYPES, SET_TAG: SET_TAG, setTag: setTag, nextSetTag: nextSetTag,
