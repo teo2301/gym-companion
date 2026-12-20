@@ -3,6 +3,15 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
+## Unreleased
+
+- **Home-screen widget (Android).** Shows your next routine, when you last trained and this week's workouts and
+  sets, or the workout in progress with the set you're on. It follows the app's theme and language, and tapping
+  it opens the app.
+- **Watch: no more "-3d ago".** If the watch's clock was behind the phone, the last workout could show a negative
+  number of days; it now says "today". Day counts also stay right across daylight-saving changes.
+- Tapping the rest-timer notification no longer opens a second copy of the app in some cases.
+
 ## 1.46 — 16 Dec 2026: programs, how-to videos and rest alerts in the browser
 
 - **Programs.** Multi-week training programs: start with **Foundation Linear**, **Double Progression** or **Percent
