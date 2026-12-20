@@ -469,27 +469,19 @@ class MainActivity : ComponentActivity() {
     }
     private fun spRemaining(): Long = if (spPhase.isEmpty()) spOn * 1000L else if (spPaused) spRemain else maxOf(0L, spEnd - Store.now())
     private fun spClockText(): String {
-        val secs = ((spRemaining() + 999) / 1000).toInt()
-        return "%d:%02d".format(secs / 60, secs % 60)
+        return Intervals.clock(((spRemaining() + 999) / 1000).toInt())
     }
-    private fun spLabel(sec: Int) = if (sec >= 60) "${sec / 60}:00" else "$sec"
+    private fun spLabel(sec: Int) = Intervals.presetLabel(sec)
     /** One finished (or partly done) work round -> one entry on the phone. */
     private fun spLogRound(idx: Int, sec: Int) {
-        if (sec < 1) return
-        Store.clog(idx, JSONObject().put("mode", "sprint").put("sk", "iv").put("sec", sec)
-            .put("km", 0).put("kmh", 0).put("inc", 0).put("kcal", Math.round(sec / 60.0 * 12))
-            .put("on", spOn).put("off", spOff).put("rounds", 0).put("rd", 1))
+        Intervals.sprintEntry(sec, spOn, spOff)?.let { Store.clog(idx, it) }
     }
     private fun spWorkSpent(): Int {
         if (spPhase != "work") return 0
         val rem = if (spPaused) spRemain else maxOf(0L, spEnd - Store.now())
         return (maxOf(0L, spOn * 1000L - rem) / 1000).toInt()
     }
-    private fun roundsDone(ex: JSONObject): Int {
-        val d = ex.getJSONArray("done"); var n = 0
-        for (k in 0 until d.length()) { val o = d.optJSONObject(k) ?: continue; if (o.optString("sk") == "iv") n += o.optInt("rd") }
-        return n
-    }
+    private fun roundsDone(ex: JSONObject) = Intervals.roundsDone(ex.getJSONArray("done"))
     private fun buildSprint(s: JSONObject, idx: Int, ex: JSONObject) {
         content.removeAllViews()
         spLoad(s.optString("id") + ":" + idx)
@@ -583,21 +575,14 @@ class MainActivity : ComponentActivity() {
         } else { cdAcc = 0L; cdSince = 0L; cdKmh = cdPrefs.getFloat("kmh", 8f).toDouble() }
     }
     private fun cdElapsed(): Long = cdAcc + (if (cdSince > 0) maxOf(0L, Store.now() - cdSince) else 0L)
-    private fun cdClockText(): String { val t = (cdElapsed() / 1000).toInt(); return "%d:%02d".format(t / 60, t % 60) }
-    private fun cdIsTreadmill(ex: JSONObject) = !Regex("cycl|bike|bici|row|vogat|ellip|stair|scal|ski", RegexOption.IGNORE_CASE).containsMatchIn(ex.optString("name"))   // speed for anything you walk or run on
+    private fun cdClockText() = Intervals.clock((cdElapsed() / 1000).toInt())
+    private fun cdIsTreadmill(ex: JSONObject) = Intervals.isTreadmill(ex.optString("name"))
     private fun cdStep(dir: Int) {
-        cdKmh = maxOf(0.0, minOf(40.0, Math.round((cdKmh + dir * 0.5) * 10) / 10.0))
+        cdKmh = Intervals.stepSpeed(cdKmh, dir)
         cdSpeedView?.text = spShow(cdKmh) + " km/h"; cdSave()
     }
     private fun cdLog(idx: Int, ex: JSONObject) {
-        val sec = (cdElapsed() / 1000).toInt()
-        if (sec >= 5) {
-            val tread = cdIsTreadmill(ex)
-            val kmh = if (tread) cdKmh else 0.0
-            val mode = if (kmh < 6.5) "walk" else if (kmh < 9.5) "jog" else "run"
-            Store.clog(idx, JSONObject().put("mode", if (tread) mode else "run").put("sec", sec)
-                .put("km", Math.round(kmh * sec / 3600.0 * 100) / 100.0).put("kmh", kmh).put("inc", 0).put("kcal", 0))
-        }
+        Intervals.cardioEntry((cdElapsed() / 1000).toInt(), cdKmh, cdIsTreadmill(ex))?.let { Store.clog(idx, it) }
         cdAcc = 0L; cdSince = 0L; cdSave(); ui.removeCallbacks(cdTick); shownKey = ""; render()
     }
     private fun buildCardio(s: JSONObject, idx: Int, ex: JSONObject) {
