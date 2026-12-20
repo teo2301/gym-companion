@@ -403,7 +403,8 @@ function pyTargets() {
   try { return {rows: JSON.parse(line.slice(8))}; } catch (err) { return {error: 'bad JSON: ' + err.message}; }
 }
 const py = pyTargets();
-ok(!py.error, 'p10: python twin runs (' + (py.error || '') + ')');
+if (py.error && process.env.GYM_PUBLIC_TESTS) console.log('SKIP p10: python twin is owner-only (' + py.error.split('\n').pop() + ')');
+else ok(!py.error, 'p10: python twin runs (' + (py.error || '') + ')');
 if (!py.error) {
   PY_FIXTURES.forEach(function (f, i) {
     const js = G.target(f[0], f[1], f[2]);

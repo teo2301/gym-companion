@@ -4,5 +4,8 @@ WebView shell for the bundled web app in `app/src/main/assets/gym/` (generated b
 Served through `WebViewAssetLoader` on `https://appassets.androidplatform.net`, so there is no `file://`
 access; data lives in the WebView's IndexedDB, with no cloud backup (device-to-device transfer allowed).
 
-Build from the repo root: `tools/build.sh --apk`. Release signing reads a properties file outside the repo
-(`GYM_KEYSTORE_PROPS`, see `app/build.gradle.kts`); without it the release APK is unsigned.
+Build from this folder: `./gradlew :app:assembleDebug :wear:assembleDebug` (phone + watch), tests with
+`./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest`. The bundled web app is committed, so a clone builds
+as is; `../tools/build.sh` only regenerates it from the app's working source. Release signing reads a
+properties file outside the repo (`GYM_KEYSTORE_PROPS`, see `app/build.gradle.kts`); without it the release
+APK is unsigned. `../tools/build.sh --apk` is the owner's full release build.

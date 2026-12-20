@@ -65,4 +65,6 @@ dependencies {
     implementation("androidx.wear.protolayout:protolayout:1.4.2")
     implementation("androidx.concurrent:concurrent-futures:1.2.0")   // AmbientLifecycleObserver
     implementation("com.google.android.gms:play-services-wearable:19.0.0")   // Wear OS Data Layer (phone link)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")   // real org.json for JVM unit tests (android.jar only has stubs)
 }

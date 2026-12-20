@@ -469,27 +469,19 @@ class MainActivity : ComponentActivity() {
     }
     private fun spRemaining(): Long = if (spPhase.isEmpty()) spOn * 1000L else if (spPaused) spRemain else maxOf(0L, spEnd - Store.now())
     private fun spClockText(): String {
-        val secs = ((spRemaining() + 999) / 1000).toInt()
-        return "%d:%02d".format(secs / 60, secs % 60)
+        return Intervals.clock(((spRemaining() + 999) / 1000).toInt())
     }
-    private fun spLabel(sec: Int) = if (sec >= 60) "${sec / 60}:00" else "$sec"
+    private fun spLabel(sec: Int) = Intervals.presetLabel(sec)
     /** One finished (or partly done) work round -> one entry on the phone. */
     private fun spLogRound(idx: Int, sec: Int) {
-        if (sec < 1) return
-        Store.clog(idx, JSONObject().put("mode", "sprint").put("sk", "iv").put("sec", sec)
-            .put("km", 0).put("kmh", 0).put("inc", 0).put("kcal", Math.round(sec / 60.0 * 12))
-            .put("on", spOn).put("off", spOff).put("rounds", 0).put("rd", 1))
+        Intervals.sprintEntry(sec, spOn, spOff)?.let { Store.clog(idx, it) }
     }
     private fun spWorkSpent(): Int {
         if (spPhase != "work") return 0
         val rem = if (spPaused) spRemain else maxOf(0L, spEnd - Store.now())
         return (maxOf(0L, spOn * 1000L - rem) / 1000).toInt()
     }
-    private fun roundsDone(ex: JSONObject): Int {
-        val d = ex.getJSONArray("done"); var n = 0
-        for (k in 0 until d.length()) { val o = d.optJSONObject(k) ?: continue; if (o.optString("sk") == "iv") n += o.optInt("rd") }
-        return n
-    }
+    private fun roundsDone(ex: JSONObject) = Intervals.roundsDone(ex.getJSONArray("done"))
     private fun buildSprint(s: JSONObject, idx: Int, ex: JSONObject) {
         content.removeAllViews()
         spLoad(s.optString("id") + ":" + idx)
@@ -568,11 +560,78 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // ---- cardio screen (treadmill, bike, rower…): a stopwatch and, on a treadmill, the speed in km/h;
+    //      one clog entry per stop, like the phone's panel.
+    private val cdPrefs by lazy { getSharedPreferences("cardio", MODE_PRIVATE) }
+    private var cdKey = ""; private var cdAcc = 0L; private var cdSince = 0L; private var cdKmh = 8.0
+    private var cdClockView: TextView? = null; private var cdSpeedView: TextView? = null
+    private fun spShow(kmh: Double) = fmt(Math.round(kmh * 10) / 10.0)
+    private fun cdSave() { cdPrefs.edit().putString("key", cdKey).putLong("acc", cdAcc).putLong("since", cdSince).putFloat("kmh", cdKmh.toFloat()).apply() }
+    private fun cdLoad(key: String) {
+        if (cdKey == key) return
+        cdKey = key
+        if (cdPrefs.getString("key", "") == key) {
+            cdAcc = cdPrefs.getLong("acc", 0L); cdSince = cdPrefs.getLong("since", 0L); cdKmh = cdPrefs.getFloat("kmh", 8f).toDouble()
+        } else { cdAcc = 0L; cdSince = 0L; cdKmh = cdPrefs.getFloat("kmh", 8f).toDouble() }
+    }
+    private fun cdElapsed(): Long = cdAcc + (if (cdSince > 0) maxOf(0L, Store.now() - cdSince) else 0L)
+    private fun cdClockText() = Intervals.clock((cdElapsed() / 1000).toInt())
+    private fun cdIsTreadmill(ex: JSONObject) = Intervals.isTreadmill(ex.optString("name"))
+    private fun cdStep(dir: Int) {
+        cdKmh = Intervals.stepSpeed(cdKmh, dir)
+        cdSpeedView?.text = spShow(cdKmh) + " km/h"; cdSave()
+    }
+    private fun cdLog(idx: Int, ex: JSONObject) {
+        Intervals.cardioEntry((cdElapsed() / 1000).toInt(), cdKmh, cdIsTreadmill(ex))?.let { Store.clog(idx, it) }
+        cdAcc = 0L; cdSince = 0L; cdSave(); ui.removeCallbacks(cdTick); shownKey = ""; render()
+    }
+    private fun buildCardio(s: JSONObject, idx: Int, ex: JSONObject) {
+        content.removeAllViews()
+        cdLoad(s.optString("id") + ":" + idx)
+        val tread = cdIsTreadmill(ex)
+        addClock(.05f)
+        place(tv(ex.getString("name"), 13f, Color.WHITE, true, 2), .5f, .14f, .72f)
+        val running = cdSince > 0
+        val clk = tv(cdClockText(), 40f, if (running) C.VOLT else Color.WHITE, true)
+        place(clk, .5f, .36f, .8f); cdClockView = clk
+        if (ambient) return
+        syncDot()
+        if (tread) {
+            val sp = tv(spShow(cdKmh) + " km/h", 16f, Color.WHITE, true)
+            place(sp, .5f, .53f, .5f); cdSpeedView = sp
+            place(circleBtn("−", C.CARD, Color.WHITE, 16f) { buzz(15); cdStep(-1) }, .2f, .53f, .15f, .15f)
+            place(circleBtn("+", C.CARD, Color.WHITE, 16f) { buzz(15); cdStep(1) }, .8f, .53f, .15f, .15f)
+        } else cdSpeedView = null
+        val done = ex.getJSONArray("done").length()
+        place(tv(if (done > 0) getString(R.string.cardio_done, done) else getString(R.string.cardio_hint), 9f, C.DIM), .5f, .64f, .8f)
+        val center = circleBtn(if (running) "II" else "▶", C.VOLT, C.ON_ACCENT, 20f) {
+            buzz(30)
+            if (cdSince > 0) { cdAcc = cdElapsed(); cdSince = 0L } else cdSince = Store.now()
+            cdSave(); shownKey = ""; render()
+        }
+        center.contentDescription = getString(R.string.cardio_start_pause)
+        place(center, .5f, .82f, .25f, .25f)
+        val stop = circleBtn("■", C.CARD, Color.WHITE, 14f) { buzz(200); cdLog(idx, ex) }
+        stop.contentDescription = getString(R.string.cardio_stop)
+        place(stop, .22f, .78f, .15f, .15f)
+        place(circleBtn("≡", C.CARD, Color.WHITE, 17f) { go(Screen.LIST) }, .78f, .78f, .15f, .15f)
+        ui.removeCallbacks(cdTick); ui.postDelayed(cdTick, 250)
+    }
+    private val cdTick: Runnable = object : Runnable {
+        override fun run() {
+            val ex = curEx() ?: return
+            if (!ex.optBoolean("cardio") || ex.optBoolean("sprint") || screen != Screen.EXERCISE) return
+            if (!ambient) cdClockView?.text = cdClockText()
+            ui.removeCallbacks(this); ui.postDelayed(this, 250)
+        }
+    }
+
     private fun buildExercise() {
         content.removeAllViews()
         val s = session()!!; val exs = s.getJSONArray("exercises"); val idx = s.optInt("current")
         val ex = exs.getJSONObject(idx); val done = ex.getJSONArray("done")
         if (ex.optBoolean("sprint")) { buildSprint(s, idx, ex); return }
+        if (ex.optBoolean("cardio")) { buildCardio(s, idx, ex); return }   // timer + speed, not kg × reps
         val nTarget = maxOf(ex.optJSONArray("target")?.length() ?: 0, 1)
         val warmK = nextWarm(s, idx, ex)
         val key = if (warmK >= 0) "w$idx:$warmK" else "$idx:${done.length()}"
@@ -1187,6 +1246,10 @@ class MainActivity : ComponentActivity() {
             when (screen) {
                 Screen.EXERCISE -> {
                     val ex = curEx() ?: return true
+                    if (ex.optBoolean("cardio") && !ex.optBoolean("sprint")) {
+                        if (cdIsTreadmill(ex)) { cdStep(dir); window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+                        return true
+                    }
                     if (focusWeight) {
                         dW = stepWeight(dW, dir, ex); bumpView(wView, fw(dW), dir > 0)
                     } else {

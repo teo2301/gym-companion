@@ -165,7 +165,7 @@ function fakeDom() {
   /* ---------- 7. real data copy: measurements spread over real workout dates ---------- */
   const real = realDates();
   if (real.error) {
-    ok(false, 'real data: ' + real.error);
+    (process.env.GYM_PUBLIC_TESTS ? console.log('SKIP real data (owner-only fixture): ' + real.error) : ok(false, 'real data: ' + real.error));
   } else {
     const dates = real.dates.filter(Boolean).sort();
     ok(dates.length > 0, 'real data: workout dates found (' + dates.length + ')');

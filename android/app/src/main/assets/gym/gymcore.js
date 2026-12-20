@@ -592,7 +592,7 @@ function setCheck(ex, draft, now) {
   var need = (COMPOUND.test(nameS) && lr <= 6) ? 120 : 60, desc = '';
   if (w > lw + 1e-9) desc = wTxt(r2(w - lw)) + ' heavier than your last set';
   else if (Math.abs(w - lw) < 1e-9 && r >= lr + 2) desc = '+' + (r - lr) + ' reps at the same weight';
-  else if (Number(last.rpe) >= 9 && (w > lw - 1e-9 && r >= lr)) desc = 'last set was rated ' + last.rpe;
+  else if (Number(last.rpe) >= 9 && (w > lw - 1e-9 && r >= lr)) desc = 'last set was rated ' + effortLevel(Number(last.rpe)) + '/5';
   if (!desc || el >= need) return null;
   return {kind: 'rest', text: 'Only ' + clockTxt(el) + ' of ' + clockTxt(need) + ' rest · ' + desc};
 }
