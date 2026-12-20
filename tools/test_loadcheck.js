@@ -103,7 +103,7 @@ ok(w && /\+2 reps at the same weight/.test(w.text), 'rest: +2 reps at same weigh
 ok(!G.setCheck(exR(), {w: 57.5, r: 5}, NOW), 'rest: going lighter -> quiet');
 // last set rated 9-10 and not going lighter
 w = G.setCheck(exR({done: [{w: 60, r: 5, t: NOW - 30000, rpe: 9.5}]}), {w: 60, r: 5}, NOW);
-ok(w && /last set was rated 9.5/.test(w.text), 'rest: hard last set (' + (w && w.text) + ')');
+ok(w && /last set was rated 4\/5/.test(w.text), 'rest: hard last set, RPE 9.5 shown on the 1-5 effort scale (' + (w && w.text) + ')');
 // accessory / high-rep: 1:00 threshold
 const exCurl = {name: 'Bicep Curl (Dumbbell)', recent: {e1rm: 0, top: 0}, done: [{w: 10, r: 12, t: NOW - 45000}]};
 w = G.setCheck(exCurl, {w: 12.5, r: 12}, NOW);

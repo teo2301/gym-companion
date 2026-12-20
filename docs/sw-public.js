@@ -3,7 +3,7 @@
  * Strategy: serve from cache, refresh in the background; a new CACHE name drops old copies.
  * Bump CACHE whenever any shipped file changes (tools/build.sh does this from a content hash).
  */
-var CACHE = 'gym-public-a1f2f1a666ac';
+var CACHE = 'gym-public-755f65f9121a';
 var SHELL = ['./', 'index.html', 'config.js', 'i18n.js', 'lang.js', 'body.js', 'character.js', 'gymcore.js', 'importer.js', 'gymcache.js', 'gymstore.js',
   'backup.js', 'pwa.js', 'photo.js', 'social.js', 'shareRoutine.js', 'programs.js', 'challenges.js', 'charts.js', 'bodymeas.js', 'ratings.js', 'progress.js', 'photocmp.js', 'wrap.js', 'focus.js', 'injury.js', 'achieve.js', 'bg.js', 'cardio.js', 'intervals.js', 'watchlink.js', 'restalarm.js', 'push.js', 'nextplan.js', 'evaluate.js', 'goals.js', 'solo.js', 'trophy.js', 'story.js', 'sharecard.js', 'nav.js', 'fonts/inter-var.woff2', 'design.css', 'exercises.json',
   'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'revamp.css'].concat(

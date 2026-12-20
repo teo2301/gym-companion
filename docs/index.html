@@ -1838,7 +1838,12 @@ function render() {
   if (draft.ex !== idx || draft.n !== ex.done.length) {       // new set -> reset the steppers to the target
     var t = nextTarget(ex);
     if (draft.ex !== idx) { var c = $('exCard'); c.classList.remove('enter'); void c.offsetWidth; c.classList.add('enter'); }
-    draft = {w: t.w || 0, r: timedEx ? (parseFloat(t.sec) || 30) : t.r, ex: idx, n: ex.done.length};
+    var prevD = draft, base = t.w || 0, startW = base;
+    var lastDone = ex.done.length ? ex.done[ex.done.length - 1] : null;
+    // you changed the weight on the set you just logged -> keep that weight for the next one
+    if (!timedEx && lastDone && prevD.ex === idx && ex.done.length === prevD.n + 1 && Number(lastDone.w) > 0 &&
+        Math.abs(Number(lastDone.w) - (prevD.base || 0)) > 1e-9) startW = Number(lastDone.w);
+    draft = {w: startW, r: timedEx ? (parseFloat(t.sec) || 30) : t.r, ex: idx, n: ex.done.length, base: base};
     showDraft();
   }
   $('exGrp').textContent = gname(ex.group);
