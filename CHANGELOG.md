@@ -3,14 +3,27 @@
 Every release updates this file first; the download page ("What's new", `tools/site/download.html`)
 and the GitHub release notes are written from it. Newest first. Dates are release dates.
 
-## Unreleased
+## 1.47 — 20 Dec 2026: sprints and intervals, boxing fitness, and a home-screen widget
 
+- **Sprints and intervals.** A new **Sprints** exercise, plus bike and rower sprint intervals, with four modes:
+  **Interval** (work/rest rounds), **Distance** (timed reps over a set distance), **Time trial** and **Free**
+  stopwatch. On the cardio timer, **⏱ Intervals** (or, in Sprint mode, a preset: 30/15, 40/20, 20/10 or
+  3:00/1:00) starts a repeating timer that runs until you stop, and each round is saved as it finishes. The timers keep time with the
+  phone locked or another app open.
+- **Boxing Fitness program and new exercises.** An 8-week, 3-day program for explosive power, core and shoulder
+  health, neck strength and conditioning. 19 exercises are new in all, including heavy bag rounds, shadow boxing,
+  jump rope, battle ropes, med ball throws and neck work.
+- **Watch: cardio and sprint timers.** A cardio stopwatch with treadmill speed, and a sprint interval timer with
+  the same presets that repeats until you stop.
 - **Home-screen widget (Android).** Shows your next routine, when you last trained and this week's workouts and
   sets, or the workout in progress with the set you're on. It follows the app's theme and language, and tapping
   it opens the app.
 - **Watch: no more "-3d ago".** If the watch's clock was behind the phone, the last workout could show a negative
   number of days; it now says "today". Day counts also stay right across daylight-saving changes.
+- The load check shows effort on the 1–5 scale, and the next set keeps a weight you edited.
+- After an update, the Android app shows the new version straight away.
 - Tapping the rest-timer notification no longer opens a second copy of the app in some cases.
+- Install over the existing app; your data is kept. Update the watch app too.
 
 ## 1.46 — 16 Dec 2026: programs, how-to videos and rest alerts in the browser
 
