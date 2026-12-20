@@ -619,6 +619,15 @@ def main():
 
         codes = [call(base, "POST", "/api/register", {"name": "x"}, ip="10.9.9.9")[0] for _ in range(7)]
         check(codes.count(429) >= 1, "register is rate limited per IP")
+        codes = [call(base, "POST", "/api/register", {"name": "x"}, ip="203.0.113.%d, 10.8.8.8" % i)[0] for i in range(7)]
+        check(codes.count(429) >= 1, "rate limit keys on the proxy-added IP, not a spoofed first X-Forwarded-For entry")
+        host, port = base.split("//")[1].split("/")[0].split(":")
+        with socket.create_connection((host, int(port)), timeout=5) as sk:
+            sk.sendall(b"POST /api/register HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: 10.7.7.7\r\nContent-Type: application/json\r\n"
+                       b"Content-Length: -1\r\nConnection: close\r\n\r\n{}")
+            sk.shutdown(socket.SHUT_WR)
+            reply = sk.recv(200).decode(errors="replace")
+        check(reply.startswith("HTTP/1.") and " 400 " in reply.split("\r\n")[0], "negative Content-Length -> 400 (no read past the size cap): " + reply.split("\r\n")[0])
         check(call(base, "POST", "/api/posts", {"caption": "x" * 20000}, token=B)[0] == 413, "oversized JSON -> 413")
 
         push_checks(base, data)

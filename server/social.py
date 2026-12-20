@@ -937,7 +937,9 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def _ip(self):
-        return (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+        # The LAST X-Forwarded-For entry is the one our own proxy (Tailscale Funnel) added; earlier entries
+        # come from the client and are trivially spoofed, which would let anyone dodge the rate limits.
+        return (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[-1].strip()
 
     def _cors(self):
         origin = self.headers.get("Origin", "")
@@ -959,7 +961,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _body(self, limit):
-        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise ApiError(400, "bad Content-Length")
+        if n < 0:                              # rfile.read(-1) would read to EOF, past every size cap
+            raise ApiError(400, "bad Content-Length")
         if n > limit:
             raise ApiError(413, "too large")
         return self.rfile.read(n) if n else b""
