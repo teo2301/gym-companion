@@ -141,4 +141,8 @@
     <string name="sprint_start_pause">Avvia o metti in pausa gli scatti</string>
     <string name="sprint_round_n">ROUND %1$d</string>
     <string name="sprint_stop">Ferma e salva</string>
+    <string name="cardio_hint">Imposta la velocità, poi avvia</string>
+    <string name="cardio_done">%1$d intervalli salvati</string>
+    <string name="cardio_start_pause">Avvia o metti in pausa il cardio</string>
+    <string name="cardio_stop">Ferma e salva</string>
 </resources>

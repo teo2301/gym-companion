@@ -141,4 +141,8 @@
     <string name="sprint_start_pause">Start or pause sprint</string>
     <string name="sprint_round_n">ROUND %1$d</string>
     <string name="sprint_stop">Stop and save</string>
+    <string name="cardio_hint">Set a speed, then start</string>
+    <string name="cardio_done">%1$d intervals saved</string>
+    <string name="cardio_start_pause">Start or pause cardio</string>
+    <string name="cardio_stop">Stop and save</string>
 </resources>
