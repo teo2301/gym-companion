@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -360,6 +361,11 @@ class MainActivity : ComponentActivity() {
     } catch (e: Exception) { null }
 
     companion object {
+        /** Bring the one running copy forward from outside the app (widget, notification): CLEAR_TOP + SINGLE_TOP
+         *  reuse the existing activity wherever it is in the task instead of stacking a second WebView on top. */
+        fun openIntent(ctx: Context): Intent = Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
         /** The visible activity, if any (the watch listener pokes it instead of starting a background page). */
         @Volatile var current: MainActivity? = null
         /** Closes the top-most layer of the Gym page; returns true if it handled Back. */

@@ -42,6 +42,9 @@ android {
         }
     }
 
+    // The widget switches to the app's language (Italian or English) itself, so a Play bundle must keep every language.
+    bundle { language { enableSplit = false } }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

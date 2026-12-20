@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Native strings only (the app's screens are the web app, translated in lang/*.json). Wording matches the watch tile. -->
+<resources>
+    <string name="widget_name">Sollevo</string>
+    <string name="widget_description">Your next workout, last session and this week at a glance</string>
+    <string name="widget_title">SOLLEVO</string>
+    <string name="widget_title_level">SOLLEVO · LV %1$d</string>
+    <string name="widget_live">Workout live</string>
+    <string name="widget_set_of">set %1$d of %2$d</string>
+    <string name="widget_open">Open</string>
+    <string name="widget_up_next">Up next</string>
+    <string name="widget_last">Last: %1$s</string>
+    <string name="widget_this_week">This week: %1$s · %2$s</string>
+    <string name="widget_start">Start</string>
+    <string name="widget_open_once">Open the app once</string>
+    <string name="widget_to_load">to load your routines</string>
+    <string name="widget_ago_today">today</string>
+    <string name="widget_ago_yesterday">yesterday</string>
+    <string name="widget_preview_routine">Push</string>
+    <string name="widget_preview_last">Last: 2 days ago · Legs</string>
+    <string name="widget_preview_week">This week: 2 workouts · 21 sets</string>
+    <plurals name="widget_ago_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="widget_workouts">
+        <item quantity="one">%1$d workout</item>
+        <item quantity="other">%1$d workouts</item>
+    </plurals>
+    <plurals name="widget_sets">
+        <item quantity="one">%1$d set</item>
+        <item quantity="other">%1$d sets</item>
+    </plurals>
+</resources>

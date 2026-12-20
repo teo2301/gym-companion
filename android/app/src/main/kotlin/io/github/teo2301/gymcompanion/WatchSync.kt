@@ -21,8 +21,9 @@ class GymWatchNative(private val ctx: Context, private val onDone: () -> Unit = 
         val ids = try { JSONArray(idsJson).let { a -> (0 until a.length()).map { a.optString(it) } } } catch (e: Exception) { emptyList() }
         WatchLink.get(ctx).ack(ids)
     }
-    @JavascriptInterface fun publishLive(json: String) = WatchLink.get(ctx).publish("/gym/live", json)
-    @JavascriptInterface fun publishPlan(json: String) = WatchLink.get(ctx).publish("/gym/plan", json)
+    // Each snapshot also feeds the home-screen widget, with or without a watch.
+    @JavascriptInterface fun publishLive(json: String) { WatchLink.get(ctx).publish("/gym/live", json); SollevoWidget.save(ctx, "live", json) }
+    @JavascriptInterface fun publishPlan(json: String) { WatchLink.get(ctx).publish("/gym/plan", json); SollevoWidget.save(ctx, "plan", json) }
     /** The character's five level pictures as drawn on the phone (body, hairstyle, skin tone applied). */
     @JavascriptInterface fun publishAvatar(json: String) = WatchLink.get(ctx).publish("/gym/avatar", json)
     @JavascriptInterface fun done() = onDone()

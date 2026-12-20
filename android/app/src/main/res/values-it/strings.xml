@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Sollevo</string>
+    <string name="widget_description">Il prossimo allenamento, l\'ultima sessione e la settimana a colpo d\'occhio</string>
+    <string name="widget_title">SOLLEVO</string>
+    <string name="widget_title_level">SOLLEVO · LV %1$d</string>
+    <string name="widget_live">Allenamento in corso</string>
+    <string name="widget_set_of">serie %1$d di %2$d</string>
+    <string name="widget_open">Apri</string>
+    <string name="widget_up_next">Prossimo</string>
+    <string name="widget_last">Ultimo: %1$s</string>
+    <string name="widget_this_week">Questa settimana: %1$s · %2$s</string>
+    <string name="widget_start">Inizia</string>
+    <string name="widget_open_once">Apri l\'app una volta</string>
+    <string name="widget_to_load">per caricare le routine</string>
+    <string name="widget_ago_today">oggi</string>
+    <string name="widget_ago_yesterday">ieri</string>
+    <string name="widget_preview_routine">Push</string>
+    <string name="widget_preview_last">Ultimo: 2 giorni fa · Gambe</string>
+    <string name="widget_preview_week">Questa settimana: 2 allenamenti · 21 serie</string>
+    <plurals name="widget_ago_days">
+        <item quantity="one">%1$d giorno fa</item>
+        <item quantity="many">%1$d giorni fa</item>
+        <item quantity="other">%1$d giorni fa</item>
+    </plurals>
+    <plurals name="widget_workouts">
+        <item quantity="one">%1$d allenamento</item>
+        <item quantity="many">%1$d allenamenti</item>
+        <item quantity="other">%1$d allenamenti</item>
+    </plurals>
+    <plurals name="widget_sets">
+        <item quantity="one">%1$d serie</item>
+        <item quantity="many">%1$d serie</item>
+        <item quantity="other">%1$d serie</item>
+    </plurals>
+</resources>

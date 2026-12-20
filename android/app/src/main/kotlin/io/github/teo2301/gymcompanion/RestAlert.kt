@@ -71,7 +71,7 @@ object RestAlert {
 
     /** Tapping any of the two notifications opens the workout. */
     private fun open(ctx: Context): PendingIntent = PendingIntent.getActivity(ctx, 0,
-        Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        MainActivity.openIntent(ctx),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     private fun doneIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(ctx, ID_DONE,
