@@ -49,6 +49,13 @@
         </service>
         <!-- rest timer: the exact wake-up that turns the countdown into a "Rest over" alert (works with the app closed) -->
         <receiver android:name=".RestAlarmReceiver" android:exported="false" />
+        <!-- home-screen widget: next workout / live workout, from the snapshots the page publishes for the watch -->
+        <receiver android:name=".SollevoWidget" android:exported="false" android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/sollevo_widget_info" />
+        </receiver>
     </application>
 
 </manifest>
