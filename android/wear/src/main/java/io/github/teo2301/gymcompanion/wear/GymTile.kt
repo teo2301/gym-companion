@@ -21,7 +21,6 @@ import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.google.common.util.concurrent.ListenableFuture
-import java.text.SimpleDateFormat
 
 /**
  * Watch tile (swipe left from the watch face): the next routine, days since the last workout and
@@ -112,10 +111,10 @@ class GymTile : TileService() {
                 .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(19f)).build()).build()).build())
         .addContent(txt(label, 15f, C.ON_ACCENT, true)).build()
 
-    private fun ago(d: String, lc: Context): String = try {
-        val days = ((System.currentTimeMillis() - SimpleDateFormat("yyyy-MM-dd", Lang.locale(Store.lang)).parse(d)!!.time) / 86400000L).toInt()
-        when (days) { 0 -> lc.getString(R.string.tile_ago_today); 1 -> lc.getString(R.string.tile_ago_yesterday); else -> lc.getString(R.string.tile_ago_days, days) }
-    } catch (e: Exception) { "—" }
+    private fun ago(d: String, lc: Context): String = when (val days = Ago.days(d)) {
+        null -> "—"; 0 -> lc.getString(R.string.tile_ago_today); 1 -> lc.getString(R.string.tile_ago_yesterday)
+        else -> lc.getString(R.string.tile_ago_days, days)
+    }
 
     companion object {
         const val RES = "1"

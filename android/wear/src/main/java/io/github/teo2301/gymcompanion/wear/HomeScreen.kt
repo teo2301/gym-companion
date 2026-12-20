@@ -135,11 +135,9 @@ internal fun MainActivity.buildEvolution() {
 }
 
 internal fun MainActivity.ago(d: String): String {
-    if (d.isEmpty()) return ""
-    return try {
-        val days = ((System.currentTimeMillis() - SimpleDateFormat("yyyy-MM-dd", loc).parse(d)!!.time) / 86400000L).toInt()
-        when (days) { 0 -> getString(R.string.ago_today); 1 -> getString(R.string.ago_yesterday); else -> getString(R.string.ago_days_short, days) }
-    } catch (e: Exception) { "" }
+    return when (val days = Ago.days(d)) {
+        null -> ""; 0 -> getString(R.string.ago_today); 1 -> getString(R.string.ago_yesterday); else -> getString(R.string.ago_days_short, days)
+    }
 }
 
 internal fun MainActivity.startRoutine(r: JSONObject) {
