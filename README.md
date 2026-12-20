@@ -1,70 +1,82 @@
 # Sollevo
 
-A free gym logger with a character that levels up as you get stronger. Log your sets, get a target for
-next time, and see your progress. No ads, no tracking, and your workouts stay on your phone.
+[![CI](https://github.com/teo2301/gym-companion/actions/workflows/ci.yml/badge.svg)](https://github.com/teo2301/gym-companion/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-## Get it
+A free gym logger for **Android, Wear OS and the web**. Log your sets, get a suggested target for next time,
+and watch a character level up as you get stronger. No ads, no tracking, and your workouts stay on your device.
+English and Italian.
 
-- **Android:** [download the app](https://github.com/teo2301/gym-companion/releases/latest/download/gym-companion.apk).
-  To update, install the new version over the old one; your data is kept.
-- **iPhone or any browser:** open <https://teo2301.github.io/gym-companion/>, then in Safari tap
-  **Share → Add to Home Screen**. Works offline.
-- **Web dashboard** (computer or tablet): <https://teo2301.github.io/gym-companion/dashboard.html>. Sign in
-  with a code from the app: **Other devices → Get a code**.
+<p align="center">
+  <img src="branding/screenshots/home.png" width="200" alt="Home: character level and the next routine">
+  <img src="branding/screenshots/workout.png" width="200" alt="Live workout: warm-ups and a target for each set">
+  <img src="branding/screenshots/progress.png" width="200" alt="Progress: workouts, volume, PRs and level">
+  <img src="branding/screenshots/calendar.png" width="200" alt="Training calendar with streaks">
+</p>
+<p align="center"><sub>Screenshots use made-up demo data (<code>tools/screenshots.py</code>).</sub></p>
 
-More detail and what's new: [download page](https://teo2301.github.io/gym-companion/download.html) ·
-[privacy policy](https://teo2301.github.io/gym-companion/privacy.html)
+## Try it
 
-## What it does
+- **Web / iPhone:** <https://teo2301.github.io/gym-companion/>. It works offline; in Safari, tap
+  **Share → Add to Home Screen** to install it.
+- **Android:** [download the APK](https://github.com/teo2301/gym-companion/releases/latest/download/gym-companion.apk).
+  Installing a newer version over the old one keeps your data.
+- [What's new](CHANGELOG.md) · [privacy policy](https://teo2301.github.io/gym-companion/privacy.html)
 
-- **Log workouts** with 190 preset exercises and your own routines; a coach suggests your next set.
-- **Progress & charts:** volume, consistency, strength by muscle, PRs and your level over time.
-- **Calendar & photos:** every gym day at a glance, and progress photos that stay private unless you share them.
-- **Friends (optional):** share workouts with friends and see theirs.
-- **Watch app** for Wear OS: log sets from your wrist.
+## Features
 
-## Where things are
+- **Logging:** 190+ exercises, custom exercises and routines, supersets, warm-up sets, timed holds, cardio,
+  interval and sprint timers, multi-week programs, and notes.
+- **Coaching:** a suggested weight and reps for every set, based on your history and how hard the last one felt.
+  It also warns when you rest too little before a heavy set.
+- **Progress:** volume, consistency, PRs, strength by muscle group, body measurements, goals, a training calendar,
+  weekly wrap-ups and achievements.
+- **Wear OS app:** log sets, rest timer, cardio and sprint timers, and a tile. It syncs with the phone over the
+  Wear Data Layer.
+- **Private by default:** data lives in the browser's IndexedDB or the app's WebView. Backups are files you keep,
+  or end-to-end encrypted when you choose cloud backup.
+- **Friends (optional):** share workouts with friends through a small self-hosted server.
 
-All of these are on the **home screen**. Scroll down past **Friends**; they appear once you've joined Friends.
+## How it is built
 
-| You want to… | Go to |
-|---|---|
-| See your training on a computer or big screen | **Web dashboard → Open dashboard** |
-| Sign in on a computer or tablet | **Other devices → Get a code**, then open the address it shows and type the code |
-| Add friends, share your invite | **Friends → 👥 Friends** |
-| Email, username, recovery key, encrypted backup, sign out | **Friends → 👥 Friends → 👤 Profile** |
-| Back up to a file, themes, your character | **Settings** (top right) |
+| Part | Tech | Where |
+|---|---|---|
+| Web app (PWA) | Plain JavaScript (no framework or bundler), service worker, IndexedDB | `docs/` |
+| Android phone app | Kotlin. A WebView shell serves the bundled web app via `WebViewAssetLoader`, with native rest alarms, notifications and the watch link | `android/app` |
+| Wear OS app | Kotlin, custom views, Tiles, ambient mode | `android/wear` |
+| Friends server | Python standard library + SQLite in a hardened Docker container ([details](server/README.md)) | `server/` |
+| Tests & tooling | Node and Python test scripts, JUnit, Playwright end-to-end, GitHub Actions | `tools/`, `android/*/src/test` |
 
-<details>
-<summary><b>For the server owner</b></summary>
+The web app's working copy lives in a private project, where it also runs against a personal server.
+`tools/build.sh` turns it into the public build in `docs/` (GitHub Pages) and the Android assets. Before it
+writes anything, it runs a translation check and a **leak check** that fails the build if a private name, address
+or API path would ship.
 
-- **Dashboard on a Tailscale device:** the dashboard lives on GitHub Pages and talks to this server through
-  Funnel. On a phone or computer running Tailscale, Chrome treats the server as a local device and blocks the
-  page until you allow it once: address bar icon → Permissions (Site settings) → **Local network access → Allow**.
-  Devices without Tailscale need nothing. (`DASHBOARD_URL` in `social.env` can point the owner's button at
-  another copy; leave it empty to use the GitHub page.)
-- **Users:** `docker exec gym-social python /app/admin.py list` shows every user (no secrets).
-  `… admin.py reissue <name-or-id>` gives someone who lost their login a new one-off sign-in link, keeping
-  their friends, posts and photos. Each reissue is logged in `admin_audit`; tokens are never printed.
-- **Email sign-in** needs `SMTP_*` in `social.env` (Gmail app password). Without it, device codes and recovery keys still work.
+## Build and test
 
-</details>
+You need JDK 17+, the Android SDK (platform 36), Node 20+ and Python 3.11+.
 
-<details>
-<summary><b>For developers</b></summary>
+```bash
+git clone https://github.com/teo2301/gym-companion.git
+cd gym-companion/android
+echo "sdk.dir=$ANDROID_HOME" > local.properties     # path to your Android SDK
 
-| Path | What |
-|---|---|
-| `docs/` | The web app on GitHub Pages. **Generated** by `tools/build.sh`; don't edit by hand. |
-| `android/` | Android WebView shell bundling the same web app (assets also generated). |
-| `tools/build.sh` | Builds `docs/` and the Android assets from the shared source and runs a leak check. `--apk` also builds the signed APK. |
-| `tools/site/` | Download page, privacy policy and the web dashboard. |
-| `server/` | Friends API (`social.py`, SQLite) with `admin.py` and `test_social.py`. Run with `docker compose up -d gym-social`. |
-| `tools/e2e.py`, `tools/e2e_social.py` | End-to-end tests (Playwright, iPhone and Android engines). |
+./gradlew :app:assembleDebug :wear:assembleDebug                 # phone + watch APKs
+./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest         # Kotlin unit tests
+./gradlew :app:lintDebug :wear:lintDebug
 
-**Release:** bump the version in `android/app/build.gradle.kts`, add the `CHANGELOG.md` entry, update
-"What's new" in `tools/site/download.html`, run `tools/build.sh --apk` and `tools/e2e.py` (expect `E2E OK`),
-commit and push, then `gh release create` with the two APKs and a short note written from the changelog that includes the
-web dashboard link. Delete the previous release once the new one is up.
+cd .. && pip install -r server/requirements.txt
+tools/test_public.sh        # web app logic (41 test files) + Friends server tests
+```
 
-</details>
+APKs land in `android/app/build/outputs/apk/` and `android/wear/build/outputs/apk/`. Release builds are signed
+only when a keystore properties file exists outside the repo (see `android/app/build.gradle.kts`). To try the web
+app locally, serve the `docs/` folder (`python3 -m http.server -d docs`).
+
+CI runs all of the above on every push and pull request. The full owner-side run (`tools/test_all.sh`) also
+compares results against a private copy of real workout data and runs Playwright on WebKit and Chromium.
+
+## Licence
+
+[MIT](LICENSE) for the code. The Inter font is under the SIL Open Font License (`docs/fonts/OFL-Inter.txt`).
+The character art was generated with Google Gemini and edited with the scripts in `tools/`.
