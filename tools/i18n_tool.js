@@ -9,7 +9,8 @@
  *   node tools/i18n_tool.js ai-check it [--all] [--fix]   the automated review: Gemini reads every new or changed
  *                                string (English, Italian, screen, glossary) and passes or flags it with a reason and a
  *                                fix. --fix applies fixes that keep the {placeholders}/tags and re-checks them.
- *                                Key: $GEMINI_API_KEY or ~/.config/gym-companion/gemini-key; model: $GEMINI_MODEL.
+ *                                Key: $GEMINI_API_KEY or ~/.config/gym-companion/gemini-key. Models: Pro, then Flash,
+ *                                then 2.5 Flash when one is overloaded or out of quota; $GEMINI_MODEL pins one.
  *   node tools/i18n_tool.js ai-prompt it [--all]   the same review by hand, no key: writes one prompt to paste into
  *                                Gemini (release/sollevo-ai-check-it.txt); save its reply as ….reply.txt
  *   node tools/i18n_tool.js ai-import it [reply.txt] [--fix]   take the pasted reply in (same rules as ai-check;
@@ -291,7 +292,10 @@ function geminiKey() {
   if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY.trim();
   try { return fs.readFileSync(path.join(process.env.HOME, '.config/gym-companion/gemini-key'), 'utf8').trim(); } catch (e) { return ''; }
 }
-var AI_MODEL = process.env.GEMINI_MODEL || 'gemini-pro-latest';
+// Best first. A free API key has no Pro quota and the newest Flash is often overloaded, so a model that keeps
+// answering 429/5xx (or hangs) hands over to the next. GEMINI_MODEL pins one model.
+var AI_MODELS = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ['gemini-pro-latest', 'gemini-flash-latest', 'gemini-2.5-flash'];
+var AI_MODEL = AI_MODELS[0], lastModel = '';
 /** One request: instructions + a batch of items -> [{key, verdict, problem, suggestion}]. */
 async function callGemini(instructions, items) {
   var key = geminiKey();
@@ -299,12 +303,23 @@ async function callGemini(instructions, items) {
   var body = {systemInstruction: {parts: [{text: instructions}]},
     contents: [{role: 'user', parts: [{text: JSON.stringify(items, null, 1)}]}],
     generationConfig: {temperature: 0, responseMimeType: 'application/json', responseJsonSchema: AI_SCHEMA}};
-  for (var attempt = 1; ; attempt++) {
-    var res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(AI_MODEL) + ':generateContent',
-      {method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key}, body: JSON.stringify(body)});
-    var txt = await res.text();
-    if ((res.status === 429 || res.status >= 500) && attempt < 4) { await new Promise(function (r) { setTimeout(r, attempt * 5000); }); continue; }
-    if (!res.ok) throw new Error('Gemini ' + res.status + ': ' + txt.slice(0, 300));
+  for (var attempt = 1, mi = 0; ; attempt++) {
+    var model = AI_MODELS[mi], res, txt;
+    try {
+      res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
+        {method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key}, body: JSON.stringify(body),
+          signal: AbortSignal.timeout(120000)});
+      txt = await res.text();
+    } catch (e) { res = {status: 504, ok: false}; txt = 'no answer: ' + e.message; }   // timed out or network error
+    if (res.status === 429 || res.status >= 500) {
+      if (attempt < 2) { await new Promise(function (r) { setTimeout(r, 5000); }); continue; }
+      if (mi + 1 < AI_MODELS.length) {
+        console.error('Gemini ' + model + ' unavailable (' + res.status + '), trying ' + AI_MODELS[mi + 1]);
+        mi++; attempt = 0; continue;
+      }
+    }
+    if (!res.ok) throw new Error('Gemini ' + model + ' ' + res.status + ': ' + txt.slice(0, 300));
+    lastModel = model;
     var j = JSON.parse(txt), parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
     var out = parts.filter(function (p) { return !p.thought && p.text; }).map(function (p) { return p.text; }).join('');
     try { return JSON.parse(out).results; } catch (e) {
@@ -326,7 +341,7 @@ async function aiCheck(id, opts, caller) {
   opts = opts || {}; caller = caller || callGemini;
   var en = dict(BASE_LANG), d = dict(id), ai = readJson(aiFile(id), {}), I18n = loadI18n(), instr = aiInstructions(id);
   var st = reviewState(id), todo = opts.all ? Object.keys(d).sort() : st.todo.concat(opts.fix ? st.flagged : []);
-  var fixed = [], model = opts.model || AI_MODEL, BATCH = 40;
+  var fixed = [], BATCH = 40;
   for (var pass = 0; pass < 2 && todo.length; pass++) {
     var again = [];
     for (var i = 0; i < todo.length; i += BATCH) {
@@ -339,7 +354,8 @@ async function aiCheck(id, opts, caller) {
         if (!r || (r.verdict !== 'ok' && r.verdict !== 'fix')) return;   // missing: stays to do, next run asks again
         var sug = r.verdict === 'fix' ? String(r.suggestion || '').trim() : '';
         ai[k] = {en: en[k], tr: d[k], verdict: r.verdict, problem: r.verdict === 'fix' ? String(r.problem || '') : '',
-          suggestion: sug, usable: r.verdict === 'fix' ? usableFix(I18n, en[k], sug) && sug !== d[k] : undefined, model: model};
+          suggestion: sug, usable: r.verdict === 'fix' ? usableFix(I18n, en[k], sug) && sug !== d[k] : undefined,
+          model: opts.model || lastModel || AI_MODEL};
         if (opts.fix && pass === 0 && ai[k].usable) { fixed.push({key: k, was: d[k], now: sug, why: ai[k].problem}); d[k] = sug; again.push(k); }
       });
       if (opts.progress) opts.progress(Math.min(i + BATCH, todo.length), todo.length, pass);
